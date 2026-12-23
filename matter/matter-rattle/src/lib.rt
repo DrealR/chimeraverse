@@ -1,0 +1,18 @@
+// Soot is one byte a place. Fire adds to it and rain takes from it.
+#[total]
+pub fn settle(was: u8, more: u8) -> u8
+    ensures never_cleaner { was ≤ result }
+    ensures all_of_it { more ≤ 255 - was → result ≡ was + more }
+    ensures black { 255 - was < more → result ≡ 255 }
+{
+    if 255 - was < more { 255 } else { was + more }
+}
+
+#[total]
+pub fn wash(soot: u8, rain: u8) -> u8
+    ensures gone { soot ≤ rain → result ≡ 0 }
+    ensures left { rain < soot → result + rain ≡ soot }
+    ensures dry { rain ≡ 0 → result ≡ soot }
+{
+    if soot < rain { 0 } else { soot - rain }
+}

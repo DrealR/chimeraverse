@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#081120">
+<title>Chimeraverse</title>
+<link rel="icon" href="title/icon.svg">
+<link rel="stylesheet" href="title/shell.css">
+</head>
+<body>
+<iframe id="sky" title="A fight above the city, playing by itself" tabindex="-1" aria-hidden="true"></iframe>
+<div id="shade" aria-hidden="true"></div>
+<main id="title">
+  <svg id="mark" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="32" cy="32" rx="27" ry="10.5"/><ellipse cx="32" cy="32" rx="27" ry="10.5" transform="rotate(60 32 32)"/><ellipse cx="32" cy="32" rx="27" ry="10.5" transform="rotate(120 32 32)"/></g><circle cx="32" cy="32" r="4.6" fill="currentColor"/></svg>
+  <h1>Chimeraverse</h1>
+  <p id="lead">Everyone in this city has a power. Come find yours.</p>
+  <p id="care">Bright light moves and flickers in all three games. Take care if flashing light can make you unwell.</p>
+  <nav id="games" aria-label="Games"></nav>
+  <div id="ways" role="group" aria-label="Ways to play">
+    <button id="one" aria-pressed="false">One button</button>
+    <button id="aloud" aria-pressed="false">Say it aloud</button>
+    <button id="pace">Pace: calm</button>
+    <button id="big" aria-pressed="false">Bigger words</button>
+    <button id="still" aria-pressed="false">Still picture</button>
+  </div>
+  <p id="tip"></p>
+  <details id="thanks"><summary>Thanks</summary><p>Made by the Chimeraverse builders. Drawing a cut with your finger began with an idea in HALFLIGHT by Jason Michalas (MIT licence). The curve that turns bright light into a picture is Krzysztof Narkowicz's. The physics is Newton's, Hooke's, Taylor's and many others'.</p></details>
+</main>
+<iframe id="game" title="The game" hidden allow="gamepad; fullscreen; autoplay"></iframe>
+<button id="shield" hidden tabindex="-1" aria-label="Press anywhere to pick the lit move"></button>
+<footer id="bar" hidden>
+  <button id="home">Home</button>
+  <div id="moves" role="group" aria-label="Moves"></div>
+  <form id="say" autocomplete="off"><input id="text" maxlength="120" aria-label="Say what you want to do"><button>Do it</button></form>
+</footer>
+<div id="live" role="status" aria-live="polite"></div>
+<noscript>This game needs JavaScript.</noscript>
+<script type="module" src="title/shell.mjs"></script>
+</body>
+</html>

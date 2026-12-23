@@ -1,0 +1,23 @@
+// Which neighbours keep a side of a block out of the open air. `next` is what is
+// in the place next door: 0 nothing, 1 a block that stands, 2 one that lies in
+// pieces, 3 one that let go in this very step. `ticks` counts 120ths of a second
+// since the one in pieces broke, held at 255. A side that is kept gets no skin,
+// so blocks that go together do not break along walls nobody could see.
+// 1 kept, 0 open air. A code nobody knows is open air: a skin too many is seen,
+// a skin too few is a hole.
+#[total]
+pub fn hides(next: u8, ticks: u8) -> u8
+    ensures nothing { next ≡ 0 → result ≡ 0 }
+    ensures stands { next ≡ 1 → result ≡ 1 }
+    ensures young { next ≡ 2 → ticks < 12 → result ≡ 1 }
+    ensures old { next ≡ 2 → 11 < ticks → result ≡ 0 }
+    ensures together { next ≡ 3 → result ≡ 1 }
+    ensures unknown { 3 < next → result ≡ 0 }
+    ensures bound { result ≤ 1 }
+{
+    if next == 1 { 1 } else {
+        if next == 2 { if ticks < 12 { 1 } else { 0 } } else {
+            if next == 3 { 1 } else { 0 }
+        }
+    }
+}

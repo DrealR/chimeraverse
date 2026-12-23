@@ -1,0 +1,50 @@
+// Strike or look. `far` is how far one finger has gone from where it landed, in
+// points of the screen. `fast` is how quick it is now, in tens of points a second.
+// 0 it has not left the spot, 1 it strikes, 2 it looks, 3 too early to say.
+#[total]
+pub fn thumb(far: u8, fast: u8) -> u8
+    ensures still { far < 9 → result ≡ 0 }
+    ensures flick { 8 < far → 69 < fast → result ≡ 1 }
+    ensures drag { 8 < far → fast < 15 → result ≡ 2 }
+    ensures wait { 8 < far → 14 < fast → fast < 70 → result ≡ 3 }
+{
+    if far < 9 { 0 } else {
+        if fast > 69 { 1 } else {
+            if fast < 15 { 2 } else { 3 }
+        }
+    }
+}
+
+// Two fingers that landed together. `a` and `b` are how far each has gone since.
+// 0 too early to say, 1 one pair that looks, 2 two hands with their own work.
+#[total]
+pub fn duo(a: u8, b: u8) -> u8
+    ensures pair { 2 < a → 2 < b → result ≡ 1 }
+    ensures left { 23 < a → b < 3 → result ≡ 2 }
+    ensures right { 23 < b → a < 3 → result ≡ 2 }
+    ensures early { a < 24 → b < 3 → result ≡ 0 }
+    ensures soon { b < 24 → a < 3 → result ≡ 0 }
+{
+    if a < 3 {
+        if b < 24 { 0 } else { 2 }
+    } else {
+        if b < 3 {
+            if a < 24 { 0 } else { 2 }
+        } else { 1 }
+    }
+}
+
+// Who has the view. `claims` is how many reasons there are for the director to keep
+// out of it: somebody flies here, a friend is in the fight, a finger is down, the view
+// is not home yet. `still` is how long every hand has been away, in tenths of a second.
+// 1 the director films, 0 the view stays with the people.
+#[total]
+pub fn film(claims: u8, still: u8) -> u8
+    ensures claimed { 0 < claims → result ≡ 0 }
+    ensures waits { still < 31 → result ≡ 0 }
+    ensures films { claims < 1 → 30 < still → result ≡ 1 }
+{
+    if claims < 1 {
+        if still < 31 { 0 } else { 1 }
+    } else { 0 }
+}

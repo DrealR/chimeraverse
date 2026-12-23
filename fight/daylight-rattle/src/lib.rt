@@ -1,0 +1,13 @@
+// How far a line of light may jump from here without stepping over a block.
+// One more than the shortest jump around it, never past fifteen, and nothing at all inside a block.
+#[total]
+pub fn stride(block: u8, least: u8) -> u8
+    ensures inside { 0 < block → result ≡ 0 }
+    ensures vouched { block ≡ 0 → least < 15 → result ≡ least + 1 }
+    ensures most { block ≡ 0 → 14 < least → result ≡ 15 }
+    ensures bound { result ≤ 15 }
+{
+    if block > 0 { 0 } else {
+        if least < 15 { least + 1 } else { 15 }
+    }
+}

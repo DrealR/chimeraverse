@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><link rel="icon" href="../title/icon.svg">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Settle It · Chimera</title>
+<meta name="description" content="A question, two sides, and a fight. What people type is what the fighters do.">
+<meta name="theme-color" content="#0b1622">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Two fighters above a harbour city, each moved by what one side types"></canvas>
+<div id="marks" aria-hidden="true"><div class="tag one" id="tag0"><b>1</b><i></i></div><div class="tag two" id="tag1"><b>2</b><i></i></div></div>
+<p id="line"><span></span></p>
+<div id="card" role="status"><h1></h1><p></p><div id="pick"><span class="one"><b>1</b><em></em></span><span class="two"><b>2</b><em></em></span></div></div>
+<section class="side one" id="side0"><p class="word"></p><div class="rise" aria-hidden="true"></div><h2><b>1</b><span></span></h2><div class="bar armour"><i></i></div><div class="bar light"><i></i></div><p class="who"></p></section>
+<section class="side two" id="side1"><p class="word"></p><div class="rise" aria-hidden="true"></div><h2><b>2</b><span></span></h2><div class="bar armour"><i></i></div><div class="bar light"><i></i></div><p class="who"></p></section>
+<div id="how"><p></p><form id="say" hidden autocomplete="off"><input id="text" maxlength="80" aria-label="Type 1 or 2, then a move" placeholder="Type 1 or 2, then a move"><button>Send</button></form></div>
+<button id="sound" hidden aria-pressed="false">Sound off</button>
+<noscript>This game needs JavaScript.</noscript>
+<script type="module" src="../fight/first.mjs"></script>
+<script type="module">import {page} from './page.mjs';page()</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+// What may be said about a chain of help. `over` is how many acts have rung out,
+// `kids` how many others they started. 0 it is too soon, 1 it is dying out,
+// 2 one act starts about one, 3 it is spreading. Fewer than 64 acts say nothing,
+// and it takes more than a quarter of them to one side to call it.
+#[total]
+pub fn word(kids: u8, over: u8) -> u8
+    ensures soon { over < 64 → result ≡ 0 }
+    ensures heard { 63 < over → 0 < result }
+    ensures spreads { result ≡ 3 → over < kids }
+    ensures dies { result ≡ 1 → kids < over }
+    ensures even { 63 < over → kids ≡ over → result ≡ 2 }
+    ensures bound { result ≤ 3 }
+{
+    if over < 64 { 0 } else {
+        if kids > over {
+            if kids - over > over / 4 { 3 } else { 2 }
+        } else {
+            if over - kids > over / 4 { 1 } else { 2 }
+        }
+    }
+}

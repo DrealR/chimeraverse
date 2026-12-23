@@ -1,0 +1,50 @@
+// What a body is doing, and nothing about how it feels. `fall` is how much of
+// its fall is left, in hundredths of a second on its own clock, held at 255.
+// `hands` is 0 nothing, 1 a guard, 2 a wind-up, 3 a blow or a beam on its way.
+// 0 rest, 1 guard, 2 wind-up, 3 strike, 4 thrown.
+#[total]
+pub fn doing(fall: u8, hands: u8) -> u8
+    ensures thrown { 12 < fall → result ≡ 4 }
+    ensures busy { fall < 13 → hands < 4 → result ≡ hands }
+    ensures blank { fall < 13 → 3 < hands → result ≡ 0 }
+    ensures bound { result ≤ 4 }
+{
+    if fall > 12 { 4 } else {
+        if hands < 4 { hands } else { 0 }
+    }
+}
+
+// Whose moment it is. The light goes to the one with more at stake. 0 the
+// first, 1 the second, 2 when neither has more than the other.
+#[total]
+pub fn whose(first: u8, second: u8) -> u8
+    ensures one { second < first → result ≡ 0 }
+    ensures other { first < second → result ≡ 1 }
+    ensures level { first ≡ second → result ≡ 2 }
+{
+    if first == second { 2 } else {
+        if first < second { 1 } else { 0 }
+    }
+}
+
+// How many jumps of light may start. `out` is how many are still counted in
+// this second. `ask` is 0 for an everyday flash, 1 for the biggest hit, 2 for
+// the dark before it and the hit together, 3 for an everyday flash while
+// something big is near. All of what was asked, or none.
+#[total]
+pub fn gate(out: u8, ask: u8) -> u8
+    ensures safe { out < 4 → out + result ≤ 3 }
+    ensures full { 2 < out → result ≡ 0 }
+    ensures kept { ask ≡ 0 → out ≡ 2 → result ≡ 0 }
+    ensures room { ask ≡ 3 → 0 < out → result ≡ 0 }
+    ensures unknown { 3 < ask → result ≡ 0 }
+    ensures bound { result ≤ 2 }
+{
+    if ask == 0 { if out < 2 { 1 } else { 0 } } else {
+        if ask == 1 { if out < 3 { 1 } else { 0 } } else {
+            if ask == 2 { if out < 2 { 2 } else { 0 } } else {
+                if ask == 3 { if out == 0 { 1 } else { 0 } } else { 0 }
+            }
+        }
+    }
+}

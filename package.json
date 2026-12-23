@@ -1,0 +1,13 @@
+{
+  "name": "chimeraverse",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A sky fight over a city that really breaks, and the small laws it is made of.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node --test"
+  }
+}

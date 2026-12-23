@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><link rel="icon" href="../title/icon.svg">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Two players · Chimera</title>
+<meta name="description" content="Two people on one computer fight side by side above a harbour city that really breaks. Two controllers, or one keyboard shared. Free, in the browser, nothing to install.">
+<meta name="theme-color" content="#0b1622">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="menu">
+<canvas id="view" aria-label="The fight: two people and their rivals above a harbour city"></canvas>
+<div id="over" aria-hidden="true">
+  <div class="tag one" id="tag0"><b>1</b><i></i></div><div class="tag two" id="tag1"><b>2</b><i></i></div>
+  <div class="say one" id="say0"></div><div class="say two" id="say1"></div>
+  <div id="rivals"></div>
+</div>
+<div id="hud" aria-hidden="true">
+  <div class="side one" id="side0"><div class="who"><b>1</b><span id="name0">Player one</span></div><div class="bar armour"><i></i></div><div class="bar light"><i></i></div><p id="note0"></p></div>
+  <div id="middle"><div id="clock">0:00</div><div id="tally"><b class="c1">0</b><span>·</span><b class="c2">0</b></div></div>
+  <div class="side two" id="side1"><div class="who"><span id="name1">Player two</span><b>2</b></div><div class="bar armour"><i></i></div><div class="bar light"><i></i></div><p id="note1"></p></div>
+</div>
+<p id="big" role="status"></p>
+<main id="menu">
+  <h1>Chimera</h1>
+  <p class="lead">Two players, one screen.</p>
+  <div id="seats">
+    <section class="seat one" id="seat0"><b>1</b><h2>Press any button</h2><p>on a controller, or on the left half of the keyboard</p></section>
+    <section class="seat two" id="seat1"><b>2</b><h2>Press any button</h2><p>on another controller, or on the right half of the keyboard</p></section>
+  </div>
+  <div class="row" id="modes" role="radiogroup" aria-label="Who you fight">
+    <button role="radio" data-mode="beside"><b>Side by side</b><span>You two against our fighters</span></button>
+    <button role="radio" data-mode="versus"><b>Against each other</b><span>One of you wins</span></button>
+  </div>
+  <div class="row small" id="levels" role="radiogroup" aria-label="How strong our fighters are">
+    <button role="radio" data-level="easy"><b>Easy</b></button><button role="radio" data-level="fair"><b>Fair</b></button><button role="radio" data-level="hard"><b>Hard</b></button>
+  </div>
+  <button id="go"><b>Fight</b><span id="gosay"></span></button>
+  <p id="care">The city breaks, with flicker and bright light. Take care if flashing light can make you unwell.</p>
+</main>
+<aside id="pause" hidden><h2 id="pausehead">Paused</h2><p id="pausesay"></p>
+  <div class="row"><button id="resume"><b>Go on</b></button><button id="change"><b>Change the fight</b></button></div>
+  <table id="keys"></table>
+</aside>
+<aside id="done" hidden><h2 id="donehead"></h2><p id="donesay"></p><div class="row"><button id="again"><b>Again</b><span id="againsay"></span></button><button id="other"><b>Change the fight</b><span id="othersay"></span></button></div></aside>
+<div id="tools"><button id="sound" aria-pressed="true">Sound on</button><button id="full">Full screen</button><button id="stop">Pause</button></div>
+<noscript>This game needs JavaScript.</noscript>
+<script type="module" src="../fight/first.mjs"></script>
+<script type="module" src="seat.mjs"></script>
+<script type="module">import {page} from './page.mjs';page()</script>
+</body>
+</html>

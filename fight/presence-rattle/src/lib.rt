@@ -1,0 +1,18 @@
+// Does a hardened fist go through a guard? Only when it is harder than the guard is. A tie holds, and what is not there cannot break.
+#[total]
+pub fn pierce(guard: u8, hard: u8) -> u8
+    ensures open { guard ≡ 255 → result ≡ 0 }
+    ensures soft { hard < 33 → result ≡ 0 }
+    ensures settled { 12 < guard → guard < 255 → 32 < hard → result ≡ 1 }
+    ensures sprung { guard < 13 → hard < 113 → result ≡ 0 }
+    ensures through { guard < 13 → 112 < hard → result ≡ 1 }
+    ensures bound { result ≤ 1 }
+{
+    if guard == 255 { 0 } else {
+        if guard < 13 {
+            if hard > 112 { 1 } else { 0 }
+        } else {
+            if hard > 32 { 1 } else { 0 }
+        }
+    }
+}

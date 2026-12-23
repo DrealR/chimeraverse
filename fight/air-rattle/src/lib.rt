@@ -1,0 +1,25 @@
+// Who draws what, by size. The ink has the big moments and everything that is light.
+// The air has what is always there, what is small, and what still hangs when a big drawing goes.
+#[total]
+pub fn painter(kind: u8, size: u8) -> u8
+    ensures nothing { kind ≡ 0 → result ≡ 0 }
+    ensures unknown { 11 < kind → result ≡ 0 }
+    ensures always { 0 < kind → kind < 5 → result ≡ 1 }
+    ensures none { 4 < kind → size ≡ 0 → result ≡ 0 }
+    ensures small { 4 < kind → kind < 8 → 0 < size → size < 50 → result ≡ 1 }
+    ensures big { 4 < kind → kind < 8 → 49 < size → result ≡ 3 }
+    ensures light { 7 < kind → kind < 12 → 0 < size → result ≡ 2 }
+    ensures bound { result ≤ 3 }
+{
+    if kind == 0 { 0 } else {
+        if kind > 11 { 0 } else {
+            if kind < 5 { 1 } else {
+                if size == 0 { 0 } else {
+                    if kind > 7 { 2 } else {
+                        if size < 50 { 1 } else { 3 }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,26 @@
+// The last door. 0 it is shut, 1 it opened by the long road, 2 it opened on a gift.
+// `height` is how far a life has come, 0 to 255, and 153 of it is enough with no fall at all.
+// `fall` is seven answers about one fall. All of them have to be yes, and the eighth bit means nothing we know.
+#[total]
+pub fn door(height: u8, fall: u8) -> u8
+    ensures long { 152 < height → result ≡ 1 }
+    ensures given { height < 153 → fall ≡ 127 → result ≡ 2 }
+    ensures whole { result ≡ 2 → fall ≡ 127 }
+    ensures low { result ≡ 1 → 152 < height }
+    ensures bound { result ≤ 2 }
+{
+    if height > 152 { 1 } else { if fall == 127 { 2 } else { 0 } }
+}
+// Does a law stay in the world? `kept` others keep it, out of `played` others who have played it.
+#[total]
+pub fn stays(kept: u8, played: u8) -> u8
+    ensures few { kept < 3 → result ≡ 0 }
+    ensures true_count { played < kept → result ≡ 0 }
+    ensures bound { result ≤ 1 }
+{
+    if kept < 3 { 0 } else {
+        if kept > played { 0 } else {
+            if kept > played - kept { 1 } else { 0 }
+        }
+    }
+}

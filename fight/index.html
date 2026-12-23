@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="../title/icon.svg"><title>Fight above Spark City</title>
+<meta name="description" content="A playable sky fight through a city that really breaks. Drag to strike, fly with W A S D, fire a beam or open a gravity well, and fly to another world without a cut.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--ground:#241b1f;--field:#33272c;--bubble:#453439;--ink:#f7efe6;--soft:#cbb9b1;--aster:#5fd3cf;--oro:#f0744a;--place:'Hiragino Mincho ProN',Georgia,serif}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) calc(368px*var(--room,1));height:100dvh;background:var(--ground);color:var(--ink);font:16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;overflow:hidden;overscroll-behavior:none}
+body.outside{--room:0}body.alone{grid-template-columns:minmax(0,1fr)}body.alone #chat{display:none}
+button,input{font:inherit;color:inherit}button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#stage{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none}
+#sky,#ink{position:absolute;inset:0;width:100%;height:100%;display:block}#sky{touch-action:none;cursor:crosshair}
+body:is(.outside,.coming) #sky{inset:50% auto auto 50%;width:100vw;height:100dvh;transform:translate(-50%,-50%)}
+#ink{pointer-events:none;opacity:0;transition:opacity .25s}#ink polyline{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
+#top{position:absolute;inset:0 0 auto;padding:max(14px,env(safe-area-inset-top)) 18px 0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:18px;align-items:start;pointer-events:none;text-shadow:0 1px 6px #0009}
+.who b{display:block;font:400 20px/1.1 var(--place)}.who:last-child{text-align:right}
+.bar{height:9px;margin-top:7px;background:#0006;border-radius:2px;overflow:hidden}.bar i{display:block;height:100%;transform-origin:0 0;transition:transform .16s}.bar+.bar{height:4px;margin-top:4px}
+.who:last-child i{transform-origin:100% 0}.a i{background:var(--aster)}.o i{background:var(--oro)}.bar+.bar i{background:var(--ink)}
+#mid{text-align:center}#score{font:400 25px/1 var(--place);font-variant-numeric:tabular-nums}#where{font-size:14px;margin-top:6px}
+/* Words over the fight stand at the left, under the bar, where they cover nobody for long. Only who took the round stands large in the picture: then nobody moves. */
+#caption{position:absolute;left:18px;right:200px;top:calc(max(14px,env(safe-area-inset-top)) + 80px);font:400 clamp(21px,2.6vw,28px)/1.12 var(--place);text-shadow:0 1px 4px #000c,0 2px 18px #000a;opacity:0;transition:opacity .5s;pointer-events:none}#caption.on{opacity:1}
+#caption.great{left:0;right:0;top:26%;text-align:center;font-size:clamp(32px,6vw,52px);line-height:1.05;padding:0 16px;text-shadow:0 2px 24px #000a}
+#mark{position:absolute;left:0;top:0;pointer-events:none;font-size:14px;line-height:1.15;text-align:center;text-shadow:0 1px 5px #000d;white-space:nowrap;opacity:0}#mark b{display:block;font:400 17px/1.1 var(--place);color:#ffb394}#mark span{font-variant-numeric:tabular-nums}#stray{position:absolute;left:0;top:0;width:62px;height:18px;pointer-events:none;opacity:0;color:#fff;transition:opacity .25s}#stray::before{content:'';position:absolute;inset:7px 17px 7px 0;border-radius:2px;background:linear-gradient(90deg,#3b3f46 0 24%,#fff 24%);box-shadow:0 0 10px currentColor,0 0 3px currentColor}#stray::after{content:'';position:absolute;right:0;top:0;border:9px solid transparent;border-left:12px solid currentColor;border-right:0;filter:drop-shadow(0 0 3px #0008)}#mark.draw b{color:#fff;text-shadow:0 0 14px #ff8a5c,0 0 4px #fff}
+#low{position:absolute;inset:auto 0 0;padding:0 16px max(14px,env(safe-area-inset-bottom));display:grid;gap:10px;justify-items:center;pointer-events:none}
+#gauge,#mode{font-size:14px;text-shadow:0 1px 6px #000c;font-variant-numeric:tabular-nums;text-align:center}
+#acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;pointer-events:auto}
+#acts button{position:relative;min-width:62px;min-height:46px;padding:5px 12px;border:0;border-radius:10px;background:#241b1fc9;line-height:1.15;overflow:hidden;touch-action:none;opacity:.72}
+#acts button::before{content:'';position:absolute;inset:auto 0 0;height:3px;background:var(--aster);transform-origin:0 0;transform:scaleX(var(--full,1))}
+#acts button.ready{opacity:1}#acts .finger{display:none}@media(any-pointer:coarse){#acts .finger{display:block}}#acts button:active{background:var(--bubble)}#acts small{display:block;font-size:13px;color:var(--soft)}
+#util{position:absolute;right:14px;top:86px;display:grid;gap:6px;justify-items:end}#util button{border:0;border-radius:9px;background:#241b1fb0;padding:0 12px;min-height:44px;font-size:14px}
+#door{position:absolute;inset:0;z-index:3;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;touch-action:none;cursor:pointer;opacity:0;visibility:hidden;transition:opacity .9s,visibility 0s .9s;background:linear-gradient(#241b1f8c,#241b1f00 18%,#241b1f00 54%,#241b1fb4)}
+.outside #door{opacity:1;visibility:visible;transition:none}#place{grid-row:1;align-self:start;margin:max(6vh,env(safe-area-inset-top)) 10px 0;text-align:center;font:400 clamp(17px,2.6vw,27px)/1.2 var(--place);text-shadow:0 1px 10px var(--ground),0 0 3px var(--ground);pointer-events:none}#pinbox{grid-row:2;display:grid;justify-items:center;padding-bottom:max(4vh,env(safe-area-inset-bottom));transition:transform .9s cubic-bezier(.2,.7,.2,1)}body:not(.outside) #pinbox{transform:translateY(-30px) scale(.8)}
+#pin{width:clamp(150px,27vh,216px);aspect-ratio:1;display:block;transition:transform .5s cubic-bezier(.2,.7,.2,1)}.held #pin{transform:scale(1.08)}#pinsay{margin:0;font:400 clamp(25px,3.4vw,32px)/1.1 var(--place);text-shadow:0 1px 10px var(--ground),0 0 3px var(--ground)}
+#skip{border:0;border-radius:22px;margin-top:8px;background:#241b1fe6;color:var(--ink);min-height:44px;padding:0 22px;font-size:16px}
+#top,#low,#util,#chat>*{transition:opacity 1.6s .7s}.outside :is(#top,#low,#util,#mark,#stray,#caption,#chat>*){opacity:0;transition:none}
+#stick{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border:2px solid #fff7;border-radius:50%;opacity:0;pointer-events:none;transition:opacity .15s}#stick.fast{border-color:var(--aster)}#knob{position:absolute;inset:32px;border-radius:50%;background:#fffb}
+#chat{width:368px;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;background:var(--ground);min-height:0;overflow:hidden}
+#chat h1{margin:0;padding:16px 18px 10px;font:400 21px/1.1 var(--place)}
+#log{min-height:0;overflow-y:auto;padding:6px 18px 14px;display:flex;flex-direction:column;gap:16px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--bubble) transparent}
+#log>:first-child{margin-top:auto}article p{margin:0}.you{align-self:flex-end;max-width:86%;background:var(--bubble);padding:9px 14px;border-radius:16px 16px 4px;overflow-wrap:anywhere}
+.told{display:grid;gap:7px}.tool{font-size:14px;color:var(--soft)}
+.tool summary{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 9px;list-style:none;cursor:pointer;padding:3px 0;align-items:baseline}.tool summary::-webkit-details-marker{display:none}
+.tool summary::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--aster)}.tool b{font-weight:500;color:var(--ink)}.tool span{grid-column:2}
+.tool code{display:block;margin:6px 0 6px 17px;padding:9px 11px;border-radius:8px;background:var(--field);color:var(--ink);font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+#tries{display:flex;gap:8px;overflow-x:auto;padding:4px 18px 10px;scrollbar-width:none}#tries button{flex:none;border:0;border-radius:18px;background:var(--field);padding:0 14px;min-height:44px;font-size:14px}
+#talk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0 14px max(14px,env(safe-area-inset-bottom));padding:6px 6px 6px 16px;background:var(--field);border-radius:18px}
+#line{border:0;background:none;outline:none;min-height:44px;font-size:16px}#line::placeholder{color:var(--soft)}#talk:focus-within{outline:2px solid var(--soft)}
+#talk button{border:0;border-radius:13px;background:var(--ink);color:var(--ground);padding:0 16px;font-weight:600}
+#whisper{display:none}body.lesson #whisper{display:block;width:fit-content;padding:6px 12px;border-radius:14px;background:#0b0d12b8;max-width:min(34em,88%);margin-inline:auto;font-size:17px;line-height:1.35;text-align:center;text-shadow:0 0 3px #000,0 1px 8px #000d}#err{position:absolute;inset:0;z-index:4;display:grid;place-content:center;padding:24px;text-align:center;background:var(--ground)}#err[hidden]{display:none}
+@media(max-width:759px){#caption{left:14px}#caption,#caption.great{right:118px}body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) calc(34%*var(--room,1))}body.alone{grid-template-rows:minmax(0,1fr)}#chat{width:auto;height:34dvh}#pin{width:clamp(140px,22vh,216px)}
+ #chat h1{padding:9px 16px 3px;font-size:16px}#log{padding:12px 16px;gap:12px}#talk{margin-inline:10px}#top{padding-inline:14px;gap:12px}.who b{font-size:17px}#acts button{min-width:52px;padding:5px 9px;font-size:15px}#acts small,#mode{display:none}#low{padding-inline:10px}#acts{gap:6px}
+ body.alone #whisper{display:block;font-size:14px;max-width:34em;text-align:center;text-shadow:0 1px 6px #000c}}
+@media(max-width:759px) and (max-height:700px){#tries{display:none}#chat{grid-template-rows:auto minmax(0,1fr) auto}}
+/* A phone on its side: every button in one row, and the two moves stand at the left under the place, so the middle of the picture is free. */
+@media(max-height:519px),(max-width:759px) and (max-height:700px){#acts{gap:5px}#acts button{min-width:44px;padding:5px 8px;font-size:14px}body.lesson #whisper{position:fixed;left:18px;top:calc(max(14px,env(safe-area-inset-top)) + 116px);margin:0;max-width:230px;font-size:15px;text-align:left}#util{grid-auto-flow:column;top:66px}#caption{right:350px}#caption.great{top:118px;right:0}}
+@media(forced-colors:active){.bar,.bar i,#acts button::before{forced-color-adjust:none}}
+@media(pointer:coarse){#acts small{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Hands stay at the edges. The opening in the middle still takes flight and strike gestures. */
+@media (any-pointer:coarse) and (min-width:620px) and (max-height:519px) and (orientation:landscape){
+  body:is(.alone,.glass) #low{
+    --key:clamp(54px,7.9vw,70px);--edge:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));
+    display:grid;grid-template-columns:calc(2 * var(--key) + 6px) minmax(0,1fr) calc(2 * var(--key) + 6px);
+    gap:1px 8px;padding:0 var(--edge) max(8px,env(safe-area-inset-bottom));line-height:1.28
+  }
+  body:is(.alone,.glass) #acts{
+    grid-column:1/-1;grid-row:1/5;align-self:end;justify-self:stretch;pointer-events:none;display:grid;gap:6px;
+    grid-template-columns:repeat(2,var(--key)) 1fr repeat(2,var(--key));
+    grid-template-areas:"give tag . . join" "rise fall . guard beam" "gather bear . well hurl" "ask mend . step leave"
+  }
+  body:is(.alone,.glass) #acts button{min-width:0;min-height:44px;padding:4px 2px;font-size:14px;pointer-events:auto}
+  body:is(.alone,.glass) #acts small{display:none}
+  body:is(.alone,.glass) #acts [data-do=rise]{grid-area:rise}
+  body:is(.alone,.glass) #acts [data-do=fall]{grid-area:fall}
+  body:is(.alone,.glass) #acts [data-do=gather]{grid-area:gather}
+  body:is(.alone,.glass) #acts [data-do=bear]{grid-area:bear}
+  body:is(.alone,.glass) #acts [data-do=ask]{grid-area:ask}
+  body:is(.alone,.glass) #acts [data-do=mend]{grid-area:mend}
+  body:is(.alone,.glass) #acts [data-do=give]{grid-area:give}
+  body:is(.alone,.glass) #acts [data-do=tag]{grid-area:tag}
+  body:is(.alone,.glass) #acts [data-do=join]{grid-area:join}
+  body:is(.alone,.glass) #acts [data-do=guard]{grid-area:guard}
+  body:is(.alone,.glass) #acts [data-do=beam]{grid-area:beam}
+  body:is(.alone,.glass) #acts [data-do=well]{grid-area:well}
+  body:is(.alone,.glass) #acts [data-do=hurl]{grid-area:hurl}
+  body:is(.alone,.glass) #acts [data-do=step]{grid-area:step}
+  body:is(.alone,.glass) #acts [data-do=leave]{grid-area:leave}
+  body:is(.alone,.glass) #whisper,body:is(.alone,.glass) #mode,body:is(.alone,.glass) #gauge{grid-column:2;font-size:13px;max-width:100%}
+  body:is(.alone,.glass) #gauge{grid-row:2;align-self:end}
+  body.glass:not(.alone) #crier{grid-column:1/-1;grid-row:1;align-self:end;justify-self:center}
+  body:is(.alone,.glass) #whisper{grid-row:3}
+  body:is(.alone,.glass) #mode{grid-row:4}
+  body:is(.alone,.glass) #low{grid-template-rows:1fr auto auto auto}
+}
+/* The voice above the fight, and what a blow took off (crier.mjs). Not in the picture with the controls hidden. */
+#crier{display:flex;align-items:center;gap:8px;min-height:46px;opacity:0;font:400 clamp(20px,2.4vw,27px)/1.1 var(--place);text-shadow:0 1px 4px #000c,0 2px 16px #000a}#crier i{width:44px;flex:none}#crier svg{display:block;width:100%}#crier b,#hurts b{font-weight:inherit}
+#hurts{position:absolute;inset:0;overflow:hidden;pointer-events:none}#hurts b{position:absolute;left:0;top:0;opacity:0;font:700 18px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#fff3dc;text-shadow:0 0 3px #000,0 1px 5px #000c}
+body.alone :is(#crier,#hurts),.outside :is(#crier,#hurts){display:none}
+/* The clear screen (glass.mjs): the picture has the whole window and the chat is a sheet of glass over it. Not one of these rules holds while body.alone stands: that is the picture with the controls hidden. */
+#talkto,#broad{display:none}
+body.glass:not(.alone){grid-template:minmax(0,1fr)/minmax(0,1fr)}
+body.glass:not(.alone) :is(#talkto,#broad){display:block}body.glass:not(.alone) #talkto{order:-1}body.glass:not(.alone) :is(#fold,#which){display:none}
+body.glass:not(.alone) #util button{transition:opacity .4s}body.glass:not(.alone) #util [aria-pressed=true]{background:var(--ink);color:var(--ground)}
+body.glass:not(.alone) #chat{position:fixed;z-index:2;inset:0 0 0 auto;width:min(368px,100%);height:auto;background:linear-gradient(270deg,#241b1fd9,#241b1fb8);box-shadow:inset 1px 0 #f7efe633;text-shadow:0 1px 5px #000a;visibility:hidden;opacity:0;transform:translateX(18px);transition:opacity .16s,transform .16s,visibility 0s .16s}
+body.glass:not(.alone):is(.talk) #chat{visibility:visible;opacity:1;transform:none;transition:opacity .16s,transform .16s}
+body.glass:not(.alone) #chat :is(.you,.tool code,#tries button,#talk){background:#453439c9}body.glass:not(.alone) #chat{padding-bottom:var(--keys,0px)}
+body.glass:not(.alone):is(.talk) #util{right:calc(min(368px,100%) + 14px)}
+body.glass:not(.alone) :is(#mid,#mode,#acts,#gauge,.who b){transition:opacity .8s}body.glass:not(.alone) #gauge{display:none}body.glass:not(.alone):is(.far) #gauge{display:block}
+body.glass:not(.alone):not(.outside) :is(#mid,#mode):not(.fresh){opacity:0}body.glass:not(.alone):is(.still):not(.outside) .who b{opacity:.6}
+body.glass:not(.alone):is(.still):not(.hands) #acts,body.glass:not(.alone):is(.still) #util button:not(#talkto){opacity:0;pointer-events:none}body.glass:not(.alone):is(.still):not(.hands) #acts button{pointer-events:none}
+body.glass:not(.alone):is(.still) #talkto{opacity:.5}
+body.glass:not(.alone) #whisper{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;width:fit-content;max-width:min(34em,88%);margin-inline:auto;padding:6px 14px;border-radius:14px;background:#0b0d12a6;font-size:16px;line-height:1.35;text-align:center;opacity:0;transition:opacity .5s}
+body.glass:not(.alone) #whisper.fresh,body.glass:not(.alone):is(.lesson) #whisper{opacity:1}body.glass:not(.alone):is(.talk) #whisper{opacity:0}
+/* In a wide window it hangs beside whoever you fly, and can be pulled out by its name (panel.mjs). */
+#grip{display:flex;align-items:center;gap:6px;padding-right:8px}#grip h1{flex:1}#grip button{border:0;border-radius:9px;background:#0000;color:inherit;min-width:44px;min-height:44px;font-size:14px;opacity:.75}#grip button:hover{opacity:1;background:#f7efe61f}#grip button[hidden]{display:none}
+body.glass:not(.alone):is(.float) #chat{inset:0 auto auto 0;width:330px;height:min(440px,58vh);border-radius:18px;background:#241b1fa8;box-shadow:inset 0 0 0 1px #f7efe633,0 10px 34px #0006;transform:translate(var(--x,0px),var(--y,0px));transition:opacity .16s,visibility 0s .16s}
+body.glass:not(.alone):is(.float):is(.talk) #chat{transition:opacity .16s}body.glass:not(.alone):is(.float):is(.talk) #util{right:14px}
+body.glass:not(.alone):is(.float) #grip{cursor:grab;touch-action:none}body.glass:not(.alone):is(.float) #grip h1{font-size:17px;padding:10px 0 8px 16px}body.glass:not(.alone):is(.float) #log{padding:4px 16px 10px;gap:12px}body.glass:not(.alone):is(.float) #tries{padding-inline:14px}body.glass:not(.alone):is(.float) #talk{margin:0 10px 10px}
+@media(max-width:759px){body.glass:not(.alone) #chat{inset:auto 0 0;width:auto;height:min(52dvh,420px);box-shadow:inset 0 1px #f7efe633;transform:translateY(18px)}body.glass:not(.alone):is(.talk) #util{right:14px}}
+</style></head><body class="outside glass">
+<main id="stage"><canvas id="sky" aria-label="The fight"></canvas><svg id="ink" aria-hidden="true"><polyline id="trace"/></svg>
+<div id="top"><div class="who a"><b id="name0">Aster</b><div class="bar" role="meter" aria-label="Aster's armour" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="life0"></i></div><div class="bar"><i id="gas0"></i></div></div>
+<div id="mid"><div id="score">0 – 0</div><div id="where">Spark City</div></div>
+<div class="who o"><b id="name1">Oro</b><div class="bar" role="meter" aria-label="Oro's armour" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="life1"></i></div><div class="bar"><i id="gas1"></i></div></div></div>
+<div id="mark" aria-hidden="true"><b>Oro</b><span></span></div><div id="stray" aria-hidden="true"></div><div id="hurts" aria-hidden="true"></div>
+<div id="caption" role="status"></div><div id="stick" aria-hidden="true"><div id="knob"></div></div>
+<div id="door"><p id="place">A sky fight over a city you can break</p><div id="pinbox"><canvas id="pin" width="432" height="432" aria-hidden="true"></canvas><p id="pinsay">Opening</p><button id="skip" hidden>Skip</button></div></div>
+<div id="util"><button id="talkto" aria-expanded="false" title="T">Chat</button><button id="sound" aria-pressed="false">Sound off</button><button id="rules" aria-pressed="false" title="P">Chalk view</button><button id="broad" title="Y">Camera: shoulder</button><button id="fold" aria-expanded="true">Hide chat</button></div>
+<div id="low"><div id="crier" aria-hidden="true"></div><div id="whisper"></div><div id="gauge"></div><div id="acts">
+<button data-do="rise" class="ready finger">Rise</button><button data-do="fall" class="ready finger">Fall</button><button data-do="gather" class="ready">Gather<small>G</small></button><button data-do="grab" class="ready">Grab<small>J</small></button><button data-do="bear" class="ready">Bear<small>Z</small></button><button data-do="ask" class="ready">Call<small>R</small></button><button data-do="mend" class="ready">Mend<small>X</small></button><button data-do="give" class="ready">Give<small>V</small></button><button data-do="tag" class="ready">Tag<small>B</small></button><button data-do="join" class="ready">Join<small>N</small></button><button data-do="guard" class="ready">Guard<small>F</small></button><button data-do="beam" data-cost="beam">Beam<small>1</small></button><button data-do="well" data-cost="well">Well<small>2</small></button><button data-do="hurl" data-cost="hurl">Hurl<small>3</small></button><button data-do="step" data-cost="step">Step<small>4</small></button><button data-do="leave" class="ready">Fly out<small>O</small></button></div><div id="mode"></div></div>
+<div id="err" hidden></div></main>
+<aside id="chat" aria-label="Chat"><header id="grip"><h1>Chimera</h1><button id="back" hidden>Beside me</button><button id="shut" aria-label="Close the chat">✕</button></header><div id="log" aria-live="polite"></div>
+<div id="tries"><button data-say="Slam down">Slam down</button><button data-say="Charge up">Charge up</button><button data-say="Lend me your light">Lend me your light</button><button data-say="Beam">Beam</button><button data-say="Why?">Why?</button><button data-say="Take us to Lantern Reach">Lantern Reach</button><button data-say="Take us to Bell Deep">Bell Deep</button><button data-say="Take us to Spark City">Spark City</button></div>
+<form id="talk"><input id="line" autocomplete="off" maxlength="400" placeholder="Say a move, a place, or /oro beam" aria-label="Message"><button>Send</button></form></aside>
+<script>{let n=0;const e=document.getElementById('err'),say=m=>{e.hidden=false;e.textContent=/WebGL2|float colour/.test(m)?m:(globalThis.chimera?'The fight stopped. Reload the page to go on. ':'The fight could not start here. ')+m};addEventListener('error',x=>{if((x.target===window||x.target.tagName==='SCRIPT')&&(!globalThis.chimera||++n>30))say(x.error?.message||x.message||'Part of it did not arrive. Reload the page to try again.')},true);addEventListener('unhandledrejection',x=>{if(!globalThis.chimera)say(String(x.reason?.message||x.reason))})}</script>
+<script type="module" src="./first.mjs"></script>
+<script type="module" src="./play.mjs"></script></body></html>

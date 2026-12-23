@@ -1,0 +1,88 @@
+// Compare each small Rattle table with an independent answer for every pair of bytes.
+import test from 'node:test'
+import {contracts} from './contracts.mjs'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {readFileSync,readdirSync} from 'node:fs'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+
+const rules=[
+  ['city/join/rattle',()=>import('../city/join/rattle/laws.mjs'),()=>import('../city/join/rattle/cases.mjs'),new URL('../city/join/rattle/src/lib.rt',import.meta.url)],
+  ['fight/air-rattle',()=>import('../fight/air-rattle/laws.mjs'),()=>import('../fight/air-rattle/cases.mjs'),new URL('../fight/air-rattle/src/lib.rt',import.meta.url)],
+  ['fight/awaken-rattle',()=>import('../fight/awaken-rattle/laws.mjs'),()=>import('../fight/awaken-rattle/cases.mjs'),new URL('../fight/awaken-rattle/src/lib.rt',import.meta.url)],
+  ['fight/beat',()=>import('../fight/beat/laws.mjs'),()=>import('../fight/beat/cases.mjs'),new URL('../fight/beat/src/lib.rt',import.meta.url)],
+  ['fight/daylight-rattle',()=>import('../fight/daylight-rattle/laws.mjs'),()=>import('../fight/daylight-rattle/cases.mjs'),new URL('../fight/daylight-rattle/src/lib.rt',import.meta.url)],
+  ['fight/gift-rattle',()=>import('../fight/gift-rattle/laws.mjs'),()=>import('../fight/gift-rattle/cases.mjs'),new URL('../fight/gift-rattle/src/lib.rt',import.meta.url)],
+  ['fight/key',()=>import('../fight/key/laws.mjs'),()=>import('../fight/key/cases.mjs'),new URL('../fight/key/src/lib.rt',import.meta.url)],
+  ['fight/presence-rattle',()=>import('../fight/presence-rattle/laws.mjs'),()=>import('../fight/presence-rattle/cases.mjs'),new URL('../fight/presence-rattle/src/lib.rt',import.meta.url)],
+  ['fight/press-rattle',()=>import('../fight/press-rattle/laws.mjs'),()=>import('../fight/press-rattle/cases.mjs'),new URL('../fight/press-rattle/src/lib.rt',import.meta.url)],
+  ['fight/rattle',()=>import('../fight/rattle/laws.mjs'),()=>import('../fight/rattle/cases.mjs'),new URL('../fight/rattle/src/lib.rt',import.meta.url)],
+  ['fight/thumb',()=>import('../fight/thumb/laws.mjs'),()=>import('../fight/thumb/cases.mjs'),new URL('../fight/thumb/src/lib.rt',import.meta.url)],
+  ['matter/matter-rattle',()=>import('../matter/matter-rattle/laws.mjs'),()=>import('../matter/matter-rattle/cases.mjs'),new URL('../matter/matter-rattle/src/lib.rt',import.meta.url)],
+  ['matter/shard-rattle',()=>import('../matter/shard-rattle/laws.mjs'),()=>import('../matter/shard-rattle/cases.mjs'),new URL('../matter/shard-rattle/src/lib.rt',import.meta.url)]
+]
+test('every Rattle source in the game has a replay',()=>{
+  const found=[]
+  function visit(here,prefix=''){
+    for(const e of readdirSync(here,{withFileTypes:true})){
+      if(e.name.startsWith('.')||e.name==='node_modules')continue
+      const path=prefix+e.name
+      if(e.isDirectory())visit(join(here,e.name),path+'/')
+      else if(path.endsWith('/src/lib.rt'))found.push(path.slice(0,-'/src/lib.rt'.length))
+    }
+  }
+  visit(fileURLToPath(new URL('../',import.meta.url)))
+  assert.deepEqual(found.sort(),rules.map(([name])=>name).sort())
+})
+for(const [name,table,answers,source] of rules){
+  test(name+' agrees on every pair of bytes and its source fingerprint matches',async()=>{
+    const {sourceId,...laws}=await table(),{cases}=await answers()
+    const checks=contracts(readFileSync(source,'utf8'))
+    assert.deepEqual(Object.keys(checks).sort(),Object.keys(laws).sort())
+    const touched=new Set()
+    assert.equal(sourceId,createHash('sha256').update(readFileSync(source)).digest('hex'),name)
+    assert.ok(Object.keys(cases).length)
+    assert.deepEqual(Object.keys(laws).sort(),Object.keys(cases).sort())
+    for(const rule of Object.keys(cases))for(let a=0;a<256;a++)for(let b=0;b<256;b++){
+      const got=laws[rule](a,b),want=cases[rule](a,b)
+      if(got!==checks[rule].answer(a,b))assert.fail(`${rule}(${a}, ${b}) disagrees with the written body`)
+      if(got!==want)assert.fail(`${rule}(${a}, ${b}) said ${got}, expected ${want}`)
+      if(!Number.isInteger(got)||got<0||got>255)assert.fail(rule+' left the range of a byte')
+      for(const clause of checks[rule]){
+        const ok=clause.check(a,b,got)
+        if(ok===false)assert.fail(`${rule}(${a}, ${b}) broke ${clause.name} with ${got}`)
+        if(ok===true)touched.add(clause)
+      }
+    }
+    for(const clause of Object.values(checks).flat())assert.ok(touched.has(clause),clause.name+' never applied')
+  })
+}
+// What a wall is made of is written once, in the words of the graphics card. The law the game asks is made from that text.
+for(const [name,builder,source] of [
+  ['matter',()=>import('../matter/matter.build.mjs'),new URL('../matter/matter.law.mjs',import.meta.url)],
+  ['form',()=>import('../matter/form.build.mjs'),new URL('../matter/form.law.mjs',import.meta.url)]
+])test(`the ${name} law is the same text the picture is drawn with, word for word`,async()=>{
+  const {twin}=await builder()
+  assert.equal(readFileSync(source,'utf8'),twin())
+})
+
+test('an independent statement can catch the same mistake in both sets of answers',()=>{
+  const source='#[total]\npub fn beat(x: u8, y: u8) -> u8\n    ensures first { x ≡ 0 → y < 2 → result ≡ 15 }\n{\n    if y < 2 { 15 } else { 3 }\n}'
+  const rule=contracts(source).beat,[law]=rule
+  assert.equal(rule.answer(0,1),15)
+  assert.equal(rule.answer(0,2),3)
+  assert.equal(law.check(0,1,15),true)
+  assert.equal(law.check(0,1,14),false)
+  assert.equal(law.check(0,2,14),null)
+  for(const miss of ['z ≡ 15','x + 3 + 4 ≡ 15','result > 15','result ≡ 300','result ≡ 1; stop()']){
+    assert.throws(()=>contracts(source.replace('result ≡ 15',miss)))
+  }
+  assert.throws(()=>contracts(source.split('\n')[0]))
+  assert.throws(()=>contracts(source.replace('y < 2 →','result ≡ 15 →')))
+  assert.throws(()=>contracts(source.replace('ensures','ensure')))
+  assert.throws(()=>contracts(source+' trailing'))
+  const partial=contracts(source.replace('x ≡ 0 → y < 2 → result ≡ 15','result ≤ 255')).beat
+  assert.equal(partial[0].check(244,36,0),true)
+  assert.equal(partial.answer(244,36),3)
+})

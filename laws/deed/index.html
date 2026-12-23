@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="../../title/icon.svg"><title>The bell that remembers</title>
+<meta name="description" content="Hold a bell and let go. Every hit leaves a ring, and no two bells grow the same.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--sky:#dfe9ee;--ink:#16262e;--soft:#4b616c;--card:#ffffffcc;--line:#b9cbd3;--gold:#9a5b00;--bad:#a3262a}
+@media(prefers-color-scheme:dark){:root{--sky:#0b1820;--ink:#eef4f2;--soft:#a9bcc4;--card:#12242ecc;--line:#2c4450;--gold:#ffc672;--bad:#ff9a92}}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--sky);color:var(--ink);font:18px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+main{max-width:1060px;margin:auto;padding:28px 18px 48px;display:grid;gap:22px}
+h1{font:600 clamp(34px,7vw,60px)/1.02 "Iowan Old Style",Palatino,Georgia,serif;margin:0;text-wrap:balance}
+p{margin:0;max-width:58ch;text-wrap:pretty}.soft{color:var(--soft)}
+.stage{display:grid;gap:22px;align-items:center}@media(min-width:820px){.stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+#bell{display:block;width:100%;max-width:520px;aspect-ratio:1;margin:auto;border:0;padding:0;background:none;cursor:pointer;touch-action:none;border-radius:50%}
+#bell:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:4px}canvas{width:100%;height:100%;display:block}
+.side{display:grid;gap:16px}.row{display:flex;flex-wrap:wrap;gap:10px}
+.row button{font:inherit;font-weight:600;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:999px;min-height:48px;padding:10px 20px;cursor:pointer}
+.row button:hover{border-color:var(--gold)}#say{min-height:4.6em;font-size:21px;line-height:1.4}#say.bad{color:var(--bad)}#say.good{color:var(--gold)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0;font-size:16px}dt{color:var(--soft)}dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+section{border-top:1px solid var(--line);padding-top:20px;display:grid;gap:12px}h2{font:600 27px/1.15 "Iowan Old Style",Palatino,Georgia,serif;margin:0}
+</style></head><body><main>
+<h1>This bell remembers.</h1>
+<p class="soft">Hold it and let go. The longer you hold, the harder the hit.</p>
+<div class="stage"><button id="bell" aria-label="Bell. Hold, then let go to strike it"><canvas id="c" width="1040" height="1040"></canvas></button>
+<div class="side"><p id="say" role="status" aria-live="polite">Nobody has touched it yet.</p>
+<div class="row"><button id="sound" aria-pressed="false">Sound off</button><button id="turn" aria-expanded="false" aria-controls="under" hidden>Turn it over</button></div>
+<div id="under" class="side" hidden><p>Every ring is signed by whoever was holding the bell. That’s why there is only one of this one.</p><div class="row"><button id="give">Hand it to a friend</button><button id="copy">Copy it</button><button id="cheat">Change a ring</button></div>
+<dl><dt>Rings</dt><dd id="n">0</dd><dt>Held by</dt><dd id="who">you</dd><dt>Seal</dt><dd id="tip">not yet</dd></dl></div></div></div>
+</main><script type="module">
+import {born,lived,give,check,rings,last,keys} from './deed.mjs'
+const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)').matches,dark=matchMedia('(prefers-color-scheme: dark)')
+let hands=[],at=0,d=null,busy=false,down=0,glow=0,pull=0,broken=-1,ctx=null,on=false,raf=0
+const say=(t,k='')=>{$('say').textContent=t;$('say').className=k},hits=()=>d.links.filter(l=>l.act.what==='struck').map(l=>l.act)
+async function show(){$('n').textContent=hits().length;$('who').textContent=at%2?'your friend':'you';$('tip').textContent=(await last(d)).slice(0,16)}
+function draw(){const W=c.width,m=W/2,R=m*.92,night=dark.matches;g.clearRect(0,0,W,W);const k=rings(hits()),pr=pull*.05
+  const body=g.createRadialGradient(m*.86,m*.8,R*.05,m,m,R);body.addColorStop(0,night?'#ffe9bf':'#fff3d8');body.addColorStop(.55,night?'#c98a35':'#e3b566');body.addColorStop(1,night?'#4a2c10':'#a86f26');g.fillStyle=body;g.beginPath();g.arc(m,m,R*(1-pr),0,7);g.fill()
+  k.forEach((x,i)=>{const r=x.r*R*.96*(1-pr),amp=r*(.012+.05*x.glow);g.beginPath();for(let a=0;a<=180;a++){const t=a/180*Math.PI*2,q=r+amp*Math.sin(t*x.lobes+x.turn*Math.PI/180)+(i===k.length-1?glow*9*Math.sin(t*x.lobes*2):0);g[a?'lineTo':'moveTo'](m+q*Math.cos(t),m+q*Math.sin(t))}g.closePath();g.lineWidth=Math.max(1.6,x.wide*R*.42);const bad=broken>=0&&i>=broken;g.strokeStyle=bad?'#c4262e':`hsl(${18+x.turn%34} ${58+30*x.glow}% ${night?22+34*x.glow:20+24*x.glow}%)`;g.globalAlpha=bad&&i>broken?.35:.9;g.stroke();g.globalAlpha=1})
+  g.fillStyle=night?'#2b1706':'#5d3608';g.beginPath();g.arc(m,m,R*.045,0,7);g.fill()}
+function run(){raf=0;if(down)pull=Math.min(1,(performance.now()-down)/1600);else pull*=.8;glow*=.94;draw();if(down||glow>.02||pull>.01)raf=requestAnimationFrame(run)}
+const wake=()=>{if(!raf)raf=requestAnimationFrame(run)}
+function ring(p){if(!on)return;ctx??=new AudioContext();const t=ctx.currentTime,o=ctx.createGain();o.gain.setValueAtTime(0,t);o.gain.linearRampToValueAtTime(.05+.12*p,t+.008);o.gain.exponentialRampToValueAtTime(.0004,t+2.6+2*p);o.connect(ctx.destination);const n=hits().length%5;[1,2.01,2.76,5.4].forEach((f,i)=>{const s=ctx.createOscillator(),v=ctx.createGain();v.gain.value=[1,.5,.28,.12*p][i];s.frequency.value=[196,220,261.6,293.7,392][n]*f;s.connect(v).connect(o);s.start(t);s.stop(t+5)})}
+async function strike(p){if(busy)return;busy=true;try{broken=-1;d=await lived(d,{what:'struck',joules:Math.round(4e7*(.02+.98*p*p)),at:hits().length},hands[at%2]);glow=still?0:.3+p;ring(p);wake();draw();await show();const n=hits().length;if(n>=5)$('turn').hidden=false;say(n===1?'One ring. It keeps that one.':n===5?'There’s something on the back.':p>.85?'That one went deep.':n===12?'Twelve hits. Nobody else has this bell.':`${n} rings.`)}finally{busy=false}}
+const press=e=>{if(e.type==='keydown'&&(e.repeat||!/^(Space|Enter)$/.test(e.code)))return;e.preventDefault();if(!down){down=performance.now();wake()}},lift=e=>{if(e.type==='keyup'&&!/^(Space|Enter)$/.test(e.code))return;if(!down)return;const p=Math.min(1,(performance.now()-down)/1600);down=0;strike(p)}
+$('bell').addEventListener('pointerdown',e=>{$('bell').setPointerCapture(e.pointerId);press(e)});$('bell').addEventListener('pointerup',lift);$('bell').addEventListener('pointercancel',()=>{down=0});$('bell').addEventListener('keydown',press);$('bell').addEventListener('keyup',lift);$('bell').addEventListener('blur',()=>{down=0})
+$('copy').onclick=async()=>{if(!hits().length)return say('Hit it first. There’s nothing to copy yet.');const thief=await keys(),copy=structuredClone(d);try{await lived(copy,{what:'struck',joules:1e6},thief)}catch{say('Anybody can copy the picture. But hit the copy and nothing grows. Only the real one gets a new ring.','good')}}
+$('cheat').onclick=async()=>{if(hits().length<2)return say('Give it two hits first, then try to change one.');const lie=structuredClone(d),i=1+Math.floor((lie.links.length-1)/2);const l=lie.links.slice(i).find(x=>x.act.what==='struck')??lie.links.findLast(x=>x.act.what==='struck');l.act.joules=4e7+1;const r=await check(lie);broken=lie.links.slice(0,r.at).filter(x=>x.act.what==='struck').length;draw();say(`Somebody made ring ${broken+1} bigger, and the bell knows. Every ring after it broke too. Hit it to go back to the true one.`,'bad')}
+$('give').onclick=async()=>{if(busy)return;busy=true;try{d=await give(d,hands[at%2],hands[(at+1)%2]);at++;await show();say(at%2?'You both said yes. Your friend holds it now, and your rings are still in it.':'You both said yes. It came home with more rings than it left with.','good')}finally{busy=false}}
+$('turn').onclick=()=>{const u=$('under');u.hidden=!u.hidden;$('turn').textContent=u.hidden?'Turn it over':'Turn it back';$('turn').setAttribute('aria-expanded',!u.hidden)}
+$('sound').onclick=()=>{on=!on;$('sound').textContent=on?'Sound on':'Sound off';$('sound').setAttribute('aria-pressed',on)}
+dark.addEventListener('change',draw)
+try{hands=[await keys(),await keys()];d=await born('bell',hands[0]);await show();draw();window.deed={hit:strike,get now(){return d}}}catch(e){say(e.message,'bad')}
+</script></body></html>

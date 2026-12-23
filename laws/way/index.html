@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="../../title/icon.svg"><title>Three ways to the bell</title>
+<meta name="description" content="Hit a wall and watch the sound find the bell. The first way, the loudest way and the widest way are rarely the same.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#eef0ea;--ink:#1d2622;--soft:#53605a;--line:#c3cac1;--card:#fff;--first:#b34700;--loud:#1c5fb8;--wide:#1f7a3d}
+@media(prefers-color-scheme:dark){:root{--bg:#121816;--ink:#eef2ec;--soft:#a8b5ad;--line:#36423c;--card:#1c2521;--first:#ffa25c;--loud:#86b8ff;--wide:#7bd793}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+main{max-width:920px;margin:auto;padding:26px 16px 48px}h1{font-size:clamp(28px,6vw,44px);line-height:1.1;margin:0 0 8px;font-weight:700}
+p{margin:0 0 14px;max-width:62ch}canvas{display:block;width:100%;aspect-ratio:5/3;border-radius:10px;touch-action:none;cursor:crosshair}
+canvas:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--loud);outline-offset:3px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}button{font:inherit;font-size:16px;min-height:44px;padding:6px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+dl{margin:0 0 20px;display:grid;gap:12px}dl div{display:grid;grid-template-columns:34px 1fr;gap:0 12px;align-items:start}i{height:5px;border-radius:3px;margin-top:12px}
+dt{font-weight:700}dd{margin:0;grid-column:2;color:var(--soft)}summary{cursor:pointer;min-height:44px;padding:8px 0;font-weight:600}
+</style></head><body><main>
+<h1>Three ways to the bell</h1>
+<p>Tap anywhere to hit. The sound looks for the bell. Then draw some stone or cut a hole, and see which way changes.</p>
+<canvas id="c" tabindex="0" role="img" aria-label="A house cut in half with a bell inside. Arrow keys move the place you hit, Enter hits."></canvas>
+<div class="tools"><button data-m="hit" aria-pressed="true">Hit</button><button data-m="stone" aria-pressed="false">Draw stone</button><button data-m="air" aria-pressed="false">Cut a hole</button><button id="again">Start over</button></div>
+<dl aria-live="polite">
+<div><i style="background:var(--first)"></i><dt>First to arrive</dt><dd id="first"></dd></div>
+<div><i style="background:var(--loud)"></i><dt>Loudest</dt><dd id="loud"></dd></div>
+<div><i style="background:var(--wide)"></i><dt>Room for a body</dt><dd id="wide"></dd></div></dl>
+<details><summary>How it finds them</summary>
+<p>It is one search, done three times. For the first sound it adds up time. For the loudest it multiplies what survives each step. For a body it remembers the narrowest gap. The search only works when no step gives you back more than you had.</p>
+<p>The speeds are real ones, rounded: 343 metres a second in air, 3,400 in stone, 5,500 in glass. Shown about 40 times slower. How much each metre swallows is our own number. Echoes and spreading out are left alone.</p></details>
+</main><script type="module">
+import {cheapest,strongest,widest} from './way.mjs'
+const W=40,H=24,CELL=.5,SLOW=40,$=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d'),still=matchMedia('(prefers-reduced-motion:reduce)').matches
+const AIR=0,STONE=1,GLASS=2,C=[343,3400,5500],Z=[412,8.2e6,1.4e7],KEEP=[.98,.9,.95],NAME=['the open air','the stone','the glass']
+let m,hit=[5,17],mode='hit',now=0,began=0,roads=null,rung=[],audio=null
+const bell=[30,10],at=(x,y)=>y*W+x,box=(x0,y0,x1,y1,k)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)m[at(x,y)]=k}
+function house(){m=new Uint8Array(W*H);box(0,21,W-1,H-1,STONE);box(13,4,36,5,STONE);box(13,4,14,20,STONE);box(35,4,36,20,STONE);box(24,6,24,20,STONE);box(13,8,14,11,AIR);box(24,16,24,20,AIR);box(35,9,36,13,GLASS)}
+const around=(k,f)=>{const x=k%W,y=(k-x)/W,o=[];for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)if((i||j)&&x+i>=0&&x+i<W&&y+j>=0&&y+j<H){const q=at(x+i,y+j),s=f(k,q,Math.hypot(i,j)*CELL,at(x+i,y),at(x,y+j));if(s!==null)o.push([String(q),s])}return o}
+function solve(){
+  const from=String(at(...hit)),to=String(at(...bell)),solid=[];for(let k=0;k<W*H;k++)if(m[k])solid.push([k%W,k/W|0])
+  const room=Array.from(m,(v,k)=>{if(v)return 0;const x=k%W,y=k/W|0;let d=6;for(const [a,b] of solid)d=Math.min(d,Math.hypot(a-x,b-y)-.5);return 2*d*CELL})
+  const time=(a,b,d)=>d/2/C[m[a]]+d/2/C[m[b]],fits=(a,b,d,s,t)=>m[s]||m[t]?0:Math.min(room[a],room[b])
+  const f=cheapest(from,p=>around(+p,time)),l=strongest(from,p=>around(+p,(a,b,d)=>{const za=Z[m[a]],zb=Z[m[b]];return Math.pow(KEEP[m[a]],(d/2))*Math.pow(KEEP[m[b]],(d/2))*(4*za*zb/Math.pow((za+zb),2))}))
+  const w=widest(from,p=>around(+p,fits)).cost(to),body=w===null||m[from]?null:cheapest(from,p=>around(+p,(a,b,d,s,t)=>fits(a,b,d,s,t)>=w?d:null).filter(e=>e[1]!==null)).road(to)
+  const long=r=>r.slice(1).reduce((t,q,i)=>{const a=+r[i],b=+q;return t+time(a,b,Math.hypot(a%W-b%W,(a/W|0)-(b/W|0))*CELL)},0)
+  const T=Float64Array.from(m,(_,k)=>f.cost(String(k)));roads={T,first:f.road(to),loud:l.road(to),body,w,share:l.cost(to),t1:f.cost(to),t2:long(l.road(to))}
+  const via=r=>{const s=new Set(r.map(k=>m[+k]));return s.has(STONE)&&s.has(GLASS)?'the stone and the glass':NAME[s.has(STONE)?1:s.has(GLASS)?2:0]},ms=t=>`${(t*1000).toFixed(t<.01?1:0)} thousandths of a second`
+  $('first').textContent=`Through ${via(roads.first)}, in ${ms(roads.t1)}.`
+  const s=roads.share;$('loud').textContent=`Through ${via(roads.loud)}, in ${ms(roads.t2)}. ${s>=.01?Math.round(s*100)+' parts in 100':s>=1e-4?'About '+Math.max(1,Math.round(s*1e4))+' in 10,000':'Almost nothing'} left.`
+  $('wide').textContent=body?`Anybody up to ${w.toFixed(1)} metres wide gets through.`:'No way in. Cut a hole.'}
+function ring(v,t){if(!audio)return;const o=audio.currentTime+t;for(const [r,a,d] of [[1,1,2.2],[2.76,.45,1.1],[5.4,.2,.5]]){const n=audio.createOscillator(),e=audio.createGain();n.frequency.value=523*r;e.gain.setValueAtTime(0,o);e.gain.linearRampToValueAtTime(.16*v*a,o+.006);e.gain.exponentialRampToValueAtTime(1e-4,o+d);n.connect(e).connect(audio.destination);n.start(o);n.stop(o+d+.05)}}
+function go(sound){solve();began=performance.now();now=still?9:0;rung=[]
+  if(sound){try{audio??=new AudioContext();audio.resume()}catch{}const [a,b]=still?[.05,.5]:[roads.t1*SLOW,roads.t2*SLOW];ring(.25,a);if(b-a>.15)ring(Math.min(1,.3+Math.pow(roads.share,.25)),b)}
+  requestAnimationFrame(draw)}
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim(),glow=document.createElement('canvas');glow.width=W;glow.height=H;const gg=glow.getContext('2d'),px=gg.createImageData(W,H)
+function line(r,s,colour,dash,off,part){const n=Math.max(2,Math.ceil(r.length*part));g.beginPath();for(let i=0;i<n&&i<r.length;i++){const k=+r[i],x=(k%W+.5)*s,y=((k/W|0)+.5)*s+off;i?g.lineTo(x,y):g.moveTo(x,y)}
+  g.lineJoin=g.lineCap='round';g.setLineDash([]);g.lineWidth=s*.62;g.strokeStyle='#ffffffd9';g.stroke();g.setLineDash(dash.map(d=>d*s));g.lineWidth=s*.32;g.strokeStyle=colour;g.stroke();g.setLineDash([])}
+let going=0
+function draw(){going=0;const dpr=Math.min(2,devicePixelRatio||1),w=cv.clientWidth;if(cv.width!==Math.round(w*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(w*dpr*H/W)}
+  const s=cv.width/W;if(!still)now=(performance.now()-began)/1000/SLOW
+  const sky=g.createLinearGradient(0,0,0,cv.height);sky.addColorStop(0,'#a9cfe6');sky.addColorStop(1,'#f3e6cc');g.fillStyle=sky;g.fillRect(0,0,cv.width,cv.height)
+  for(let k=0;k<W*H;k++)if(m[k]){const x=k%W,y=k/W|0;g.fillStyle=m[k]===GLASS?'#d6f0f4':['#8d8478','#877e72','#938a7e'][(x*7+y*13)%3];g.fillRect(Math.floor(x*s),Math.floor(y*s),Math.ceil(s)+1,Math.ceil(s)+1)}
+  const max=Math.max(roads.t1,roads.t2);for(let k=0;k<W*H;k++){const a=now-roads.T[k],v=a>=0?Math.exp(-a/.006):0;px.data.set(m[k]?[255,176,82,v*235]:[255,255,255,v*215],k*4)}gg.putImageData(px,0,0);g.imageSmoothingEnabled=true;g.drawImage(glow,0,0,cv.width,cv.height)
+  const p=t=>Math.min(1,now/t),L=['#c24e00','#1c5fb8','#1f7a3d']
+  if(roads.body)line(roads.body,s,L[2],[.2,.7],s*.55,p(max));line(roads.loud,s,L[1],[],-s*.1,p(roads.t2));line(roads.first,s,L[0],[],0,p(roads.t1))
+  const [bx,by]=bell.map(v=>(v+.5)*s),sw=now>roads.t1?Math.sin((now-roads.t1)*SLOW*9)*.16*Math.exp(-(now-roads.t1)*SLOW/1.6):0
+  g.save();g.translate(bx,by-s*1.6);g.rotate(sw);g.fillStyle='#8a5a00';g.beginPath();g.arc(0,s*3.1,s*.36,0,7);g.fill();g.fillStyle='#e0a02c';g.strokeStyle='#6e4700';g.lineWidth=s*.12;g.beginPath();g.moveTo(-s*.4,0);g.quadraticCurveTo(-s*1.1,s*1.2,-s*1.5,s*2.8);g.lineTo(s*1.5,s*2.8);g.quadraticCurveTo(s*1.1,s*1.2,s*.4,0);g.closePath();g.fill();g.stroke();g.restore()
+  const [hx,hy]=hit.map(v=>(v+.5)*s);g.fillStyle='#fff';g.strokeStyle='#1d2622';g.lineWidth=s*.2;g.beginPath();g.arc(hx,hy,s*.7,0,7);g.fill();g.stroke()
+  if(!still&&now<max+.05&&!going)going=requestAnimationFrame(draw)}
+const spot=e=>{const r=cv.getBoundingClientRect();return[Math.max(0,Math.min(W-1,(e.clientX-r.left)/r.width*W|0)),Math.max(0,Math.min(H-1,(e.clientY-r.top)/r.height*H|0))]}
+let last=null
+function paint(e){const [x,y]=spot(e),[a,b]=last||[x,y],n=Math.max(1,Math.abs(x-a),Math.abs(y-b));for(let i=0;i<=n;i++){const X=Math.round(a+(x-a)*i/n),Y=Math.round(b+(y-b)*i/n);for(const [i,j] of [[0,0],[1,0],[0,1],[1,1]]){const u=X+i,v=Y+j;if(u<W&&v<H-1&&Math.hypot(u-bell[0],v-bell[1])>2)m[at(u,v)]=mode==='stone'?STONE:AIR}}last=[x,y];solve();now=9;began=performance.now()-9e6;requestAnimationFrame(draw)}
+cv.addEventListener('pointerdown',e=>{if(mode==='hit'){hit=spot(e);go(true)}else{cv.setPointerCapture(e.pointerId);last=null;paint(e)}})
+cv.addEventListener('pointermove',e=>{if(mode!=='hit'&&last)paint(e)});for(const n of ['pointerup','pointercancel'])cv.addEventListener(n,()=>{if(last){last=null;go(true)}})
+cv.addEventListener('keydown',e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(d){e.preventDefault();hit=[Math.max(0,Math.min(W-1,hit[0]+d[0])),Math.max(0,Math.min(H-1,hit[1]+d[1]))];solve();requestAnimationFrame(draw)}else if(e.key==='Enter'||e.key===' '){e.preventDefault();go(true)}})
+for(const b of document.querySelectorAll('[data-m]'))b.onclick=()=>{mode=b.dataset.m;for(const o of document.querySelectorAll('[data-m]'))o.setAttribute('aria-pressed',o===b)}
+$('again').onclick=()=>{house();hit=[5,17];go(true)};addEventListener('resize',()=>requestAnimationFrame(draw))
+house();go(false)
+</script></body></html>

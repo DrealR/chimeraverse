@@ -1,0 +1,39 @@
+// What becomes of a press. A good press a moment too early is kept and used.
+// A press that cannot work is let go, and the page says why. Nothing is dropped in silence.
+#[total]
+pub fn press(age: u8, why: u8) -> u8
+    ensures unknown { 15 < why → result ≡ 0 }
+    ensures now { why ≡ 0 → age < 16 → result ≡ 1 }
+    ensures stale { why ≡ 0 → 15 < age → result ≡ 0 }
+    ensures kept { 0 < why → why < 4 → age < 15 → result ≡ 2 }
+    ensures told { 0 < why → why < 4 → 14 < age → result ≡ 3 }
+    ensures never { 3 < why → why < 16 → result ≡ 3 }
+    ensures bound { result ≤ 3 }
+{
+    if why > 15 { 0 } else {
+        if why > 3 { 3 } else {
+            if why == 0 {
+                if age < 16 { 1 } else { 0 }
+            } else {
+                if age < 15 { 2 } else { 3 }
+            }
+        }
+    }
+}
+
+// The kind rival. It eases when a person loses a round, and stops when a person wins one.
+// A round between machines changes nothing. What it does not know is full strength.
+#[total]
+pub fn ease(was: u8, end: u8) -> u8
+    ensures lost { end ≡ 2 → result ≡ 1 }
+    ensures won { end ≡ 1 → result ≡ 0 }
+    ensures still { end ≡ 0 → was ≤ 1 → result ≡ was }
+    ensures unknown { 2 < end → result ≡ 0 }
+    ensures bound { result ≤ 1 }
+{
+    if end == 2 { 1 } else {
+        if end == 0 {
+            if was == 1 { 1 } else { 0 }
+        } else { 0 }
+    }
+}

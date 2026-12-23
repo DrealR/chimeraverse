@@ -1,0 +1,38 @@
+// How long a pose is held, in the 120 steps of a second. 15 is 8 poses a
+// second, 10 is 12 and 5 is 24. 0 is a new pose every step. `skill` is mastery
+// from 0 to 255. `moment` is 0 resting, 1 flying, 2 acting, 3 thrown.
+#[total]
+pub fn count(skill: u8, moment: u8) -> u8
+    ensures rest { moment ≡ 0 → result ≡ 0 }
+    ensures thrown { 2 < moment → result ≡ 0 }
+    ensures learner { 0 < moment → moment < 3 → skill < 85 → result ≡ 15 }
+    ensures middle { 0 < moment → moment < 3 → 84 < skill → skill < 170 → result ≡ 10 }
+    ensures master { 0 < moment → moment < 3 → 169 < skill → result ≡ 5 }
+    ensures bound { result ≤ 15 }
+{
+    if moment == 0 { 0 } else {
+        if moment > 2 { 0 } else {
+            if skill < 85 { 15 } else {
+                if skill < 170 { 10 } else { 5 }
+            }
+        }
+    }
+}
+
+// How many steps apart two clocks stand. `beat` is the longest beat both can
+// keep: 5, 10 or 15. `bond` is 0 for strangers and 255 for a whole bond.
+// Strangers stand half a beat apart. Every part of the bond closes the gap.
+#[total]
+pub fn apart(beat: u8, bond: u8) -> u8
+    ensures one { bond ≡ 255 → result ≡ 0 }
+    ensures strangers { bond ≡ 0 → beat ≡ 15 → result ≡ 7 }
+    ensures strangers_ten { bond ≡ 0 → beat ≡ 10 → result ≡ 5 }
+    ensures strangers_five { bond ≡ 0 → beat ≡ 5 → result ≡ 2 }
+    ensures bound { result ≤ 7 }
+{
+    if beat == 15 { ((255 - bond) / 18 + 1) / 2 } else {
+        if beat == 10 { ((255 - bond) / 25 + 1) / 2 } else {
+            if beat == 5 { ((255 - bond) / 63 + 1) / 2 } else { 0 }
+        }
+    }
+}
