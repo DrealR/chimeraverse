@@ -105,7 +105,9 @@ and presses Enter. It prints one line. Each of you opens that line in the browse
 
 ## Your own music
 
-The fight plays its own music, made while you play. If you want yours, put `my-song.m4a` or `my-song.mp3` into `fight/music/` and name it in `songs.json`:
+Three songs are in the game: Knock Twice, Green Lights and Three Windows, played on guitar by Reemy. They come under the same license as the game, so you may hear, copy, change and reuse them.
+
+The fight also plays its own music, made while you play. If you want yours, put `my-song.m4a` or `my-song.mp3` into `fight/music/` and name it in `songs.json`:
 
     {"songs":[{"file":"my-song.m4a","name":"My song","seconds":184}]}
 
