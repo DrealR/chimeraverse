@@ -1,9 +1,13 @@
+import {FRAMES as KIN_FRAMES,WAYS as KIN_WAYS} from './flesh/kin.mjs'
 // How a body carries itself. Nothing here decides a fight. It reads what the
 // fight already did to a fighter (speed, push, wind-up, stun) and answers with
 // sixteen bones, so a figure, a ghost or a friend can be hung on them.
 //
 // Rule: thrust, twist, inertia and a hinge set where every bone goes.
 // Mass: the stances, the breath and the point of a toe, chosen for the eye.
+import {lieOf,dropOf,lay,headingOf,tipped} from './down-pose.mjs'
+import {swimIn,swimTip} from './swim.pose.mjs'
+import {handStance,wear,planted} from './fists.pose.mjs'
 export const BONES=Object.freeze(['pelvis','chest','head','shoulderA','elbowA','wristA','shoulderB','elbowB','wristB','hipA','kneeA','ankleA','hipB','kneeB','ankleB','back'])
 export const LINKS=Object.freeze({pelvis:null,chest:'pelvis',head:'chest',shoulderA:'chest',elbowA:'shoulderA',wristA:'elbowA',shoulderB:'chest',elbowB:'shoulderB',wristB:'elbowB',hipA:'pelvis',kneeA:'hipA',ankleA:'kneeA',hipB:'pelvis',kneeB:'hipB',ankleB:'kneeB',back:'chest'})
 const {sin,cos,sqrt,hypot,min,max,abs,exp,atan2,acos,PI,ceil,floor}=Math
@@ -11,7 +15,8 @@ const {sin,cos,sqrt,hypot,min,max,abs,exp,atan2,acos,PI,ceil,floor}=Math
 const build=({waist,neck,span,high,arm,fore,hips,drop,thigh,shin,back})=>({pelvis:[0,-.26,0],chest:[0,waist,0],head:[0,neck,.02],shoulderA:[-span,high,0],elbowA:[0,-arm,0],wristA:[0,-fore,0],shoulderB:[span,high,0],elbowB:[0,-arm,0],wristB:[0,-fore,0],hipA:[-hips,-drop,0],kneeA:[0,-thigh,0],ankleA:[0,-shin,0],hipB:[hips,-drop,0],kneeB:[0,-thigh,0],ankleB:[0,-shin,0],back})
 const frames={
   aster:build({waist:.22,neck:1.10,span:.74,high:.84,arm:.68,fore:.66,hips:.27,drop:.18,thigh:.88,shin:.90,back:[0,.72,-.34]}),
-  oro:build({waist:.20,neck:1.12,span:.98,high:.78,arm:.72,fore:.76,hips:.36,drop:.16,thigh:.74,shin:.80,back:[0,.62,-.52]})
+  oro:build({waist:.20,neck:1.12,span:.98,high:.78,arm:.72,fore:.76,hips:.36,drop:.16,thigh:.74,shin:.80,back:[0,.62,-.52]}),
+  ...Object.fromEntries(Object.entries(KIN_FRAMES).map(([k,v])=>{const [e,w]=v.lean??[0,0];return [k,{...build(v),...(v.root===undefined?null:{pelvis:[0,v.root,0]}),elbowA:[-e,-v.arm,0],elbowB:[e,-v.arm,0],wristA:[-w,-v.fore,0],wristB:[w,-v.fore,0]}]}))
 }
 export const kindOf=k=>typeof k==='string'&&Object.hasOwn(frames,k)?k:'aster'
 export const kinds=Object.freeze(Object.keys(frames))
@@ -56,6 +61,7 @@ S.aster.hover=stance({twist:.5,chest:[.05,0,0],armA:[-.38,0,-.42],foldA:1.05,han
 S.oro.hover=stance({twist:-.12,chest:[.10,0,0],armA:[-.16,0,-.56],foldA:.86,armB:[-.10,0,.60],foldB:.78,handB:[.2,0,0],legA:[-.34,0,-.27],bendA:.62,footA:[-.05,0,0],legB:[-.04,0,.29],bendB:.42,footB:[-.10,0,0]}) // a heavy one stands on the air, flat
 S.aster.fly=stance({twist:.1,chest:[-.12,0,0],armA:[.72,0,-.40],foldA:.22,armB:[.80,0,.40],foldB:.18,handB:[1.2,0,0],legA:[.10,0,-.05],bendA:.16,footA:[1.05,0,0],legB:[-.22,0,.07],bendB:.62,footB:[1.05,0,0]})
 S.oro.fly=stance({twist:.35,chest:[-.06,0,0],armA:[-2.35,0,-.25],foldA:.45,armB:[.62,0,.46],foldB:.40,handB:[1.1,0,0],legA:[.14,0,-.12],bendA:.30,footA:[.95,0,0],legB:[-.10,0,.13],bendB:.55,footB:[.95,0,0]})
+for(const [k,v] of Object.entries(KIN_WAYS))S[k]={hover:stance(v.hover),fly:stance(v.fly)}
 const tuck={legA:[-1.0,0,-.10],bendA:1.45,footA:[.5,0,0],legB:[-.25,0,.14],bendB:1.0,footB:[.7,0,0]},lunge={legA:[-1.05,0,-.12],bendA:1.25,footA:[.4,0,0],legB:[.62,0,.12],bendB:.22,footB:[1.0,0,0]},away={armA:[.85,0,-.45],foldA:1.0}
 const hurt_=stance({twist:.35,chest:[.60,0,-.10],armA:[-.50,.25,.62],foldA:1.95,armB:[.10,0,.30],foldB:.35,handB:[.9,0,0],legA:[-.75,0,-.06],bendA:1.30,footA:[.7,0,0],legB:[-.12,0,.12],bendB:.62,footB:[.8,0,0]}) // folded over what it lost, the free arm across, the blade hanging
 const tended=stance({twist:0,chest:[.16,0,0],armA:[.12,0,-.80],foldA:.38,handA:[-.3,0,0],armB:[.12,0,.80],foldB:.38,handB:[.5,0,0]}) // open, so that a friend can reach
@@ -87,6 +93,7 @@ export function makePose(kind){
   const who=kindOf(kind),F=frames[who],own_=S[who],aim=new Float64Array(SIZE),now=own_.hover.slice(),go=new Float64Array(SIZE)
   const bone=new Float64Array(BONES.length*7),hand=[0,0,0],tip=[0,0,0],grip=[0,0,0]
   let most=0
+  let sunk=0,heads=null // how far the hips are down, and which way it lies (down-pose.mjs)
   // What a body has lost, by its own count of blocks: nothing gone 0, nearly half gone 1.
   const lost=armour=>{const c=own(armour,'cells');if(!ArrayBuffer.isView(c)||!(c.length<=4096))return 0;let n=0;for(let i=0;i<c.length;i++)if(c[i]>0)n++;most=max(most,n);return most?min(1,2.2*(1-n/most)):0}
   let q=null,cutting=false,w=[0,0,0],wasV=null,push=[0,0,0],muscle=1,t=0,lastAct=null,after=0,ran=null,missed=false,cast=null,castFor=0,charge=null,down=0,drive=0,driveV=0,struck=0,blow=[0,0,0],reachA=0,reachB=0,palm=0,mark=null,middle=null,aimed=0,goalA=null,goalB=null,X=[0,0,0],lefty=false
@@ -114,9 +121,9 @@ export function makePose(kind){
     const m=mark.met[who],turn=n=>whirl(m[SLOT[n]],m[SLOT[n]+1],m[SLOT[n]+2]),c=qmul(qmul(q,whirl(0,coil(m[SLOT.twist]).chest,0)),turn('chest')),a=qmul(c,turn('armB')),e=qmul(a,whirl(-m[SLOT.foldB],0,0)),h=qmul(e,turn('handB')),s=spin(c,F.shoulderB),u=[spin(a,F.elbowB),spin(e,F.wristB),spin(h,[0,-PALM,BLADE])].reduce((x,y)=>x.map((v,k)=>v+y[k])),d=[0,1,2].map(k=>middle[k]-P[1][k]-s[k])
     if(hypot(...d)<.3)return [0,0,0];const n=unit(u),g=unit(d),axis=cross(n,g),l=hypot(...axis),turnBy=min(SWERVE,atan2(l,dot(n,g)));return l<1e-6?[0,0,0]:axis.map(v=>v/l*turnBy)
   }
-  const shown=[0,0]
+  const shown=[0,0];let plant=0
   function place(){ // from the hips outward
-    const c=coil(now[SLOT.twist]);P[0]=spin(q,F.pelvis);Q[0]=qmul(q,whirl(0,c.hips,0))
+    const c=coil(now[SLOT.twist]);P[0]=spin(q,F.pelvis);P[0][1]-=sunk;Q[0]=qmul(q,whirl(0,c.hips,0))
     const o=spin(q,F.chest);for(let k=0;k<3;k++)P[1][k]=P[0][k]+o[k];Q[1]=qmul(qmul(q,whirl(0,c.chest,0)),joint('chest'));const eyes=qmul(Q[1],joint('neck'))
     if(reachA>1e-3&&goalA)lend(0,goalA,min(1,reachA*1.0005));if(reachB>1e-3&&goalB)lend(1,goalB,min(1,reachB*1.0005))
     hang(2,1,joint('neck'));Q[2]=eyes;hang(15,1,[0,0,0,1])
@@ -124,6 +131,7 @@ export function makePose(kind){
     if(aimed>1e-3&&mark&&middle){const r=steer(),R=whirl(...r.map(v=>v*aimed)),s=P[6];for(const b of [7,8]){const o=spin(R,[0,1,2].map(k=>P[b][k]-s[k]));P[b]=o.map((v,k)=>v+s[k])}for(const b of [6,7,8])Q[b]=qmul(R,Q[b])}
     for(const [s,n] of [[9,'A'],[12,'B']]){hang(s,0,joint('leg'+n));hang(s+1,s,whirl(now[SLOT['bend'+n]],0,0));hang(s+2,s+1,joint('foot'+n))}
     if(reachA>1e-3&&goalA)send(0,goalA,min(1,reachA*1.0005));if(reachB>1e-3&&goalB)send(1,goalB,min(1,reachB*1.0005))
+    if(plant>1e-3){const up=planted(P[11][1],P[14][1])*plant;for(const p of P)p[1]+=up} // the lower foot is on the floor
     for(let b=0;b<BONES.length;b++){const j=b*7;bone[j]=P[b][0];bone[j+1]=P[b][1];bone[j+2]=P[b][2];for(let k=0;k<4;k++)bone[j+3+k]=Q[b][k]}
     const g=spin(Q[5],[0,-PALM,0]),h=spin(Q[8],[0,-PALM,0]),z=spin(Q[lefty?5:8],[0,0,BLADE]);for(let k=0;k<3;k++){grip[k]=P[5][k]+g[k];hand[k]=lefty?grip[k]:P[8][k]+h[k];tip[k]=hand[k]+z[k]}
   }
@@ -136,7 +144,7 @@ export function makePose(kind){
       const dv=[v[0]-wasV[0],v[1]-wasV[1],v[2]-wasV[2]],hit=stun>down+.05&&stun>.12;wasV=v;struck=hit?.10:max(0,struck-dt)
       if(dt>0){const k=1-exp(-dt/.12);for(let j=0;j<3;j++)push[j]+=(max(-3e3,min(3e3,dv[j]/dt))*.06-push[j])*k}
       // ---- what is it doing?
-      const limp=stun>.12,to=foe?unit([foe[0]-x[0],foe[1]-x[1],foe[2]-x[2]]):face,ahead=spin(back(q),to),hands=own(act,'kind')==='grab',on=act!==null&&typeof act==='object'&&!hands,live=on&&own(act,'live')===true,left=num(own(act,'left'),1,9,1)
+      const laid=lieOf(f),limp=stun>.12&&!(laid>.04),to=foe?unit([foe[0]-x[0],foe[1]-x[1],foe[2]-x[2]]):face,ahead=spin(back(q),to),hands=own(act,'kind')==='grab',on=act!==null&&typeof act==='object'&&!hands,live=on&&own(act,'live')===true,left=num(own(act,'left'),1,9,1)
       if(lastAct&&(lastAct.live&&!live||!on&&wait>lastAct.wait+.05||on&&left<lastAct.left)){after=on?.05:wait>.3?.46:.32;ran=lastAct.cut;missed=!on&&wait>.3;if(!missed&&!lefty){const past=ran.past[who];for(const n of ['armB','chest'])for(let i=0,j=SLOT[n];i<3;i++)go[j+i]+=(past[j+i]-now[j+i])*9;go[SLOT.twist]+=(past[SLOT.twist]-now[SLOT.twist])*9} // the blade was moving when it met, so the arm runs on
         if(missed){const on=spin(q,[-ran.way[1]*6,ran.way[0]*9,0]);w=w.map((s,k)=>s+on[k])}} // nothing stopped the blade, so it takes the body with it
       lastAct=on?{live,left,wait,cut:cutOf(own(act,'shape'),left)}:null
@@ -172,12 +180,28 @@ export function makePose(kind){
         const a=spin(back(Q[1]),to),j=SLOT.neck;aim[j]=-max(-.55,min(1.05,atan2(a[1],hypot(a[0],a[2]))));aim[j+1]=max(-1.05,min(1.05,atan2(a[0],a[2])))}
       const help=limp||on||guarding?0:num(own(opts,'tended'),0,1,0);if(!limp&&!on&&!hands&&!guarding&&after<=0&&castFor<=0&&!(brace>0)){const pain=num(own(opts,'hurt'),0,1,lost(own(f,'armour')))*(1-.7*easy);if(pain>0)mix(hurt_,pain)}if(help>0){const n=aim.slice(SLOT.neck,SLOT.neck+3),legs=aim.slice(SLOT.legA,SLOT.twist);mix(tended,help);aim.set(n,SLOT.neck);aim.set(legs,SLOT.legA)}
       const calm=(1-easy)*(1-.8*help),b=sin(t*1.7+(who==='oro'?1:0))*calm;if(!limp&&!lastAct&&!guarding&&after<=0){aim[SLOT.chest]+=.025*b;aim[SLOT.armA+2]-=.035*b;aim[SLOT.armB+2]+=.035*b;aim[SLOT.legA]+=.05*sin(t*1.1)*calm;aim[SLOT.legB]-=.05*sin(t*1.1+.6)*calm;aim[SLOT.bendB]+=.07*sin(t*1.1)*calm}
+      if(f.onFoot&&!limp&&!on&&!hands&&!guarding){
+        const phase=(f.stride?.distance??0)*2.22,steps_=f.stride?min(1,hypot(num(f.v?.[0],-1e4,1e4,0),num(f.v?.[2],-1e4,1e4,0))/1.2):0 // who stands has no step half done
+        for(const n of ['A','B']){
+          const q=n==='A'?1:-1, swing=steps_*q*sin(phase), lift=steps_*max(0,q*cos(phase))
+          aim[SLOT['leg'+n]]=-.08-.48*swing-.34*lift
+          aim[SLOT['leg'+n]+2]=-.055*q
+          aim[SLOT['bend'+n]]=.15+.66*lift
+          aim[SLOT['foot'+n]]=.04+.24*swing-.26*lift
+          const go_=own(opts,'going')||0,hard_=min(1,go_*1.5),wake_=max(0,go_*3-2);aim[SLOT['arm'+n]]=(-.13+(.40+.55*hard_)*swing)*(1-wake_)+1.05*wake_
+          aim[SLOT['fold'+n]]=(.43+.22*lift+.75*hard_)*(1-wake_)+.25*wake_
+        }
+        aim[SLOT.chest]=-.04;stiff=32
+      }
+      const swum=f.swim&&!limp&&!on&&!hands&&!guarding&&!(laid>.04)&&!(f.fist?.move||f.fist?.reel>0)?f.swim:null;if(swum){swimIn(aim,SLOT,swum,t);stiff=swum.haul>0?30:13;hard=.8}
+      if(f.seated===1&&!limp){for(const n of ['A','B']){const k=n==='A'?1:-1;aim[SLOT['leg'+n]]=-1.42;aim[SLOT['leg'+n]+2]=-.10*k;aim[SLOT['bend'+n]]=1.22+.20*sin(t*1.5+(k>0?0:2.4));aim[SLOT['foot'+n]]=.12;aim[SLOT['arm'+n]]=.12;aim[SLOT['arm'+n]+2]=-.30*k;aim[SLOT['fold'+n]]=.22}aim[SLOT.chest]=.03;stiff=26}
+      if(laid>.04)lay(aim,SLOT,laid);if(f.fist){const h=limp||on||hands?null:handStance(f,{armed:own(opts,'armed')===true||(f.arms?.holds?.[0]??-1)>=0,foe:own(opts,'foe'),guarding});if(h){wear(aim,SLOT,h);stiff=h.stiff;hard=h.hard};plant+=((f.onFoot&&!limp?1:0)-plant)*(1-exp(-dt*(f.onFoot&&!limp?14:22)))}
       if(lefty&&!limp)swapped()
       // ---- pushes: the trunk is thrown and the rest is left behind
       const jolt=hypot(...dv);if(hit||limp&&jolt>30){const n=knock(q,dv);w=w.map((s,k)=>s+n[k]);const l=hypot(...w);if(l>MOST)w=w.map(s=>s*MOST/l)}
       if(jolt>1){const u=spin(back(q),dv),k=hit||limp?.12:.03;for(const [n,rod,length] of RODS){const g=lag(rod,length,u).map(s=>s*k*(n==='chest'?.5:1)),l=hypot(...g),m=l>13?13/l:1,j=SLOT[n];for(let i=0;i<3;i++)go[j+i]+=g[i]*m}}
       down=stun
-      const lean=leanOf(v,push,face),up=guarding?unit([lean.up[0]*.3,1,lean.up[2]*.3]):lean.up,fz=unit(to.map((s,k)=>s-up[k]*dot(to,up))),flat=abs(dot(to,up))>.995?unit(face.map((s,k)=>s-up[k]*dot(face,up))):fz,goal=frame(cross(up,flat),up,flat)
+      if(laid>.04)heads??=headingOf(v,face);else heads=null;const tip=heads?tipped(heads,laid):swum?swimTip(swum,face):null;const lean=leanOf(v,push,face),up=tip?tip.up:guarding?unit([lean.up[0]*.3,1,lean.up[2]*.3]):lean.up,fz=unit(to.map((s,k)=>s-up[k]*dot(to,up))),flat=tip?tip.ahead:abs(dot(to,up))>.995?unit(face.map((s,k)=>s-up[k]*dot(face,up))):fz,goal=frame(cross(up,flat),up,flat)
       const want=limp||guarding?0:max(on&&!live?.35+.65*num(own(act,'tip'),0,200,0)/200:live?.45:0,num(own(opts,'glowing'),0,1,0),num(own(f,'charging'),0,1,0),castFor>.2||brace>0?1:0)
       const A=own(reach,'a')??(hands&&own(act,'live')===true?foe:null),B=own(reach,'b'),ga=vec(A,1e7,null),gb=vec(B,1e7,null);if(ga)goalA=ga.map((s,k)=>s-x[k]);if(gb)goalB=gb.map((s,k)=>s-x[k])
       const n=max(1,ceil(dt/H-1e-6)),h=dt/n
@@ -193,7 +217,7 @@ export function makePose(kind){
         aimed+=((!limp&&!lefty&&(live||after>0)?1:0)-aimed)*(1-exp(-h*(live?24:10)))
         reachA+=((ga&&!limp?1:0)-reachA)*(1-exp(-h*12));reachB+=((gb&&!limp?1:0)-reachB)*(1-exp(-h*12));palm+=(((ga||hands||help>0)&&!limp?1:0)-palm)*(1-exp(-h*14))
       }
-      place();return self
+      sunk+=(dropOf(laid)-sunk)*(1-exp(-dt*16));place();return self
     }}
   q=null;self.step({v:[0,0,0],face:[0,0,1]},{dt:0});q=null;t=0;charge=null
   return self

@@ -5,6 +5,7 @@ import {speak} from './speak.mjs'
 import {laws,says,wording} from './clash.mjs'
 import {ends} from './blow.mjs'
 import {worlds} from './voyage.mjs'
+import {onward} from '../posts/world.mjs'
 export const names=Object.freeze(['Aster','Oro'])
 const units={weight:'times heavier',speed:'m/s',clock:'of a second per second',windup:'s',brace:'times steadier',spring:'given back',push:'kg·m/s',hold:'s',boom:'J on each m²',heard:'s',seen:'s',cone:'°',beam:'kg·m/s',pull:'m/s²',tint:'times bluer',breach:'of the speed kept'}
 const plain=x=>{const a=Math.abs(x);return !Number.isFinite(x)?'–':a>=1000?Math.round(x).toLocaleString('en-US'):a>=100?x.toFixed(0):a>=1?String(+x.toFixed(1)):String(+x.toFixed(3))}
@@ -41,15 +42,15 @@ const going=['stay','go','take','fly','travel','leave','visit','show','head','br
 const staying=s=>/^ (please )?(stay|remain)( please| for now| a while)? $/.test(s)||any(s,'stay here','stay put','stay in','stay at','keep us here','want to stay','lets stay','let us stay','remain here')
 // A button's own name, typed by itself, does what the button does.
 const named_={fall:{move:[0,-1,0],boost:false,seconds:1},bear:{bear:true,seconds:2.4},call:{act:'ask',seconds:4.5},give:{act:'give',seconds:2.4},join:{act:'join',seconds:.2}}
-const button=(s,here)=>{const n=s.trim().replace(/^please | please$| now$/g,'');return n==='fly out'?{kind:'go',to:(here+1)%worlds.length}:/^(hide|close) (the )?chat$/.test(n)?{kind:'chat',show:false}:/^(show|open) (the )?chat$/.test(n)?{kind:'chat',show:true}:Object.hasOwn(named_,n)?{kind:'move',act:{...named_[n]}}:null}
+const button=(s,here)=>{const n=s.trim().replace(/^please | please$| now$/g,'');return n==='fly out'?{kind:'go',to:onward(worlds,here)}:/^(hide|close) (the )?chat$/.test(n)?{kind:'chat',show:false}:/^(show|open) (the )?chat$/.test(n)?{kind:'chat',show:true}:Object.hasOwn(named_,n)?{kind:'move',act:{...named_[n]}}:null}
 function order(s,raw,here){
   const own=button(s,here);if(own)return own
   const two=friendly(s);if(two)return {kind:'move',act:two}
   if(any(s,...drawing))return {kind:'move',act:{gather:true,seconds:3}}
   const place=where(s);if(staying(s)&&(place<0||place===here))return {kind:'stay',here:true}
   if(place>=0&&(any(s,...going)||s.trim().split(' ').length<4))return place===here?{kind:'here',to:place}:{kind:'go',to:place}
-  if(/^ (ok |now |please )?(go|lets go|go on|go now|move on|on we go)( now| please)? $/.test(s))return {kind:'go',to:(here+1)%worlds.length}
-  if(any(s,'orbit','to space','take off','leave','launch','another world','next world','next planet','another planet',...atom))return {kind:'go',to:(here+1)%worlds.length}
+  if(/^ (ok |now |please )?(go|lets go|go on|go now|move on|on we go)( now| please)? $/.test(s))return {kind:'go',to:onward(worlds,here)}
+  if(any(s,'orbit','to space','take off','leave','launch','another world','next world','next planet','another planet',...atom))return {kind:'go',to:onward(worlds,here)}
   if(!any(s,'watch this','watch me','watch out','watch it')&&any(s,'watch','autopilot','auto','you play','let them fight'))return {kind:'watch'}
   if(/^ (play|start|fight|begin) $/.test(s)||any(s,'want to play','let me control','give me control','let me play','my turn','i play','take over','can i fight','i want to fight','can i join','let me fight'))return {kind:'play'}
   if(any(s,'controls','controller','buttons','keys','keyboard','cant move','cannot move','wont move'))return {kind:'how',what:'all'}
@@ -69,7 +70,7 @@ function part(raw,here){ // one clause at a time, so "not" reaches only the orde
   if(asking.test(s))return question(s)
   if(!any(s,...nots)&&!bare.test(s))return order(s,raw,here)
   if(any(s,'stop')&&any(s,'playing','controlling')||any(s,'watch'))return {kind:'watch'}
-  if(any(s,'stay','remain')&&staying(s.replace(/ (dont|do not|never|stop) /,' ')))return {kind:'go',to:(here+1)%worlds.length}
+  if(any(s,'stay','remain')&&staying(s.replace(/ (dont|do not|never|stop) /,' ')))return {kind:'go',to:onward(worlds,here)}
   if(any(s,'dont','do not','never','stop','cancel'))return any(s,...trips)?{kind:'stay',here:true}:{kind:'stay'}
   return order(s.replace(/ (not|no) /g,' '),raw,here).kind==='none'?{kind:'none'}:{kind:'stay'}
 }
@@ -107,7 +108,7 @@ const thumbs={all:'Your left thumb flies. On the right, flick to strike and drag
 export function answer(m,{here=0,last=null,wins=[0,0],who=names,touch=false}={}){
   switch(m.kind){
     case 'go':return `Leaving ${worlds[here].name} for ${worlds[m.to].name}. Up through the cloud, past the Super Atom, and down the other side.`
-    case 'here':return `You're standing on ${worlds[m.to].name} already. Try "${worlds[(m.to+1)%3].name}".`
+    case 'here':return `You're standing on ${worlds[m.to].name} already. Try "${worlds[onward(worlds,m.to)].name}".`
     case 'stay':return m.here?`Staying in ${worlds[here].name} until you say go.`:'Staying put.'
     case 'chat':return m.show?'Here it is.':'Putting the chat away. The Show chat button at the top right brings it back.'
     case 'watch':return `${who[0]} is on its own again. Touch any control to take over.`
@@ -145,7 +146,7 @@ export function tell(e,{rows=[],who=names,aloft=false}={}){
     case 'sonic':return {say:`${a} breaks the sound barrier.`,laws:['cone'],weight:1}
     case 'win':return {say:`${a} takes the round.`,laws:[],weight:9}
     case 'mend':return {say:aloft?'Every plate remembers where it belongs. Their armour closes again.':'Every piece remembers where it belongs. The city puts itself back.',laws:[],weight:9}
-    case 'gather':return {say:`${a} stands still and the Super Atom answers.`,laws:[],weight:2}
+    case 'gather':return {say:`${a} opens up, and the Super Atom answers.`,laws:[],weight:2}
     case 'brink':return {say:`${a} is full. Everything holds its breath.`,laws:[],weight:4}
     // What friends do. Every line says who gave and who got.
     case 'bond':return {say:`${a} and ${b} have a bond now. It grows with what they do for each other.`,laws:[],weight:5}

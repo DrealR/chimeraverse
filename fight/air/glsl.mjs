@@ -13,7 +13,7 @@ int airReads=0;
 #define airTex(s,c) textureLod(s,c,0.)
 #endif
 uniform vec2 airAim;uniform vec3 airSun,airSunCol,airMean,airDome,airHalo,airAway,airGround,airTint;
-uniform float airT,airPix,airPock,airBend;
+uniform float airT,airPix,airPock,airBend;uniform vec2 airMid;
 uniform sampler2D airShade;uniform vec3 airShadeA,airShadeB;uniform vec2 airShadeLo; // the sun map
 uniform sampler2D airKnotA${Q.knots>4?',airKnotB':''};uniform vec2 airPx;               // the shafts, small and soft
 uniform int airClouds,airRings,airTubes;
@@ -100,32 +100,38 @@ float airSwell(vec2 x,float pix,out vec2 slope,out float foam,out float rough){f
 float airCell(int k,int i){return airRingT[k*${C.PLACES/4}+(i>>2)][i&3];}
 vec3 airRingAt(int k,float r){float u=r/(airRing[k].z*${f(C.APART)});int i=int(floor(u));if(i>=${C.PLACES-2})return vec3(0.);float g=u-float(i),p0=i>0?airCell(k,i-1):airCell(k,1),p1=airCell(k,i),p2=airCell(k,i+1),p3=airCell(k,i+2),a=(p2-p0)*.5,c=p0-2.5*p1+2.*p2-.5*p3,e=(p3-p0)*.5+1.5*(p1-p2),q=u*${f(C.APART/1.5)};
  return vec3(p1+g*(a+g*(c+g*e)),(a+g*(2.*c+3.*g*e))/(airRing[k].z*${f(C.APART)}),airRing[k].w*exp(-q*q*q*q));}
-float airLevel(vec2 x,float pix,out vec2 slope,out vec2 calm,out float foam,out float rough){float h=airSwell(x,pix,slope,foam,rough);calm=slope*${f(C.RIPPLES)};for(int k=0;k<airRings;k++){vec2 e=x-airRing[k].xy;float r=length(e);vec3 g=airRingAt(k,r);h+=g.x;if(r>1e-6){slope+=g.y*e/r;calm+=g.y*e/r;}foam=max(foam,g.z);}return h-airBend*dot(x,x);}
-float airHigh(vec2 x,float pix){float h=0.;vec4 b=sin(airSwingX*x.x+airSwingZ*x.y+airSwingP);for(int i=0;i<${Q.waves};i++){vec4 w=airWave[i];float k=length(w.xy);if(k<=0.)continue;float part=1.-airStep(.2,.5,pix*k/(2.*airPI)),c=cos(dot(w.xy,x)+w.w+dot(airLean[i],b));h+=part*w.z*(c+k*w.z*(c*c-.5));}for(int k=0;k<airRings;k++)h+=airRingAt(k,length(x-airRing[k].xy)).x;return h-airBend*dot(x,x);}
+float airLevel(vec2 x,float pix,out vec2 slope,out vec2 calm,out float foam,out float rough){float h=airSwell(x,pix,slope,foam,rough);calm=slope*${f(C.RIPPLES)};for(int k=0;k<airRings;k++){vec2 e=x-airRing[k].xy;float r=length(e);vec3 g=airRingAt(k,r);h+=g.x;if(r>1e-6){slope+=g.y*e/r;calm+=g.y*e/r;}foam=max(foam,g.z*.5);}return h-airBend*dot(x-airMid,x-airMid);}
+float airHigh(vec2 x,float pix){float h=0.;vec4 b=sin(airSwingX*x.x+airSwingZ*x.y+airSwingP);for(int i=0;i<${Q.waves};i++){vec4 w=airWave[i];float k=length(w.xy);if(k<=0.)continue;float part=1.-airStep(.2,.5,pix*k/(2.*airPI)),c=cos(dot(w.xy,x)+w.w+dot(airLean[i],b));h+=part*w.z*(c+k*w.z*(c*c-.5));}for(int k=0;k<airRings;k++)h+=airRingAt(k,length(x-airRing[k].xy)).x;return h-airBend*dot(x-airMid,x-airMid);}
 float airFace(vec3 eye,vec3 d,float far,float angle){
- float top=airSea.w+airEdge.x,low=-airSea.w+airEdge.y,side=eye.y>=airHigh(eye.xz,0.)?1.:-1.,edge=side>0.?top:low,K=airBend,A=K*dot(d.xz,d.xz),B=d.y+2.*K*dot(eye.xz,d.xz),off=eye.y+K*dot(eye.xz,eye.xz)-edge,t=0.;
+ float top=airSea.w+airEdge.x,low=-airSea.w+airEdge.y,side=eye.y>=airHigh(eye.xz,0.)?1.:-1.,edge=side>0.?top:low,K=airBend,A=K*dot(d.xz,d.xz),B=d.y+2.*K*dot(eye.xz-airMid,d.xz),off=eye.y+K*dot(eye.xz-airMid,eye.xz-airMid)-edge,t=0.;
  if(off*side>0.){float q=B*B-4.*A*off;if(B*side>=-1e-5||q<0.)return far;t=2.*off/(-B+side*sqrt(q));}
  if(t>=far)return far;float was=0.,wasT=t,fall=B;
- for(int i=0;i<${Q.dips};i++){vec3 p=eye+d*t;float gap=side*(p.y-airHigh(p.xz,angle*t));if(gap<=0.)return i>0?min(far,wasT+(t-wasT)*was/max(was-gap,1e-9)):min(far,t);was=gap;wasT=t;fall=d.y+2.*K*dot(p.xz,d.xz);
-  float flat_=p.y+K*dot(p.xz,p.xz);if(side>0.?flat_>top&&fall>0.:flat_<low&&fall<0.)return far;t+=max(gap/(abs(fall)+${f(C.SLOPE)}*sqrt(max(0.,1.-d.y*d.y))),.02);if(t>=far)return far;}
+ for(int i=0;i<${Q.dips};i++){vec3 p=eye+d*t;float gap=side*(p.y-airHigh(p.xz,angle*t));if(gap<=0.)return i>0?min(far,wasT+(t-wasT)*was/max(was-gap,1e-9)):min(far,t);was=gap;wasT=t;fall=d.y+2.*K*dot(p.xz-airMid,d.xz);
+  float flat_=p.y+K*dot(p.xz-airMid,p.xz-airMid);if(side>0.?flat_>top&&fall>0.:flat_<low&&fall<0.)return far;t+=max(gap/(abs(fall)+${f(C.SLOPE)}*sqrt(max(0.,1.-d.y*d.y))),.02);if(t>=far)return far;}
  return fall*side<0.?min(far,wasT+was/-(fall*side)):far;}
 // A flat sea the host already drew is not the bottom: the line goes on down.
-float airAloft(vec3 p){float q=dot(p.xz,p.xz);return p.y+airBend*q*(1.+airBend*airBend*q);}
-float airBed(vec3 eye,vec3 d,float far){vec3 p=eye+d*far;return d.y<0.&&abs(airAloft(p))<.06+far*1e-3&&d.y+2.*airBend*dot(p.xz,d.xz)<0.?1e4:far;}
+float airAloft(vec3 p){float q=dot(p.xz-airMid,p.xz-airMid);return p.y+airBend*q*(1.+airBend*airBend*q);}
+float airBed(vec3 eye,vec3 d,float far){vec3 p=eye+d*far;return d.y<0.&&abs(airAloft(p))<.06+far*1e-3&&d.y+2.*airBend*dot(p.xz-airMid,d.xz)<0.?1e4:far;}
 float airFresnel(float c,float from,float to){float s=from/to*sqrt(max(0.,1.-c*c));if(s>=1.)return 1.;float o=sqrt(1.-s*s),a=(from*c-to*o)/(from*c+to*o),b=(from*o-to*c)/(from*o+to*c);return (a*a+b*b)*.5;}
 float airUnhidden(float y,float rough){float a=y/sqrt(rough*max(1.-y*y,1e-9));return a>=1.6?1.:(3.535*a+2.181*a*a)/(1.+2.276*a+2.577*a*a);}
 float airGlitter(vec3 v,vec2 slope,float rough){vec3 h=v+airSun;float l=length(h);if(!(h.y>1e-4*l)||airSun.y<=0.)return 0.;vec3 n=h/l;vec2 a=-n.xz/n.y-slope;float c=n.y*n.y;return airFresnel(clamp(dot(v,n),0.,1.),1.,${f(C.BENDS)})*exp(-dot(a,a)/rough)/rough/(4.*max(v.y,.02)*c*c)*airUnhidden(max(v.y,.02),rough)*airUnhidden(airSun.y,rough);}
 float airLace(float f,vec3 p,float pix){if(f<=.003)return 0.;float near=1.-airStep(.15,.6,pix);if(near<=0.)return f;float holes=airSoft(vec3(p.x*1.1,airT*.35,p.z*1.1))*.6+airSoft(vec3(p.x*3.7,airT*.6+9.,p.z*3.7))*.4;return f+(airStep(-.16,.16,f-.08-holes*.84)*min(1.,f*3.+.2)-f)*near;}
 const vec3 airLoses=vec3(${C.loses.map(v=>f(v)).join()});
 vec3 airWithin(vec3 leaves,float depth,float up,float run){float a=max(1.-up,1e-3);return leaves*${f(C.WITHIN*2)}*exp(-airLoses*depth)*(1.-exp(-airLoses*a*run))/a;}
+// Down here daylight has come through the water above first, and the waves bend it into moving lines. Some of the light is not the sun's (a blade, an eye), so a third is left alone. (simple: the lines are two crossing sines, not the real focus of these waves)
+float airWeb(vec2 q){vec2 w=q*.55+vec2(airT*.35,-airT*.27);w+=.7*vec2(sin(w.y*1.3+airT*.4),sin(w.x*1.1-airT*.5));float a=1.-abs(sin(w.x)),b=1.-abs(sin(w.y*1.07+w.x*.35));return a*a*a+b*b*b;}
+vec2 airFrom(vec3 p){vec2 s=airSun.xz/${f(C.BENDS)};return p.xz-s/sqrt(max(.05,1.-dot(s,s)))*p.y;} // where the light at p came in
+vec3 airDown(vec3 c,vec3 p){float deep=max(0.,-p.y);return c*mix(vec3(1.),exp(-airLoses*deep)*(.72+.5*airWeb(airFrom(p))*exp(-deep*.09)*max(airSun.y,0.)),.66*airStep(0.,1.5,deep));}
+vec3 airBeams(vec3 eye,vec3 d,float run){float all=min(run,42.),n=${f(Q.torn>1?8:4)};vec3 sum=vec3(0.);float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);for(int i=0;i<${Q.torn>1?8:4};i++){float t=all*(float(i)+j)/n;vec3 p=eye+d*t;if(p.y>0.)break;float w=airWeb(airFrom(p)*.42);sum+=exp(-airLoses*(t-p.y))*w*w;}
+ return airTint*airSunCol*max(airSun.y,0.)*sum*(all/n)*.010*(.6+1.6*pow(max(0.,dot(d,normalize(vec3(airSun.x,airSun.y*1.4,airSun.z)))),3.));}
 // what the sea makes of what is behind it. far comes back as how much of the line is air, mine as 0 where the picture was already whole
 vec3 airWade(vec3 eye,vec3 d,inout float far,vec3 behind,out float mine){mine=far<${f(C.SKY)}?1.:0.;
  bool above=eye.y>=airHigh(eye.xz,0.);float t=airFace(eye,d,far,airPix);bool met=t<far;if(above&&!met)return behind;mine=1.;
  vec3 up=AIR_SKY(vec3(0.,1.,0.)),deep=airTint*(airSunCol*max(airSun.y,0.)+up);
- if(!met){float run=min(far,1e4);far=0.;return behind*exp(-airLoses*run)+airWithin(deep,max(0.,-eye.y),d.y,run);}
+ if(!met){float run=min(far,1e4),bed=d.y<0.?(-48.-eye.y)/d.y:1e4;far=0.;if(bed<run){run=bed;behind=deep*vec3(.50,.44,.32);}return airDown(behind,eye+d*run)*exp(-airLoses*run)+airWithin(deep,max(0.,-eye.y),d.y,run)+airBeams(eye,d,run);}
  vec3 p=eye+d*t;float foam,rough;vec2 slope,calm;airLevel(p.xz,airPix*t/sqrt(max(abs(d.y),.05)),slope,calm,foam,rough);vec3 n=normalize(vec3(-slope.x,1.,-slope.y));float c=-dot(d,n);
- if(!above){float F=airFresnel(clamp(-c,0.,1.),${f(C.BENDS)},1.),back=-abs(d.y-2.*dot(d,n)*n.y);far=0.;return (behind*(1.-F)+airWithin(deep,0.,back,1e4)*F)*exp(-airLoses*t)+airWithin(deep,max(0.,-eye.y),d.y,t);}
- mine=1.-airStep(${C.SHORE.map(v=>f(v)).join()},max(length(p.xz),t));float past=far-t,part=mine;if(far<${f(C.SKY)})mine=1.;else part=1.;far=t;if(part*mine<=0.)return behind;
+ if(!above){float F=airFresnel(clamp(-c,0.,1.),${f(C.BENDS)},1.),back=-abs(d.y-2.*dot(d,n)*n.y);far=0.;return (behind*(1.-F)+airWithin(deep,0.,back,1e4)*F)*exp(-airLoses*t)+airWithin(deep,max(0.,-eye.y),d.y,t)+airBeams(eye,d,t);}
+ mine=1.-airStep(${C.SHORE.map(v=>f(v)).join()},max(length(p.xz-airMid),t));float past=far-t,part=mine;if(far<${f(C.SKY)})mine=1.;else part=1.;far=t;if(part*mine<=0.)return behind;
  rough+=airPock;float F=airFresnel(min(1.,sqrt(max(c,0.)*max(c,0.)+.25*rough)),1.,${f(C.BENDS)});vec3 R=d+2.*max(c,0.)*n;R.y=abs(R.y)+.5*sqrt(rough)*(1.-min(1.,abs(d.y)*4.));R=normalize(R);
  vec3 sky=AIR_SKY(R);vec4 city=AIR_MIRROR(p,n,rough);float lit=AIR_LIT(p),glint=airGlitter(-d,slope,rough)*lit,spark=glint/(1.+glint/${f(C.LID)}),lace=airLace(foam,p,airPix*t),day=max(0.,dot(normalize(vec3(-calm.x,1.,-calm.y)),airSun))*lit;
  vec3 q=exp(-airLoses*past),inside=behind*q+deep*(1.-q),wet=inside*(1.-F)+(sky*(1.-city.a)+city.rgb)*F+spark*airSunCol;return mix(behind,mix(wet,${f(C.FROTHY)}*(airSunCol*day+up),lace),part);}

@@ -1,3 +1,4 @@
+import {keep as keep_} from './kept.mjs'
 // A sky fight through a city made of blocks. One clock, 120 steps a
 // second. The same inputs always give the same fight. Nothing here draws.
 //
@@ -10,7 +11,10 @@
 // machines weigh their choices in a table anybody can read (choose.mjs, why(i)). Off unless asked for.
 // arena({covers:true}): what somebody is dragged through stays on them for a while (covers.mjs). Off unless asked for.
 // arena({things:true}): a bus, cars, lamps and signs stand in the town, and a hand can pick them up, and rubble too (things.mjs). Off unless asked for.
+// arena({seas:true}): the town stands in water you can be knocked into and fight in (sea.mjs). Off unless asked for.
+// arena({wakes:true}): knocked out, slammed, getting up and the blast away, one state (downed.mjs). Off unless asked for.
 import {landing,LOOSE,mind as takedown} from './dive.mjs'
+import {KNOCK,throws,returns,brakes,knocked,load,arc,nearest,leaves} from './knock.mjs'
 import {materialOf,strike,makeGrid} from './law.mjs'
 import {age8,ends} from './blow.mjs'
 import {laws,glass,body,velocity,energyOf,collide,C} from './clash.mjs'
@@ -21,14 +25,34 @@ import {furnish,near as standsBy,lead,OVER,LIFTS} from './things.mjs'
 import {clashes,DRAW} from './clashes.mjs'
 import {ease,ending,mild,PACE,TELL,HOLD,LULL} from './ease.mjs'
 import {charges} from './charge.mjs'
+import {verge} from './verge.mjs'
+import {greatest} from './greatest.mjs'
+import {makeForce} from './will.mjs'
+import {makeWells} from './well.mjs'
+import {clockAt} from './well.law.mjs'
+import {makeGrip} from './grip.mjs'
 import {might} from './presence.fight.mjs'
 import {friends as friendsOf,ACTS} from './friends.mjs'
 import {drops as dropping,SLOWLY} from './drops.mjs'
+import {makeOwn} from './own.mjs'
+import {makeMore} from './more.mjs'
+import {makeClocks} from './clocks.mjs'
+import {makeTurns} from './turns.mjs'
 import {chooser} from './choose.mjs'
+import {makeSea} from './sea.mjs'
+import {wearies,turns,FAST} from './down-laws.mjs'
+import {makeDowned,FALL} from './downed.mjs'
 import {makeCovers} from './covers.mjs'
+import {makePour} from './pour.mjs'
+import {goes,speedAt,roundOf} from './beam/aim.law.mjs'
+import {passes,into,feeds} from './beam/flight.law.mjs'
+import {makeBreaker} from './planet/breaker.mjs'
+import {WEIGHT,lands as weighs,met as touches,due as comesIn,rushOf,crush} from './weight.mjs'
+import {climbing,asked} from './climb.mjs'
+import {throughOf,THROUGH} from './through.mjs'
 export const STEP=1/120,ROOM=6000
-export const powers=Object.freeze(['beam','well','hurl','step'])
-export const price=Object.freeze({beam:14e6,well:11e6,hurl:7e6,step:5e6})
+export const powers=Object.freeze(['beam','well','hurl','step']),overTime=Object.freeze(['slow','hold','again']) // the second three only where a fight has `tempo` (clocks.mjs)
+export const price=Object.freeze({beam:14e6,well:11e6,hurl:7e6,step:5e6,slow:4e6,hold:3e6,again:5e6})
 export const still=Object.freeze({move:[0,0,0],boost:false,stroke:null,guard:false,power:null})
 const {hypot,floor,max,min,abs,sqrt,exp,sin,cos,round,PI}=Math
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],len=a=>hypot(a[0],a[1],a[2]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
@@ -98,13 +122,13 @@ function clean(x,n=2,me=-1){
   const move=real(x.move)?x.move:[0,0,0],l=len(move);let stroke=null
   if(x.stroke)try{stroke=read(x.stroke)}catch{stroke=null}
   const w=real(x.throw)?len(x.throw):0
-  return {move:l>1?move.map(v=>v/l):move,boost:x.boost===true,stroke,guard:x.guard===true,power:powers.includes(x.power)?x.power:null,
+  return {move:l>1?move.map(v=>v/l):move,boost:x.boost===true,stroke,guard:x.guard===true,...(x.pouring===true?{pouring:true}:null),...(x.placing===true?{placing:true}:null),...(real(x.gaze)&&len(x.gaze)>1e-6&&len(x.gaze)<1e9?{gaze:unit(x.gaze)}:null),...(real(x.along)&&len(x.along)>1e-6&&len(x.along)<1e9?{along:unit(x.along)}:null),power:powers.includes(x.power)||overTime.includes(x.power)?x.power:null,
     target:Number.isInteger(x.target)&&x.target>=0&&x.target<n&&x.target!==me?x.target:null,grab:typeof x.grab==='boolean'?x.grab:null,throw:w>1e-6&&w<1e9?x.throw.map(v=>v/w):x.throw===true?true:null,
-    lean:x.lean===false?false:Number.isFinite(x.lean)?max(0,min(2,x.lean)):null,tilt:real(x.tilt)&&len(x.tilt)>1e-6&&len(x.tilt)<1e9?unit(x.tilt):null,gather:x.gather===true,bear:x.bear===true,will:x.will===true,
+    lean:x.lean===false?false:Number.isFinite(x.lean)?max(0,min(2,x.lean)):null,tilt:real(x.tilt)&&len(x.tilt)>1e-6&&len(x.tilt)<1e9?unit(x.tilt):null,gather:x.gather===true,...(x.wake===true?{wake:true}:null),bear:x.bear===true,...(x.own===true?{own:true}:null),will:x.will===true,...(x.pull===true?{pull:true}:null),...(x.push===true?{push:true}:null),
     act:ACTS.includes(x.act)?x.act:null,mate:Number.isInteger(x.mate)&&x.mate>=0&&x.mate<n&&x.mate!==me?x.mate:null,
-    call:x.call===true?true:Number.isInteger(x.call)&&x.call>=0&&x.call<n*3?x.call:null,let:x.let===true}
+    call:x.call===true?true:Number.isInteger(x.call)&&x.call>=0&&x.call<n*3?x.call:null,let:x.let===true,...(real(x.aim)&&len(x.aim)>1e-6&&len(x.aim)<1e9?{aim:unit(x.aim)}:null),...asked(x)}
 }
-export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs,dives=false,whole=false,might:strong=false,gentle=false,drops=false,covers=false,things=false,drive}={}){
+export function arena({endless=null,pours=false,seed=1,minds=[false,true],city:kind='four',fighters,grabs,dives=false,force=false,whole=false,might:strong=false,gentle=false,drops=false,owns=null,turns:inTurn=!!owns,covers=false,things=false,climb=null,seas=false,wakes=false,tempo=false,drive}={}){
   const who=seats(fighters,minds),N=who.seats.length,duel=N===2&&who.sides.length===2,handy=grabs??!duel
   const burst=whole?BITE*.5:BITE // J of plates one burst of light can take, so no single beam or falling star ends a third of a life
   const grid=typeof kind==='string'?city(seed,kind):kind,r=dice(seed^0x5bd1),stand=things&&kind!=='sky'?furnish(grid,seed):[],origin=grid.cells.slice(),look=glass(18),run=(n,...a)=>look.run(s.tick,n,...a)
@@ -112,14 +136,14 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
   const home=new Map(),seen=new Uint32Array(grid.cells.length);let epoch=0
   const L={n:0,x:new Float64Array(ROOM*3),v:new Float64Array(ROOM*3),id:new Uint8Array(ROOM),home:new Int32Array(ROOM),age:new Float32Array(ROOM),mode:new Uint8Array(ROOM),by:new Uint8Array(ROOM).fill(255)}
   const fighter=(c,i)=>({i,x:[...c.x],p:[0,0,0],v:[0,0,0],mass:c.mass,face:[...c.face],armour:wear(),chips:[],charge:8e6,guard:-1,guardWait:0,down:0,act:null,wait:0,wantGuard:false,shape:null,combo:0,sore:0,trail:[],
-    name:c.name,side:c.side,home:[...c.x],target:N===2?1-i:-1,out:false,hold:null,heldBy:[],handWait:0,pause:0,flung:null,hurtBy:-1,bitten:false,ground:0,note:c.note??NOTES[i%NOTES.length]})
+    name:c.name,side:c.side,home:[...c.x],target:N===2?1-i:-1,out:false,hold:null,heldBy:[],handWait:0,pause:0,flung:null,knock:null,arc:0,hurtBy:-1,bitten:false,ground:0,note:c.note??NOTES[i%NOTES.length]})
   const s={tick:0,time:0,pace:1,hold:0,phase:'fight',phaseAt:0,round:1,easy:0,flown:[],wins:who.sides.map(()=>0),grid,f:who.seats.map(fighter),loose:L,falling:[],slabs:[],cracks:[],shocks:[],beams:[],wells:[],events:[],dirty:new Set(stand.flatMap(t=>t.cells.map(c=>c.i))),things:stand,glass:look,total:{hit:0,spring:0,soak:0,clash:0,block:0,grab:0,fling:0,bump:0,out:0,paid:0,heat:0},minds:fighters?who.seats.map(c=>c.mind):[...minds],sides:who.sides,holds:[],lift:false,aloft:kind==='sky'?{at:[...MIDDLE],reach:BOUND}:null}
   // Rule of a gentle arena: nothing one of a side does hurts, stops or knocks down another of the same side. Light goes past a friend. (two/)
   const pals=(by,i)=>gentle&&by>=0&&by!==i&&s.f[by]?.side===s.f[i].side
   const full=s.f.map(f=>f.armour.cells.reduce((n,c)=>n+(c>0),0)),shell=f=>f.armour.cells.reduce((n,c)=>n+(c>0),0)+f.chips.length
   const to=o=>duel?null:{to:o.i} // a crowd's events also say who it was done to
   // The rival: the chosen body, or in a world at peace, the air ahead.
-  const foe=f=>f.target>=0?s.f[f.target]:{i:-1,side:-1,x:add(f.x,f.face,60),v:[0,0,0],p:[0,0,0],mass:f.mass,guard:-1,act:null}
+  let more=null;const foe=f=>more?more.sees(f,foe_(f)):foe_(f),foe_=f=>f.ahead&&!(f.act?.at>=0)?{i:-1,side:-1,x:add(f.x,f.ahead,f.act?.kind==='strike'?8:60),v:[0,0,0],p:[0,0,0],mass:f.mass,guard:-1,act:null}:f.target>=0?s.f[f.target]:{i:-1,side:-1,x:add(f.x,f.face,60),v:[0,0,0],p:[0,0,0],mass:f.mass,guard:-1,act:null}
   const say=(type,at,more={})=>s.events.push({type,tick:s.tick,at:[...at],...more})
   const cx=v=>floor(v/CELL+X/2),cy=v=>floor(v/CELL),cz=v=>floor(v/CELL+Z/2),mid=(x,y,z)=>[(x+.5-X/2)*CELL,(y+.5)*CELL,(z+.5-Z/2)*CELL]
   const cells=grid.cells,XZ=X*Z,peek=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<X&&y<Y&&z<Z?cells[x+X*(z+Z*y)]:0
@@ -138,6 +162,7 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
   function rest(n){
     const j=n*3,x=min(X-1,max(0,cx(L.x[j]))),z=min(Z-1,max(0,cz(L.x[j+2]))),y=max(0,min(Y-1,cy(L.x[j+1])))
     const kick=(a,u,c)=>{L.v[j]=a;L.v[j+1]=u;L.v[j+2]=c;return false}
+    if(sea&&y===0&&sea.open(L.x[j],L.x[j+2]))return kick(0,-2,0) // nothing lies on the water
     if(grid.get(x,y,z)){for(const [a,b,c] of [[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,-1,0]])if(y+b>=0&&y+b<Y&&!grid.get(x+a,y+b,z+c)&&x+a>=0&&x+a<X&&z+c>=0&&z+c<Z){const m=mid(x+a,y+b,z+c);for(let q=0;q<3;q++)L.x[j+q]+=(m[q]-L.x[j+q])*.2;return kick(a*4,b>0?5:0,c*4)}return kick((r()-.5)*8,6,(r()-.5)*8)}
     if(y>0&&!grid.get(x,y-1,z))return kick(0,min(0,L.v[j+1]),0)
     if(y>0&&L.age[n]<20){const o=floor(r()*4);for(let q=0;q<4;q++){const [a,c]=[[1,0],[0,1],[-1,0],[0,-1]][(q+o)%4];if(x+a>=0&&x+a<X&&z+c>=0&&z+c<Z&&!grid.get(x+a,y,z+c)&&!grid.get(x+a,y-1,z+c))return kick(a*7,2.5,c*7)}}
@@ -225,14 +250,14 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
     const b=q.blocks[k],n=L.n++;L.id[n]=b.id;L.home[n]=b.home;L.age[n]=0;L.mode[n]=mode;L.by[n]=q.by??255;if(q.torn)q.mass-=pane(materialOf(b.id&7));for(let i=0;i<3;i++){L.x[n*3+i]=p[i];L.v[n*3+i]=v[i]}
     q.blocks[k]=q.blocks.at(-1);q.blocks.pop();s.total.block++;return true
   }
-  function tip(dt){
-    for(const q of s.slabs){
+  function tip(dt_){
+    for(const q of s.slabs){const dt=clock?dt_*clock.place(q.at):dt_
       if(L.n>=ROOM-40)continue // no room in the air: it waits, and gathers nothing while it waits
       q.age+=dt;const under=!q.torn&&solid([q.at[0],q.at[1]-1,q.at[2]])||!q.torn&&q.at[1]<=CELL
       if(under&&q.angle<.9){q.spin+=1.5*9.8*1.7/q.tall*sin(max(.03,q.angle))*dt;q.v=q.v.map(v=>v*.9)}else q.v[1]-=9.8*1.7*dt
       const c1=cos(q.angle),d1=sin(q.angle),fs=s.f.filter(f=>len(sub(f.x,q.at))<q.tall*1.3+20),odd=s.tick%2
       if(odd&&!fs.length){q.angle+=q.spin*dt;q.at=add(q.at,q.v,dt);continue}
-      q.angle+=q.spin*dt;q.at=add(q.at,q.v,dt);let met=0,loud=0,where=null
+      q.angle+=q.spin*dt;q.at=add(q.at,q.v,dt);let met=0,loud=0,where=null,rub=0
       // Only a body inside the piece's own reach can touch one of its blocks.
       q.wide??=q.blocks.reduce((m,b)=>max(m,len(b.o)),0)+4;const close=fs.filter(f=>apart(f,{x:q.at})<q.wide)
       const [w0,,w2]=q.way,[a0,,a2]=q.axis,[q0,q1,q2]=q.at
@@ -246,8 +271,10 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
         const c=[cx(x),cy(y),cz(z)],id=peek(c[0],c[1],c[2])&7
         const v=rush(q,p),sp=len(v);if(sp<3&&q.age<1)continue
         if(id&&sp>14){const e=.5*pane(materialOf(q.blocks[k]?.id&7||1))*sp*sp;if(e>6*CELL*CELL*materialOf(id).toughness*.5)free(...c,v.map(x=>x*.4+(r()-.5)*8))}
+        if(q.firm&&sp<q.firm){rub++;continue}
         const away=v.map(x=>x*.3+(r()-.5)*14);away[1]=abs(away[1])*.6+2;if(shed(q,k,[p[0],max(CELL*.6,p[1]),p[2]],away)){met++;loud+=sp;where=p}
       }
+      if(rub){const k=min(.12,rub/max(60,q.blocks.length));q.v=q.v.map(v=>v*(1-k))}
       if(met){const share=min(.5,met/max(20,q.blocks.length));q.spin*=1-share*.8;q.v=q.v.map(v=>v*(1-share));if(s.time-(q.heard??-1)>.07){q.heard=s.time;say('crumble',where,{blocks:met,speed:loud/met,mat:q.blocks[0]?.id&7||6})}}
       if(q.torn&&(q.hands.length?q.blocks.length>(q.few??3):q.age<14&&q.blocks.length>(q.few??3)))continue
       if(q.blocks.length&&(q.blocks.length<24||q.age>14||q.angle>1.75&&len(q.v)<2))for(let k=0;k<60&&q.blocks.length;k++){const p=spot(q,q.blocks.at(-1).o),t=[p[0],max(CELL*.6,p[1]),p[2]];if(!shed(q,q.blocks.length-1,t,rush(q,p).map(x=>x*.5)))break}
@@ -257,8 +284,8 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
   // A thrown piece hits like what it weighs: each block that meets a body gives it a push and takes the same push back.
   function ram(q,k,p,o){
     if(pals(q.by,o.i))return
-    const m=pane(materialOf(q.blocks[k].id&7)),mat=q.blocks[k].id&7,va=rush(q,p),vb=velocity(o),d=sub(va,vb),sp=len(d),g=.7*m*o.mass/(m+o.mass);if(!shed(q,k,p,va.map((x,i)=>x-d[i]*g/m)))return
-    o.p=add(o.p,d,g);o.v=velocity(o);if(q.mass>0)q.v=add(q.v,d,-g/(q.mass+m)*.5)
+    const m=pane(materialOf(q.blocks[k].id&7)),mat=q.blocks[k].id&7,va=rush(q,p),vb=velocity(o),d=sub(va,vb),sp=len(d),g0=.7*m*o.mass/(m+o.mass);if(!shed(q,k,p,va.map((x,i)=>x-d[i]*g0/m)))return
+    const M_=rise&&q.mass>m?min(q.mass,m*24):m,g=.7*M_*o.mass/(M_+o.mass);o.p=add(o.p,d,g);o.v=velocity(o);if(q.mass>0)q.v=add(q.v,d,rise?-g/(q.mass+m):-g/(q.mass+m)*.5);if(rise&&sp>25&&o.stung!==s.tick){o.down=max(o.down,min(.8,sp/90));o.knock={at:s.time,by:q.by}}
     if(sp<40||o.stung===s.tick)return
     o.stung=s.tick;const hurt=chip(o,min(9e4,m*sp*sp*.03),p,q.by);if(sp>70){o.down=max(o.down,.3);arms?.shaken(o,sp,d,'slam',q.by)};if(s.time-(o.lastSlam??-1)>.05){o.lastSlam=s.time;say('slam',p,{by:q.by,to:o.i,mat,speed:sp,blocks:q.blocks.length,chips:hurt,...(q.kind?{kind:q.kind,mass:q.mass}:null)})}
   }
@@ -278,6 +305,7 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
     return n
   }
   function shock(at,energy,by=-1){
+    if(sea?.takes(at,energy,by))return // a wave in the water stays in the water
     const list=[],R=min(13,floor(sqrt(energy/(4*Math.PI*54))/CELL)+1),X0=cx(at[0]),Y0=cy(at[1]),Z0=cz(at[2])
     for(let y=-R;y<=R;y++)for(let z=-R;z<=R;z++)for(let x=-R;x<=R;x++){const d=hypot(x,y,z)*CELL;if(d<=R*CELL&&grid.get(X0+x,Y0+y,Z0+z))list.push({x:X0+x,y:Y0+y,z:Z0+z,d})}
     list.sort((a,b)=>a.d-b.d||a.y-b.y||a.z-b.z||a.x-b.x);s.shocks.push({at:[...at],born:s.time,energy,by,list,next:0});if(energy>2e4)run('boom',energy,20)
@@ -292,27 +320,32 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
   function chip(f,energy,from,by=-1,way='push'){
     if(pals(by,f.i))return 0
     if(by>=0&&by!==f.i)f.hurtBy=by;f.bitten=true
-    const g=f.armour,[w,h,d]=SHELL;let at=null,best=1e9;const a=unit(sub(from,f.x)),side=cross([0,1,0],f.face),px=3-dot(a,side)*3,py=6.5+a[1]*5+(r()-.5)*5,pz=dot(a,f.face)>0?d-1:0
+    if(ours)energy=ours.takes(f,energy,from,by,way);const g=f.armour,[w,h,d]=SHELL;let at=null,best=1e9;const a=unit(sub(from,f.x)),side=cross([0,1,0],f.face),px=3-dot(a,side)*3,py=6.5+a[1]*5+(r()-.5)*5,pz=dot(a,f.face)>0?d-1:0
     for(let y=0;y<h;y++)for(let z=0;z<d;z++)for(let x=0;x<w;x++)if(g.get(x,y,z)){const q=hypot(x-px,y-py,(z-pz)*1.5);if(q<best){best=q;at={x,y,z}}}
     if(!at)return 0
-    const broke=strike(g,{...at,energy:energy*(cov?cov.takes(f,way):1)*max(.06,1-f.sore/SORE)/(f.crew??1)/(f.tough??1)});f.sore+=broke.length;flake(f,broke,a)
+    const broke=strike(g,{...at,energy:energy*(cov?cov.takes(f,way):1)*max(.06,1-f.sore/SORE)/(f.crew??1)/(f.tough??1)});if(f.safe>s.time)broke.length=min(broke.length,max(0,f.armour.cells.reduce((n,c)=>n+(c>0),0)-Math.ceil(full[f.i]*.36)));f.sore+=broke.length;flake(f,broke,a)
     return broke.length
   }
   const flake=(f,list,a)=>{for(const b of list){f.armour.set(b.x,b.y,b.z,0);const k=18+30*r(),v=unit([a[0]+(r()-.5)*1.6,a[1]+r(),a[2]+(r()-.5)*1.6]);f.chips.push({x:add(f.x,a,.8),v:add(f.v,v,k),id:b.id,cell:b,age:0})}}
   const brokenArmour=f=>f.armour.cells.reduce((n,c)=>n+(c>0),0)<full[f.i]*.34
-  const tips=(f,t)=>min(240,max(70,t.speed*13)),lifts={up:.95,down:-1.05,right:.12,left:.12,tap:0,square:.2,circle:0,triangle:.25,zed:-.3}
+  const tips=(f,t)=>min(240,max(70,t.speed*13))*(rise?.force(f)??1),lifts={up:.95,down:-1.05,right:.12,left:.12,tap:0,square:.2,circle:0,triangle:.25,zed:-.3}
   // A swing carries the same energy whatever you weigh, so its push grows with the root of the mass.
   const arm=f=>f.mass===MASS?MASS:sqrt(f.mass*MASS)
-  function begin(f,t,o){const tip=tips(f,t)*(arms?.force(f)??1),n=arms?.one(f)?1:t.shape==='triangle'?3:t.shape==='zed'?2:1;f.act={kind:'strike',shape:t.shape,tip:tip/sqrt(n),left:n,age:0,ready:run('windup',tip)*(mild(s,f.i)?TELL:1)*(arms?.slow(f)??1)+(pow?.pack(f)??0),live:false,until:0,at:o.i};f.guard=-1;say('swing',f.x,{by:f.i,tip,shape:t.shape})}
+  function begin(f,t,o){const tip=tips(f,t)*(arms?.force(f)??1)*(ours?ours.force(f):1)*(more?more.fist(f,t):1)*(sea?.swing(f,t.shape)??1),n=arms?.one(f)?1:t.shape==='triangle'?3:t.shape==='zed'?2:1;f.act={kind:'strike',shape:t.shape,tip:tip/sqrt(n),left:n,age:0,ready:run('windup',tip)*(mild(s,f.i)?TELL:1)*(arms?.slow(f)??1)+(pow?.pack(f)??0),live:false,until:0,at:o.i};f.guard=-1;say('swing',f.x,{by:f.i,tip,shape:t.shape})}
   const apart=(a,b)=>len(sub(b.x,a.x))
   // A live blade meets the one it was drawn for, or else the nearest standing foe in reach.
   function met(f){
-    const long=arms?REACH*arms.blade(f):REACH
-    if(f.act.at>=0&&apart(f,s.f[f.act.at])<=long)return s.f[f.act.at]
-    let best=null,near=long;if(!duel)for(const o of s.f){if(o.side===f.side||o.out)continue;const l=apart(f,o);if(l<near){near=l;best=o}}
+    const long=arms?REACH*arms.blade(f):REACH,far_=long*(sea?.reach(f)??1)
+    if(f.act.at>=0&&(swept(f,s.f[f.act.at],far_)||apart(f,s.f[f.act.at])<=far_))return s.f[f.act.at]
+    let best=null,near=far_;if(!duel||f.act.at<0)for(const o of s.f){if(o.side===f.side||o.out)continue;const l=apart(f,o);if(l<near){near=l;best=o}}
     return best
   }
   const swings=f=>f.act?.live&&f.act.kind==='strike'
+  // Faster than their own reach in one step: they met on the way, and that is where the blow lands.
+  function swept(f,o,reach){const v=sub(f.v,o.v);if(!whole||len(v)*STEP<reach*.4)return false;const t=touches(sub(o.x,f.x),v,reach*.96,STEP);if(t===null)return false;f.x=f.x.map((q,k)=>q-v[k]*STEP*t);return true}
+  // What they bring: the most speed of the last moment. Arms and legs brake a body to hit, and that is where the speed goes.
+  function warn(){if(!whole)return;for(const f of s.f){const v=len(f.v),b=f.brought;if(!(b&&s.time>=b.at&&s.time-b.at<.4&&v<b.v))f.brought={v,way:[...f.v],at:s.time}}
+    if(s.phase!=='fight')return;for(const f of s.f)for(const o of s.f)if(o!==f&&o.side!==f.side&&!o.out&&!(f.told<=s.time&&s.time-f.told<WEIGHT.again)){const d_=sub(o.x,f.x),t=dot(f.v,d_)<dot(sub(f.v,o.v),d_)*.4?null:comesIn(d_,sub(f.v,o.v));if(t!==null){f.told=s.time;say('coming',f.x,{by:f.i,to:o.i,in:t,speed:len(sub(f.v,o.v))})}}}
   function meet(){
     if(s.phase!=='fight')return
     for(const f of s.f){if(!swings(f))continue;const o=met(f);if(!o)continue;const both=!!swings(o)&&met(o)===f;if(arms&&both&&!(arms.armed(f)&&arms.armed(o)))blow(...first(f,o),false);else blow(f,o,both)}
@@ -328,8 +361,12 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
     }
     const q=f.act,was=o.act,to_=la?n:n.map(v=>-v),age=o.guard,spring=run('spring',age),brace=run('brace',age)
     const lift=lifts[q.shape]??0,side=cross([0,1,0],to_),line=unit(add(add(to_,[0,1,0],lift),side,q.shape==='right'?.45:q.shape==='left'?-.45:0))
+    const was_=[...f.v],off_=[...o.v],rush=whole?rushOf(max(dot(f.v,to_),dot(f.brought?.way??f.v,to_)),-dot(o.v,to_),C):0,went_=max(0,dot(sub(f.brought?.way??was_,off_),to_)),heavy=weighs(type,rush)
     f.p=add(f.p,line,arm(f)*q.tip*.75);const anchor={mass:o.mass*brace,p:o.p.map(v=>v*brace)},h=collide(f,anchor,line,spring,run)
-    f.p=h.a.p;o.p=h.b.p.map(v=>v/brace);f.v=velocity(f);o.v=velocity(o)
+    f.p=h.a.p;o.p=h.b.p.map(v=>v/brace);f.v=velocity(f);o.v=velocity(o);rise?.thrown(f,o)
+    let moved_=null;if(rise&&(type==='hit'||type==='soak')&&!o.fist?.light){
+      const r=returns({a:{mass:f.mass,p:body({mass:f.mass,v:was_}).p},got:sub(o.p,body({mass:o.mass,v:off_}).p),ground:!!f.onFoot});f.p=r.a.p;f.v=velocity(f);moved_={gives:round(r.gives),held:r.held.map(round)};o.knock={at:s.time,by:f.i}
+    }
     s.total[type]++
     // Armour can only soak up so much of one blow. The rest throws you, and the buildings behind you.
     const bite=(whole?min(h.loose,FACE):h.loose)*(type==='hit'?.022:.006),deep=pow?pow.deep(f):1;let chips=0,dug=0
@@ -337,7 +374,9 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
     else{dug=BITE*(1-exp(-bite/BITE))*(deep-1);chips=chip(o,BITE*(1-exp(-bite/BITE))*deep,f.x,f.i,!arms||arms.armed(f)?'cut':'push');o.down=type==='hit'?(whole?.62*max(.2,1-.14*f.combo):.62):.1;if(type==='hit'){o.act=null;f.combo++;o.combo=0;steady(o);if(cov)o.down+=cov.struck(o,f.i)}
       q.left--;if(q.left>0){q.live=false;q.age=0;q.ready=.1}else{f.act=null;f.wait=.14}
       if(arms&&type==='hit'){const off=arms.lands(f,o,was,line,q.tip);if(off.length){flake(o,off,to_.map(v=>-v));chips+=off.length};arms.shaken(o,q.tip,line,'hit',f.i)}}
-    pay(h.loose-dug,at,type,{by:f.i,...to(o),tip:q.tip,shape:q.shape,chips,closing:h.closing,...(type!==landed?{braced:true}:null)},a,b)
+    if(heavy.them>0)chips+=crush(o,heavy.them,full[o.i],chip,f.x,f.i,'cut',SORE);if(heavy.you>0)chips+=crush(f,heavy.you,full[f.i],chip,o.x,o.i,'cut',SORE);f.brought=null
+    pay(h.loose-dug,at,type,{by:f.i,...to(o),tip:q.tip,shape:q.shape,chips,closing:h.closing,...(rush>WEIGHT.from?{rush,speed:went_}:null),...(type!==landed?{braced:true}:null),...(moved_?{moved:moved_}:null)},a,b)
+    if(type==='hit')wake?.struck(o,h.loose,f.i)
     if(fri&&type==='hit'){fri.spill(o,h.loose);fri.landed(f,o,h.loose,at)}
   }
   // After a blow that staggers you, you are braced for a moment: the next one costs plates but cannot stop you, so you can always answer.
@@ -345,24 +384,34 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
   // Nobody holds more than their own fill. Two in one body, or someone who borrowed, hold more.
   const fill=(f,more)=>{const n=min(f.cap??FULL,f.charge+more);return whole?max(f.charge,n):n}
   // What a blow lets go returns to the two who met. In a duel the world holds its breath; in a crowd only their two clocks do.
-  function pay(loose,at,type,more,a,b){const still_=run('hold',loose);if(duel)s.hold=still_;else a.pause=b.pause=still_;shock(at,loose*.035,more.by??-1);for(const f of [a,b])f.charge=fill(f,loose*.28);say(type,at,{energy:loose,...more})}
+  function pay(loose,at,type,more,a,b){const still_=run('hold',loose);if(duel)s.hold=still_;else a.pause=b.pause=still_;shock(at,min(loose,WEIGHT.loud)*.035,more.by??-1);for(const f of [a,b])f.charge=fill(f,loose*.28);say(type,at,{energy:loose,...more})}
   function cast(f,o,kind,drawn=false){
     if(kin&&kind==='beam'&&!drawn){if(f.down<=0&&s.phase==='fight')kin.draw(f,o);return}
-    if(f.charge<price[kind]||f.down>0||s.phase!=='fight'||s.aloft&&kind==='hurl')return // there is nothing to throw between worlds
-    const E=price[kind];f.charge-=E;const d=sub(o.x,f.x),far=len(d),aim=kind==='beam'&&fri?.aim(f)||unit(add(d,o.v,run('seen',far)));say(kind,f.x,{by:f.i,...to(o),energy:E})
-    if(kind==='beam'){const push=run('beam',E*2.4);f.p=add(f.p,aim,-push*.5);s.beams.push({by:f.i,from:add(f.x,aim,2),dir:aim,born:s.time,head:0,energy:E*2.4,done:0,hit:false});fri?.sent(f,s.beams.at(-1))}
+    if(f.charge<(kind==='beam'&&pour?pour.least(f):price[kind])||f.down>0||s.phase!=='fight'||s.aloft&&kind==='hurl'){will?.noPower(f,kind);return} // there is nothing to throw between worlds
+    const E=kind==='beam'&&pour?pour.takes(f):price[kind];f.charge-=E;const d=sub(o.x,f.x),far=len(d),aim=kind==='beam'&&(pour?.aim(f)||fri?.aim(f))||unit(add(d,o.v,run('seen',far)));say(kind,f.x,{by:f.i,...to(o),energy:E})
+    if(kind==='beam'){const push=run('beam',E*2.4);f.p=add(f.p,aim,-push*.5);s.beams.push({by:f.i,from:add(f.x,aim,2),dir:aim,born:s.time,head:0,energy:E*2.4,done:0,hit:false});fri?.sent(f,s.beams.at(-1));pour?.sent(f,s.beams.at(-1))}
     if(kind==='well')s.wells.push({by:f.i,at:add(f.x,aim,min(70,max(26,far))),born:s.time,life:2.6})
     if(kind==='step'){const past=add(o.x,aim,9);f.act=null;f.step={to:past,until:s.time+.45};f.guard=-1}
-    if(kind==='hurl'){let got=0;const near=[];for(let n=0;n<L.n;n++)if(!L.mode[n]&&hypot(L.x[n*3]-f.x[0],L.x[n*3+1]-f.x[1],L.x[n*3+2]-f.x[2])<60)near.push(n)
+    if(kind==='hurl'){let got=0;if(will){got=will.hurl(f);if(!got){f.charge+=E;say('bare',f.x,{by:f.i,energy:E})}return}const near=[];for(let n=0;n<L.n;n++)if(!L.mode[n]&&hypot(L.x[n*3]-f.x[0],L.x[n*3+1]-f.x[1],L.x[n*3+2]-f.x[2])<60)near.push(n)
       for(const n of near.slice(0,46)){L.mode[n]=2+f.i;L.age[n]=0;L.by[n]=f.i;got++}
       for(let R=1;R<26&&got<46;R++)for(let y=-R;y<=R&&got<46;y++)for(let k=0;k<14&&got<46;k++){const a=k/14*6.283+y,x=cx(f.x[0])+round(cos(a)*R),z=cz(f.x[2])+round(sin(a)*R),q=cy(f.x[1])+y;if(grid.get(x,q,z)&&free(x,q,z,[0,6,0],2+f.i)){got++;if(gentle)L.by[L.n-1]=f.i}}
       if(whole&&!got){f.charge+=E;say('bare',f.x,{by:f.i,energy:E})}} // nothing in reach to lift, so no light was spent
   }
   // --- Hands. A hold is {by, to, piece, o, age, tire, force}: `to` is a fighter's seat or -1, `piece` a slab or null.
   const friends=(a,b)=>a.side===b.side
-  function reach(f,o,chosen){if(arms&&!arms.grabs(f))return // the hand goes for a body near by, else for whatever is in reach, else for the body
+  function reach(f,o,chosen){if(arms&&!arms.grabs(f)){will?.noGrab(f,o,'hand');return} // the hand goes for a body near by, else for whatever is in reach, else for the body
     const far=o.i>=0?apart(f,o):1e9
-    if(o.i>=0&&(far<25||chosen&&far<230)||!pick(f)&&o.i>=0&&far<90){f.act={kind:'grab',shape:'grab',tip:0,left:1,age:0,ready:.08,live:false,until:0,at:o.i,chosen};f.guard=-1;say('reach',f.x,{by:f.i,to:o.i})}
+    if(rise&&!chosen&&within(f,o,far))return
+    if(o.i>=0&&(far<25||chosen&&far<230)||!pick(f)&&o.i>=0&&far<(will?will.reach:90)){f.act={kind:'grab',shape:'grab',tip:0,left:1,age:0,ready:.08,live:false,until:0,at:o.i,chosen};f.guard=-1;say('reach',f.x,{by:f.i,to:o.i})}else if(!f.hold&&o.i>=0&&far>=(will?will.reach:90))will?.noGrab(f,o,'far')
+  }
+  function within(f,o,far){
+    const look=hands[f.i]?.gaze??f.face,list=[];if(o.i>=0&&!o.out)list.push({at:o.x,reach:25,body:true})
+    for(const q of s.slabs)if(!q.hands?.length)for(const b of q.blocks){const at=spot(q,b.o);if(len(sub(at,f.x))<GRASP+1.5){list.push({at,q});break}}
+    const t=things?standsBy(stand,grid,f.x,placeOf):null;if(t)list.push({at:t.at,reach:GRASP+6,t})
+    const best=list[nearest(f.x,look,list,GRASP+1.5)];if(!best)return false
+    if(best.body){if(far>GRASP||o.hold?.to===f.i||o.heldBy.includes(f.i)||swings(o)&&o.act.at===f.i)return false;take(f,o,null);return true}
+    if(best.q){f.handWait=.25;take(f,null,best.q);return true}
+    f.handWait=.25;return lift(f,best.t.cells.map(c=>c.i).filter(i=>grid.cells[i]),best.t.kind)
   }
   function pick(f){ // a loose piece under the hand, or a lump torn out of the wall ahead
     f.handWait=.25
@@ -385,6 +434,12 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
     const blocks=list.map((i,n)=>{const b={id:grid.cells[i],home:home.get(i)??i,o:sub(spots[n],at)};grid.cells[i]=0;home.delete(i);touch(i);s.cracks.push(cx(spots[n][0]),cy(spots[n][1]),cz(spots[n][2]));return b})
     const piece={at,v:[0,0,0],way,axis:cross([0,1,0],way),angle:0,spin:0,tall:8,blocks,age:0,full:blocks.length,few:0,kind};s.slabs.push(piece)
     take(f,null,piece);say('lift',at,{by:f.i,kind,mat:blocks[0].id&7,blocks:blocks.length,mass:piece.mass});return true
+  }
+  function rises(cells,kind,by){
+    const list=cells.map(c=>c.i).filter(i=>grid.cells[i]);if(s.slabs.length>=16||!list.length)return null
+    const spots=list.map(placeOf),low=min(...spots.map(p=>p[1])),at=[0,1,2].map(k=>k===1?low:spots.reduce((m,p)=>m+p[k],0)/spots.length),way=[1,0,0]
+    const blocks=list.map((i,n)=>{const b={id:grid.cells[i],home:home.get(i)??i,o:sub(spots[n],at)};grid.cells[i]=0;home.delete(i);touch(i);s.cracks.push(cx(spots[n][0]),cy(spots[n][1]),cz(spots[n][2]));return b})
+    const piece={at,v:[0,0,0],way,axis:cross([0,1,0],way),angle:0,spin:0,tall:8,blocks,age:0,full:blocks.length,few:0,kind,torn:true,hands:[],by,clear:s.time+.6,mass:blocks.reduce((m,b)=>m+pane(materialOf(b.id&7)),0)};s.slabs.push(piece);return piece
   }
   // Tearing a lump out costs the toughness of every face that has to open. The charge pays it, or the wall wins.
   function tear(f,c,way){
@@ -423,11 +478,13 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
         const at=h.o.map(v=>-v),wide=hypot(at[0],at[2]),to=at[1]<OVER-1&&wide<3.4?[f.face[0]*4,max(at[1],0),f.face[2]*4]:at[1]<OVER-1?[at[0],OVER,at[2]]:[0,OVER,0],d=sub(to,at),l=len(d),k=l>1e-6?min(1,LIFTS*dt/l):0;h.o=at.map((v,n)=>-(v+d[n]*k))}
       const two=!!q?.kind,bond=o&&friends(f,o)||two?2:1,gap=o?sub(o.x,add(f.x,f.face,ARM)):sub(add(q.at,h.o),f.x),b=o??body({mass:q.mass,v:q.v}),had=energyOf(f)+energyOf(b),left=j=>energyOf({mass:f.mass,p:j.a})+energyOf({mass:b.mass,p:j.b}) // a friend holds on too
       let j=joint(f,b,gap,dt,bond,two),gain=j.torn?0:left(j)-had;if(gain>f.charge){j=joint(f,b,[0,0,0],dt,bond,two);gain=left(j)-had} // an arm with nothing left can hang on but cannot pull
-      if(j.torn||(o?apart(f,o)-ARM:len(gap))>STRETCH){letGo(h,j.torn?'torn':'stretched');continue}
+      if(j.torn||(o?apart(f,o)-ARM:len(gap))>STRETCH){if(o&&wake&&dives&&o.v[1]-f.v[1]>20&&!(o.sea?.wet>0)&&!sea?.open(o.x[0],o.x[2])){ground(f,o.x[1]-1.2);if(f.hold!==h)continue}letGo(h,j.torn?'torn':'stretched');continue}
       f.p=j.a;f.v=velocity(f);if(o){o.p=j.b;o.v=velocity(o)}else q.v=velocity({mass:q.mass,p:j.b})
       if(gain>0){f.charge-=gain;s.total.paid+=gain}else s.total.heat-=gain
       h.age+=dt;h.force=j.push/dt
-      h.tire+=dt*((o&&!friends(f,o)?.3:.1)+2.2*h.force/(GRIP*bond));if(h.tire>TIRE)letGo(h,'tired')
+      h.tire+=dt*((o&&!friends(f,o)?.3:.1)+2.2*h.force/(GRIP*bond))*(o&&wake?wearies({fell:-f.v[1],struggles:o.down<=0&&(len(hands[o.i]?.move??[0,0,0])>.2||!!hands[o.i]?.boost)}):1)
+      if(o&&wake&&hands[o.i]?.grab===true&&o.down<=0)o.closed=s.tick
+      if(h.tire>TIRE){if(o&&wake&&turns({since:(s.tick-(o.closed??-1e9))*STEP,fell:-f.v[1],out:o.down>0||!!o.out})){letGo(h,'turned');f.handWait=.9;o.handWait=0;o.closed=-1e9;o.face=unit(o.v);take(o,f,null);say('turn',o.x,{by:o.i,to:f.i,speed:len(o.v)})}else letGo(h,'tired')}
     }
   }
   // Throw what is held: along a given line, or at the nearest other foe with the fall allowed for.
@@ -437,10 +494,11 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
       let t=rival.i>=0&&rival.i!==h.to&&!rival.out?rival:null,near=1e9
       if(!t)for(const e of s.f){if(e===f||e===o||e.out||friends(e,f))continue;const l=len(sub(e.x,from));if(l<near&&l<200){near=l;t=e}}
       if(t){const d=sub(t.x,from),time=len(d)/min(TOSS,max(20,sqrt(2*FLING/b.mass)));dir=unit(add(add(d,t.v,time),[0,1,0],(o?7:8.3)*time*time));if(q?.kind)for(let n=0;n<3;n++)dir=lead(d,t.v,q.v,len(sub(velocity({mass:b.mass,p:toss(f,b,dir,min(f.charge,FLING)).b}),q.v)),8.3)??dir}else dir=f.face
-    }
-    const sent=toss(f,b,dir,min(f.charge,FLING));f.charge-=sent.paid;s.total.paid+=sent.paid;s.total.heat+=sent.heat;s.total.fling++;f.p=sent.a;f.v=velocity(f);letGo(h,'thrown')
+      const look=rise?hands[f.i]?.gaze:null;if(look&&!(t&&dot(look,unit(sub(t.x,f.x)))>.96))dir=look
+    }else if(rise&&hands[f.i]?.gaze){const g=hands[f.i].gaze,l=hypot(way[0],way[2])*hypot(g[0],g[2]);if(l>1e-6&&(way[0]*g[0]+way[2]*g[2])/l>.7)dir=g} // walking on while you throw is still a throw at what you look at
+    const thrown_=rise?throws({a:f,b,way:dir,energy:min(f.charge,FLING),ground:!!f.onFoot,swing:f.arc}):null,sent=thrown_?{...thrown_,a:thrown_.a.p,b:thrown_.b.p}:toss(f,b,dir,min(f.charge,FLING));f.arc=0;f.charge-=sent.paid;s.total.paid+=sent.paid;s.total.heat+=sent.heat;s.total.fling++;f.p=sent.a;f.v=velocity(f);letGo(h,'thrown')
     if(o){o.p=sent.b;o.v=velocity(o);o.flung={by:f.i,until:s.time+1.3};if(!friends(f,o)){o.down=max(o.down,.55);o.hurtBy=f.i}}else{q.v=velocity({mass:q.mass,p:sent.b});q.by=f.i;q.spin=(r()-.5)*1.2}
-    say('fling',from,{by:f.i,to:h.to,energy:sent.paid,speed:len(o?o.v:q.v),...(q?{blocks:q.blocks.length}:null),...(q?.kind?{kind:q.kind,mass:q.mass}:null)})
+    say('fling',from,{by:f.i,to:h.to,...(thrown_?{moved:{gives:round(sent.gives),held:sent.held.map(round)}}:null),energy:sent.paid,speed:len(o?o.v:q.v),...(q?{blocks:q.blocks.length}:null),...(q?.kind?{kind:q.kind,mass:q.mass}:null)})
   }
   function catches(){ // an open hand closes on a body in reach. A guard stops a blow, not a hand.
     for(const f of s.f){
@@ -465,18 +523,24 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
     }
   }
   // Whose hands or throw are moving this body, or -1.
-  const pusher=f=>{for(const i of f.heldBy)if(s.f[i].side!==f.side)return i;return f.flung&&f.flung.until>s.time&&s.f[f.flung.by].side!==f.side?f.flung.by:-1}
+  const pusher=f=>{for(const i of f.heldBy)if(s.f[i].side!==f.side)return i;return f.flung&&f.flung.until>s.time&&s.f[f.flung.by].side!==f.side?f.flung.by:f.knock&&f.knock.by>=0&&s.f[f.knock.by].side!==f.side?f.knock.by:-1}
   // A fighter against the city. Fast bodies break what they meet and slow down for it. Slow ones slide.
   // Two bodies in one hold meet the ground together, and it gives back what they brought.
-  function ground(q){
+  function ground(q,low=1.5){
     const f=q.hold?.to>=0?q:q.heldBy.length?s.f[q.heldBy[0]]:null;if(!f)return
     const o=s.f[f.hold.to];if(friends(f,o)||s.phase!=='fight')return
     const fell=max(-f.v[1],-o.v[1]),energy=energyOf(f)+energyOf(o),hit=landing({fell,energy,bite:BITE});if(!hit)return
-    const at=[(f.x[0]+o.x[0])/2,1.5,(f.x[2]+o.x[2])/2],under=b=>[b.x[0]+(r()-.5)*3,b.x[1]-4,b.x[2]+(r()-.5)*3];let chips=0
+    const at=[(f.x[0]+o.x[0])/2,low,(f.x[2]+o.x[2])/2],under=b=>[b.x[0]+(r()-.5)*3,b.x[1]-4,b.x[2]+(r()-.5)*3];let chips=0
     letGo(f.hold,'ground');for(const e of hit.held)chips+=chip(o,e,under(o),f.i);for(const e of hit.holder)chip(f,e,under(f),o.i)
     for(const [b,k] of [[o,.16],[f,.08]]){b.p=[b.p[0]*.3,-b.p[1]*k,b.p[2]*.3];b.v=velocity(b)} // what is left of the fall throws them up again, slowly
-    o.down=max(o.down,1.1);f.down=max(f.down,.25);o.guard=-1;s.hold=max(s.hold,hit.pause);shock(at,hit.shock,f.i);arms?.shaken(o,fell,[f.face[0],.4,f.face[2]],'ground',f.i)
+    o.down=max(o.down,1.1);f.down=max(f.down,.25);o.guard=-1;wake?.met(o,1,fell,2,f.i);s.hold=max(s.hold,hit.pause);shock(at,hit.shock,f.i);arms?.shaken(o,fell,[f.face[0],.4,f.face[2]],'ground',f.i)
     say('dive',at,{by:f.i,to:o.i,speed:fell,energy,chips});say('slam',at,{by:f.i,to:o.i,mat:2,speed:fell,blocks:8,chips})
+  }
+  // Somebody knocked against something hard: what goes into it is gone, the rest slides or comes back. How hard they hit is said once.
+  function bounces(f,axis,sign,mat,at){
+    const into=abs(f.v[axis]),rest=f.p.map((v,k)=>k===axis?0:v),l=len(rest),lost=min(l,KNOCK.scrape*(1+mat.bounce)*into*f.mass);if(l>1e-6)f.p=f.p.map((v,k)=>k===axis?v:v*(1-lost/l))
+    if(axis===1&&sign>0)f.knock={...f.knock,ground:s.tick,mat:mat.id}
+    if(into>12&&s.time-(f.lastCrash??-1)>.2){f.lastCrash=s.time;say('crash',f.x,{by:f.i,mat:mat.id,speed:into,knocked:true,way:[0,1,2].map(k=>k===axis?sign:0)});chip(f,min(2.2e5,.06*f.mass*into*into),at,pusher(f));shock(f.x,min(3e5,.2*f.mass*into*into),pusher(f))}
   }
   function plough(f,dt){
     let lost=0;const speed=len(f.v),n=max(1,Math.ceil(speed*dt/1.2)),fast=()=>len(f.v)>95
@@ -486,13 +550,14 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
         const c=[cx(next[0])+x,cy(next[1])+y,cz(next[2])+z],block=grid.get(...c),id=block&7;if(!id)continue
         const m=mid(...c),q=sub(next,m),gap=q.map(v=>max(0,abs(v)-CELL/2));if(len(gap)>1.45)continue
         const mat=materialOf(id),cost=6*CELL*CELL*mat.toughness*.35
+        if(ways){const had=energyOf(f),w=ways.meet(f,next,m,c,id);if(w){if(w>0){lost+=had-energyOf(f);hitAny=mat.id;if(cov){const by=f.knock?pusher(f):-1;cov.through(f,mat.id,pane(mat),by>=0?'dragged':f.hold?.to>=0?'holder':'alone',by,block)}}continue}}
         if(fast()&&energyOf(f)>cost*1.5&&L.n<ROOM){
           const before=[...f.p],had=energyOf(f),keep=laws.breach(f.mass,pane(mat));let p=f.p.map(v=>v*keep);const e=max(0,energyOf({mass:f.mass,p})-cost),w=e+f.mass*C*C,l=sqrt(max(0,w*w/(C*C)-Math.pow((f.mass*C),2)));p=unit(p).map(v=>v*l)
           const give=sub(before,p).map(v=>v/pane(mat)),lim=min(1,260/max(1,len(give)));f.p=p;f.v=velocity(f);lost+=had-energyOf(f);free(...c,give.map(v=>v*lim+(r()-.5)*16));hitAny=mat.id;if(cov){const by=pusher(f);cov.through(f,mat.id,pane(mat),by>=0?'dragged':f.hold?.to>=0?'holder':'alone',by,block)}
         }else if(f.pin>2&&free(...c,[0,2,0]))hitAny=mat.id // a steady push wears through, so no room is a prison
         else{f.rub=s.tick // slide along the nearest face, and never sink in
           const axis=[0,1,2].sort((i,j)=>abs(q[j])-abs(q[i])).find(i=>!grid.get(c[0]+(i===0?Math.sign(q[0]):0),c[1]+(i===1?Math.sign(q[1]):0),c[2]+(i===2?Math.sign(q[2]):0)))??1,sign=Math.sign(q[axis])||1,push=CELL/2+1.46-abs(q[axis])
-          next[axis]+=sign*max(0,push);if(f.p[axis]*sign<0){if(f.down>0&&speed>70){say('crash',f.x,{by:f.i,mat:id,speed});chip(f,min(2.2e5,energyOf(f)*.01),m,pusher(f))};f.p[axis]*=-(f.down>0?mat.bounce*.6:0);f.v=velocity(f)}
+          next[axis]+=sign*max(0,push);if(f.p[axis]*sign<0){if(f.knock)bounces(f,axis,sign,mat,m);wake?.met(f,axis===1&&sign>0?1:0,abs(f.v[axis]),id,pusher(f));if(f.down>0&&speed>70&&!f.knock){say('crash',f.x,{by:f.i,mat:id,speed});chip(f,min(2.2e5,energyOf(f)*.01),m,pusher(f))};f.p[axis]*=-(f.knock?mat.bounce:f.down>0?mat.bounce*.6:0);f.v=velocity(f)}
         }
       }
       if(hitAny&&s.time-(f.lastBreak??-1)>.045){f.lastBreak=s.time;run('breach',f.mass,pane(materialOf(hitAny)));say('break',f.x,{by:f.i,mat:hitAny,speed:len(f.v)})}
@@ -501,9 +566,11 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
     // Driven or thrown through a wall, the armour takes a part of what the wall took.
     if(lost>0&&pusher(f)>=0){f.ground+=lost;if(f.ground>2e5&&s.time-(f.lastDrive??-1)>.05){const by=pusher(f),hurt=chip(f,BITE*(1-exp(-f.ground*.03/BITE)),add(f.x,f.v,.01),by);f.lastDrive=s.time;f.ground=0;say('drive',f.x,{by,to:f.i,speed:len(f.v),chips:hurt})}}
     if(lost>3e5&&s.time-(f.lastBurst??-1)>.03){f.lastBurst=s.time;shock(f.x,min(9e5,lost*.05),f.i)}
+    if(rise?.beyond(f))return // past the quays the planet curves away under you, and there is no floor at the height of the town
     if(s.aloft){const g=sub(f.x,s.aloft.at),out=len(g);if(out>s.aloft.reach)f.p=add(f.p,g,-(out-s.aloft.reach)*dt*f.mass*22/out);f.v=velocity(f);return}
-    if(f.x[1]<1.5){f.x[1]=1.5;if(dives)ground(f);if(f.v[1]<-25)say('splash',f.x,{by:f.i,speed:len(f.v)});if(f.p[1]<0)f.p[1]*=-.25}
-    if(cov&&f.x[1]<1.6)cov.wet(f,dt,pusher(f)) // every town stands in the sea
+    if(sea)sea.move(f,dt,{by:pusher(f),ground:()=>{if(dives)ground(f)},met:(axis,sign,v)=>wake?.met(f,axis===1&&sign>0?1:0,v,6,pusher(f))});else if(f.x[1]<1.5){f.x[1]=1.5;if(dives)ground(f);if(f.v[1]<-25)say('splash',f.x,{by:f.i,speed:len(f.v)});if(f.p[1]<0)f.p[1]*=-.25}
+    if(cov&&(sea?sea.share(f)>.2:f.x[1]<1.6))cov.wet(f,dt,pusher(f)) // every town stands in the sea
+    if(rise){rise.beyond(f);f.v=velocity(f);return} // no lid and no wall: the sea is round, and the sky goes on
     if(f.x[1]>EDGE-20&&f.p[1]>0)f.p[1]*=exp(-dt*6)
     if(f.x[1]>EDGE*1.5)f.p[1]-=(f.x[1]-EDGE*1.5)*dt*f.mass*22 // the sky has a top
     const out=hypot(f.x[0],f.x[2]);if(out>EDGE-45){const k=(out-EDGE+45)*dt*f.mass*22;f.p[0]-=f.x[0]/out*k;f.p[2]-=f.x[2]/out*k} // the sea wind turns you back
@@ -513,50 +580,75 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
   }
   // What they can do with each other's light. Everything here is off unless the arena was opened whole.
   if(whole)s.atom={lent:0,home:0} // J the Super Atom gave out, and J that came home to it
-  const kin=whole?clashes({s,price,FULL,cruise:CRUISE,drive,solid,BITE,say,chip:(f,e,from,by)=>chip(f,e,from,by,'light'),shock,dice:r,freeze:t=>{if(duel)s.hold=max(s.hold,t)},bond:(a,b)=>fri?.bond(a,b),work:(a,b,J)=>fri?.work(a,b,J)}):null
+  const kin=whole?clashes({fight:pours,CELL,grid,free,mid,room:ROOM,velocity,tough:id=>materialOf(id).toughness,weight:id=>pane(materialOf(id)),helped:f=>pour?.helped(f)??0,person:i=>!s.minds[i]||!!s.flown[i],mild:i=>mild(s,i),wave:(at,energy,by)=>{if(sea?.takes(at,energy,by))return;s.shocks.push({at:[...at],born:s.time,energy,by,list:[],next:0});run('boom',energy,20);if(s.shocks.length>24)s.shocks.shift()},open:pours,least:f=>pour?.least(f)??price.beam,spare:b=>pour?.spare(b),more:f=>pour?.more(f)??0,fed:(f,J)=>pour?.fed(f,J),slide:(q,dt)=>pour?.slide(q,dt),s,price,FULL,cruise:CRUISE,drive,solid,BITE,say,chip:(f,e,from,by)=>chip(f,e,from,by,'light'),shock,dice:r,freeze:t=>{if(duel)s.hold=max(s.hold,t)},bond:(a,b)=>fri?.bond(a,b),work:(a,b,J)=>fri?.work(a,b,J)}):null
   const chi=whole?charges({s,price,FULL,DRAW,say,grid,seed:seed>>>0,dice:r}):null
   const pow=whole&&strong?might({s,grid,say,dice:r,FULL}):null
   // Two on one side: give, trade places, fire as one, join, carry the pieces home, and call on everyone.
   const fri=whole?friendsOf({s,FULL,BITE,price,CELL,DRAW,say,chip,shock,grid,home,L,touch,mid,solid,foe,seed:seed>>>0,pull:(x,y,z)=>free(x,y,z,[0,1,0]),drop:f=>{for(const h of [...s.holds])if(h.by===f.i||h.to===f.i)letGo(h,'friend')},letBlock:n=>{const h=L.home[n];grid.cells[h]=L.id[n];home.delete(h);touch(h);drop(n)}}):null
   // Rule: every Chimera pushes the air with the same force, so a heavier one is slower to turn and harder to move.
   const arms=drops?dropping({s,r:dice(seed^0x51ab7),full:FULL,wrists:who.seats.map((c,i)=>c.wrist??(i%2?130:118)),solid,open:(p,v)=>smash(p,3e5,v),say,whole:f=>shell(f)<=0?0:min(1,f.armour.cells.reduce((n,c)=>n+(c>0),0)/full[f.i])}):null
+  const rise=climb&&duel?climbing({s,opt:climb,seas:seas&&kind!=='sky',rock:(x,z)=>!!sea?.rock(x,z),grid,solid,say,seed,arms,chip,shock,fill,dig:{free,plain,pane},BITE,X,Y,Z,CELL,CRUISE,BOOST,STEP}):null // the open world: who fights, who flies, and how many Super Atoms each one holds
+  const ours=owns?makeOwn({s,kinds:owns,say,chip:(...a)=>chip(...a),letGo:(...a)=>letGo(...a),solid,loosen:(p,v)=>free(cx(p[0]),cy(p[1]),cz(p[2]),v),friends:(a,b)=>a.side===b.side,may:i=>line_?line_.may(i):true,dice:dice(seed^0x0f4a)}):null,line_=owns&&inTurn?makeTurns({s,kinds:owns,read,price,solid,friends:(a,b)=>a.side===b.side,dice:dice(seed^0x71c3)}):null
+  if(ours)more=makeMore({s,kinds:owns,seed:seed>>>0,say,solid,friends:(a,b)=>a.side===b.side,chip:(...a)=>chip(...a),shock,BITE,FULL}) // two more of oneself (more.mjs)
+  const clock=tempo?makeClocks({s,say,grid,free:(...a)=>free(...a),solid,foe,friends:(a,b)=>a.side===b.side,chip:(...a)=>chip(...a),machine:f=>!!s.minds[f.i]&&!s.minds[f.i].whole&&!s.flown[f.i],mild:i=>mild(s,i),body,seed:seed>>>0,BITE,STEP,weigh:m=>pane(materialOf(m||1)),also:x=>s.wells.length?clockAt(s.wells,x,s.time):1}):null // how fast everybody's own clock runs (clocks.mjs)
   const cov=covers?makeCovers({s,say,chip}):null // what the walls leave on whoever goes through them
+  const sea=seas&&kind!=='sky'?makeSea({s,say,velocity,step:STEP,dice:dice(seed^0x5ea5),rock:(x,z)=>{const a=cx(x),c=cz(z);return a>=0&&c>=0&&a<X&&c<Z&&origin[a+X*c]>0}}):null
+  const wake=wakes?makeDowned({s,say,velocity,shock,still,step:STEP,dice:dice(seed^0x3d0e),left:f=>shell(f)<=0?0:min(1,f.armour.cells.reduce((n,c)=>n+(c>0),0)/full[f.i]),wet:f=>sea?.share(f)??0,dent:(f,v,mat,way)=>{if(way===1&&rise?.crash(f,v))return;const d=way===1?[0,-1,0]:unit(f.v);for(let k=1;k<3;k+=.5)if(solid(add(f.x,d,k))){smash(add(f.x,d,k),min(6e5,.15*f.mass*v*v),d.map(x=>-x*9));break}}}):null
+  // A well: where it hangs, how heavy it is, what it takes along (well.mjs). In a plain arena the old short one is left as it was.
+  const star=force&&whole?makeWells({s,L,say,foe,pals,solid,free,placeOf,shock,lift:(cells,kind,h)=>rises(cells,kind,h.by),seen:l=>laws.seen(l),machine:f=>!!s.minds[f.i]&&!s.flown[f.i],mild:i=>mild(s,i),dice:dice(seed^0x3e11),step:STEP,refuse:f=>will?.noPower(f,'well'),
+    struck:(f,h,l,k)=>{f.down=.5;steady(f);chip(f,min(4e5*k,burst),h.at,h.by);wake?.struck(f,8e6*k*(1-l/40),h.by)}}):null
+  // The hand on a spring: a lump, a car, a falling house or a whole tower hangs from where you look (grip.mjs).
+  const grip=force&&whole?makeGrip({s,CELL,X,Y,Z,home,touch,mid,solid,spot,massOf:id=>pane(materialOf(id)),tough:id=>materialOf(id).toughness,say,foe,pals,thing:(p,i)=>{const t=things?standsBy(stand,grid,p,placeOf):null;return t?rises(t.cells,t.kind,i):null},pace:x=>clock?clock.place(x):1}):null
+  const machine=f=>!!s.minds[f.i]&&!s.flown[f.i]
+  const ways=rise?throughOf({s,grid,free,r,steered:f=>!machine(f),full:()=>L.n>=ROOM-THROUGH.room,half:CELL/2,strength:id=>{const m=materialOf(id);return {weight:pane(m),work:6*CELL*CELL*m.toughness*.35}}}):null // the open world: fast enough, and you go through a wall (through.mjs)
+  // Light that waits in the hands, and a beam that goes on while you hold it (pour.mjs). Off unless asked for.
+  const last=endless&&pours&&whole&&duel?makeBreaker({s,say,opt:endless,home:climb?.home??-1,grid,free,chip,shock,rise,clash:()=>kin,tough:id=>materialOf(id).toughness,CELL,X,Y,Z,BITE,release:()=>{for(const h of [...s.holds])letGo(h,'apart')},still:()=>{kin?.clear();s.beams=[]}}):null // all of it at once (planet/)
+  const pour=pours&&whole?makePour({round:i=>roundOf(s,climb&&climb.worlds,i),last,s,say,foe,run,shock,mild:i=>mild(s,i),step:STEP,dice:dice(seed^0x6c1b),hands:()=>hands}):null
   const table=arms?chooser({s,arms,r:dice(seed^0x7c3d),solid,price,full:FULL,wits:drops?.wits,stand,fling:FLING,near:(x,far)=>standsBy(stand,grid,x,placeOf,far)}):null
+  const will=force?makeForce({s,price,FULL,CELL,X,Y,Z,grid,home,L,solid,mid,free,say,velocity,brace:()=>laws.brace(0),pals,foe,arms}):null
   function fly(f,o,u,dt){
+    if(clock)dt=clock.body(f,dt)
     if(f.pause>0){f.pause=max(0,f.pause-STEP);dt*=.05} // in a crowd a big hit slows only the clocks of the two who met
     if(!duel&&f.act&&f.act.at>=0){if(s.f[f.act.at].out&&!f.act.chosen)f.act.at=o.i;else o=s.f[f.act.at]} // what was begun is finished on the one it was begun for
-    const held=f.heldBy.length>0,v=len(f.v),own=dt*laws.clock(v);if(s.tick%40===f.i*20%40&&v>120)run('clock',v)
+    const held=f.heldBy.length>0,v=len(f.v),own=dt*laws.clock(v)*(star?star.clock(f):1);if(s.tick%40===f.i*20%40&&v>120)run('clock',v)
     f.wait=max(0,f.wait-own);f.guardWait=max(0,f.guardWait-own);f.down=max(0,f.down-(pow?own*f.rise:own));f.sore=max(0,f.sore-own*EASE);f.handWait=max(0,f.handWait-own);if(f.out&&!duel)f.down=max(1,f.down)
     if(u.guard&&!f.wantGuard&&f.guardWait<=0&&!f.act&&f.down<.35&&!f.hold&&!held){f.guard=0;f.down=0;say('guard',f.x,{by:f.i})}
-    if(f.guard>=0){f.guard+=own;if(!u.guard&&f.guard>.1||f.guard>1.1){f.guard=-1;f.guardWait=.28}}
+    if(f.guard>=0){f.guard+=own;if(!u.guard&&f.guard>.1||f.guard>1.1&&machine(f)){f.guard=-1;f.guardWait=.28}}
     f.wantGuard=u.guard
-    if(s.phase==='fight'&&f.down<=0){if(u.power)cast(f,o,u.power);if(u.stroke&&!f.act&&f.wait<=0&&!f.step&&!held)begin(f,u.stroke,f.hold?.to>=0&&s.f[f.hold.to].side!==f.side?s.f[f.hold.to]:o)
+    if(s.phase==='fight'&&f.down<=0){if(u.power&&!overTime.includes(u.power))cast(f,o,u.power);if(u.stroke&&!f.act&&f.wait<=0&&!f.step&&!held)begin(f,u.stroke,f.hold?.to>=0&&s.f[f.hold.to].side!==f.side?s.f[f.hold.to]:o)
       if(f.hold){if(u.throw)hurlHeld(f,o,u.throw);else if(u.grab===false)letGo(f.hold,'open')}else if(u.grab&&!f.act&&f.handWait<=0&&!f.step&&!held)reach(f,o,u.target!==null&&u.target!==undefined)}
     const d=sub(o.x,f.x),far=len(d);let want=u.move.map(x=>x*(u.boost?pow?BOOST*pow.top(f):BOOST:CRUISE)),pull=u.boost?760:300
-    if(arms?.calls(f))want=want.map(x=>x*.5)
-    if(f.draw){if(f.down>0||s.phase!=='fight')f.draw=null;else{want=want.map(x=>x*.4);if((f.draw.age+=mild(s,f.i)?own/TELL:own)>=DRAW&&!fri.waits(f)){f.draw=null;cast(f,o,'beam',true)}}}
+    if(rise)want=rise.pace(f,u,want)
+    if(arms?.calls(f)&&machine(f))want=want.map(x=>x*.5) // a person keeps moving while the blade comes
+    if(f.draw){if(f.down>0||s.phase!=='fight')f.draw=null;else{want=want.map(x=>x*.4);if((f.draw.age+=(mild(s,f.i)?own/TELL:own)*(pour?.quick(f)??1))>=DRAW&&!fri.waits(f)){f.draw=null;cast(f,o,'beam',true)}}}
     const q=f.act;if(q){q.age+=own
       if(!q.live&&q.age>=q.ready){q.live=true;q.until=q.age+.95;say('rush',f.x,{by:f.i,...to(o),tip:q.tip})}
       if(q.live&&q.kind==='grab'&&far<230&&q.age<=q.until){want=add(unit(d).map(x=>x*min(300,30+far*5)),o.v,o.act?.live&&o.act.kind==='grab'?.5:1);pull=2600} // an open hand matches speed, or it cannot close. Two open hands each match half, or they would chase each other faster and faster
       else if(q.live){if(q.age>q.until||far>250){f.act=null;f.wait=.42;f.combo=0;say('miss',f.x,{by:f.i})}else if(far<230){const lead=add(d,o.v,min(.3,far/420));want=add(unit(lead).map(x=>x*min(430,90+far*7)),o.v,.65);pull=2600}}
       else want=want.map(x=>x*.35)}
-    if(f.step){const g=sub(f.step.to,f.x),l=len(g);if(l<16||s.time>f.step.until){f.step=null;f.p=o.p.map(x=>x*.6*(f.mass/o.mass));say('arrive',f.x,{by:f.i})}else{want=unit(g).map(x=>x*C*.86);pull=16000;if(s.tick%6===0)run('speed',len(f.p),MASS)}}
-    if(cov)pull*=cov.slows(f)
+    if(f.step){const g=sub(f.step.to,f.x),l=len(g);if(l<16||s.time>f.step.until){f.step=null;f.p=o.p.map(x=>x*.6*(f.mass/o.mass));f.v=velocity(f);say('arrive',f.x,{by:f.i})}else{want=unit(g).map(x=>x*C*.86);pull=16000;if(s.tick%6===0)run('speed',len(f.p),MASS)}}
+    if(rise){const w=rise.steer(f,o,u,want,pull);want=w.want;pull=w.pull
+      const Q_=f.fist,on=knocked(f.knock,{down:f.down,speed:v,held:held||!!f.hold||!!f.step||f.within>=0,free:f.down<=0&&!!(Q_?.move||Q_?.dodge||Q_?.rush||Q_?.spear),since:f.knock?s.time-f.knock.at:0})
+      if(!on)f.knock=null;else{f.knock=f.knock?f.down>0?{...f.knock,free:s.time}:f.knock:{at:s.time,by:f.flung?.until>s.time?f.flung.by:f.hurtBy,free:s.time};if(f.onFoot&&f.down<=0){const k=exp(-dt*KNOCK.heels);f.p=[f.p[0]*k,f.p[1],f.p[2]*k];f.v=velocity(f)};if(f.down<=0)pull=min(pull,brakes(v,s.time-(f.knock.free??f.knock.at),len(u.move)>.2))}
+      const q_=f.grip?.piece;if(q_){const k=load(f.mass,q_.mass);pull*=k;want=want.map((x,i)=>x*k-q_.v[i]*KNOCK.sway)}} // what you hold is heavy, and you sway against it
+    if(cov)pull*=cov.slows(f);if(ours)pull*=ours.pull(f)
     if(dives&&held)pull*=LOOSE // somebody has you by the arms: less of you is free to push
     // Law: a body flies by pushing air down. High above the towers the air thins, so the climb it can hold fades over the last 40 m and is gone at ROOF.
-    if(!s.aloft&&f.x[1]>ROOF-40)want[1]=min(want[1],(ROOF-f.x[1])*3)
-    if(f.down>0){f.p=f.p.map(x=>x*exp(-dt*.55));if(!s.aloft)f.p[1]-=f.mass*14*dt}
+    if(!s.aloft&&!rise&&f.x[1]>ROOF-40)want[1]=min(want[1],(ROOF-f.x[1])*3)
+    if(f.down>0){const off=wake?.loose(f);if(!off)f.p=f.p.map(x=>x*exp(-dt*(f.knock?KNOCK.air:.55)));if(f.knock?.ground>=s.tick-2){const l=hypot(f.p[0],f.p[2]),k=max(0,1-KNOCK.slides*f.mass*dt/max(l,1e-6));f.p=[f.p[0]*k,f.p[1],f.p[2]*k]}if(!s.aloft)f.p[1]-=f.mass*(off?FALL:14)*dt} // out of it: no brake, only the planet
+    else if(!held&&rise?.feet(f,f.grip?.piece?{...u,move:[u.move[0]*load(f.mass,f.grip.piece.mass),u.move[1],u.move[2]*load(f.mass,f.grip.piece.mass)]}:u,dt)){}
     else if(!held||len(u.move)>.05||f.step){const w=laws.weight(min(C*.99,len(want))),goal=want.map(x=>x*w*f.mass),g=sub(goal,f.p),l=len(g),room=pull*MASS*(f.crew??1)*dt,most=pow?pow.fly(f,g,room,pull,dt):room;f.p=l<=most?goal:add(f.p,g,most/l)}
-    for(const h of s.wells)if(s.time-h.born>laws.seen(len(sub(h.at,f.x)))){const g=sub(h.at,f.x),l=len(g),k=laws.pull(1,l)*(h.by===f.i||pals(h.by,f.i)?.25:1);f.p=add(f.p,unit(g),f.mass*k*dt)}
-    f.v=velocity(f);const flat=unit(f.hold?v>15?f.v:f.face:[d[0],d[1]*.35,d[2]]),k=1-exp(-dt*(f.down>0?2:f.hold?6:11));f.face=unit(add(f.face.map(x=>x*(1-k)),flat,k))
+    if(star)star.body(f,dt);else for(const h of s.wells)if(s.time-h.born>laws.seen(len(sub(h.at,f.x)))){const g=sub(h.at,f.x),l=len(g),k=laws.pull(1,l)*(h.by===f.i||pals(h.by,f.i)?.25:1);f.p=add(f.p,unit(g),f.mass*k*dt)}
+    f.v=velocity(f);const was_=f.face,flat=unit(f.hold?rise&&u.gaze&&!machine(f)?u.gaze:v>15?f.v:f.face:rise?.look(f,u,d)??[d[0],d[1]*.35,d[2]]),k=1-exp(-dt*(f.down>0?2:f.hold?6:11)*(sea?.turn(f)??1)*(rise?load(f.mass,f.hold?(f.hold.to>=0?s.f[f.hold.to].mass:f.hold.piece?.mass??0):f.grip?.piece?.mass??0):1));f.face=unit(add(f.face.map(x=>x*(1-k)),flat,k));if(rise)f.arc=f.hold?arc(f.arc,len(sub(f.face,was_))/max(dt,1e-6),dt):0
+    if(f.knock&&s.tick%4===0&&(f.onFoot&&f.down<=0||f.knock.ground>=s.tick-3)&&leaves(hypot(f.v[0],f.v[2]))>0)say('scrape',[f.x[0],f.x[1]-1.45,f.x[2]],{by:f.i,speed:hypot(f.v[0],f.v[2]),way:[f.v[0],0,f.v[2]],mat:f.knock.mat??6})
     const now=v>343;if(now&&!f.sonic){say('sonic',f.x,{by:f.i,speed:v});run('cone',v);shock(f.x,9e4,f.i)};f.sonic=now||v>320&&f.sonic
     if(!f.was||len(sub(f.x,f.was))>12){f.was=[...f.x];f.pin=0}else if((u.boost||f.act?.live)&&s.tick-f.rub<12)f.pin+=dt
     plough(f,dt)
     if(s.tick%2===0){f.trail.push([...f.x,v]);if(f.trail.length>90)f.trail.shift()}
   }
-  function drift(dt){ // loose blocks
+  function drift(dt_){ // loose blocks
     for(let n=L.n-1;n>=0;n--){
-      const j=n*3,mode=L.mode[n];if(fri&&mode===fri.CARRIED)continue;L.age[n]+=dt // someone is carrying that one home
+      const j=n*3,mode=L.mode[n];if(fri&&mode===fri.CARRIED)continue;const dt=clock?.on()?dt_*clock.place([L.x[j],L.x[j+1],L.x[j+2]]):dt_;L.age[n]+=dt // someone is carrying that one home
       if(mode===1){ // going home
         const h=L.home[n],hx=h%X,hz=floor(h/X)%Z,hy=floor(h/(X*Z)),m=mid(hx,hy,hz),k=1-exp(-dt*(1.4+(whole&&s.phase==='mend'?max(L.age[n],s.time-s.phaseAt):L.age[n])*3.2));for(let q=0;q<3;q++){const was=L.x[j+q];L.x[j+q]+=(m[q]-L.x[j+q])*k;L.v[j+q]=(L.x[j+q]-was)/dt}
         if(hypot(L.x[j]-m[0],L.x[j+1]-m[1],L.x[j+2]-m[2])<.12){if(!grid.cells[h]){grid.cells[h]=L.id[n];touch(h);drop(n)}else if((home.get(h)??h)!==h){const id=grid.cells[h],own=home.get(h);grid.cells[h]=L.id[n];home.delete(h);touch(h);L.id[n]=id;L.home[n]=own;L.age[n]=0}}continue} // someone else is in its place: they trade, and that one goes home next
@@ -565,11 +657,12 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
         const p=[L.x[j],L.x[j+1],L.x[j+2]],d=sub(o.x,p),aim=unit(add(d,o.v,len(d)/330));for(let q=0;q<3;q++)L.v[j+q]=aim[q]*330+(r()-.5)*24
         f.p=add(f.p,aim,-pane(materialOf(L.id[n]&7))*.9);L.mode[n]=0;L.age[n]=0;if(n%5===0)say('throw',p,{by:f.i})}
       L.v[j+1]-=9.8*1.7*dt
-      if(s.wells.length)for(const h of s.wells){const g=[h.at[0]-L.x[j],h.at[1]-L.x[j+1],h.at[2]-L.x[j+2]],l=len(g),k=laws.pull(1,l)*dt*1.5/max(1,l);for(let q=0;q<3;q++)L.v[j+q]+=g[q]*k-L.v[j+q]*dt*(l<14?2.2:0)}
+      if(star){if(s.wells.length)star.stone(j,dt)}else if(s.wells.length)for(const h of s.wells){const g=[h.at[0]-L.x[j],h.at[1]-L.x[j+1],h.at[2]-L.x[j+2]],l=len(g),k=laws.pull(1,l)*dt*1.5/max(1,l);for(let q=0;q<3;q++)L.v[j+q]+=g[q]*k-L.v[j+q]*dt*(l<14?2.2:0)}
       const nx=L.x[j]+L.v[j]*dt,ny=L.x[j+1]+L.v[j+1]*dt,nz=L.x[j+2]+L.v[j+2]*dt,sp=hypot(L.v[j],L.v[j+1],L.v[j+2])
       if(sp>90&&L.age[n]<1.2&&L.age[n]>.02)for(const o of s.f)if(abs(o.x[0]-nx)<3.2&&abs(o.x[2]-nz)<3.2&&hypot(o.x[0]-nx,o.x[1]-ny,o.x[2]-nz)<3.2&&o.stung!==s.tick&&o.guard<0&&(duel||L.by[n]!==o.i)&&!pals(L.by[n],o.i)){o.stung=s.tick;const m=pane(materialOf(L.id[n]&7));for(let q=0;q<3;q++){const dv=(L.v[j+q]-o.v[q])*.7,g=dv*m*o.mass/(m+o.mass);o.p[q]+=g;L.v[j+q]-=g/m};chip(o,min(3e4,m*sp*sp*.004),[nx,ny,nz],L.by[n]<N?L.by[n]:-1);L.age[n]=1.2;say('pelt',o.x,duel?{by:1-o.i,mat:L.id[n]&7}:{by:L.by[n]<N?L.by[n]:-1,to:o.i,mat:L.id[n]&7})}
       const X1=cx(nx),Y1=cy(ny),Z1=cz(nz)
       if(X1<0||X1>=X||Z1<0||Z1>=Z){L.v[j]*=-.4;L.v[j+2]*=-.4;L.x[j]=min((X/2-.6)*CELL,max((-X/2+.6)*CELL,L.x[j]));L.x[j+2]=min((Z/2-.6)*CELL,max((-Z/2+.6)*CELL,L.x[j+2]));continue}
+      if(sea?.sink(L,n,nx,ny,nz,dt,drop))continue
       const under=ny<=CELL*.5||grid.get(X1,Y1,Z1)
       if(!under){L.x[j]=nx;L.x[j+1]=ny;L.x[j+2]=nz;continue}
       if(abs(L.v[j+1])>9&&L.age[n]<9){if(sp>26&&n%7===0)say('land',[nx,ny,nz],{mat:L.id[n]&7,speed:sp});const b=materialOf(L.id[n]&7).bounce*.55;L.v[j+1]=abs(L.v[j+1])*b*(ny<L.x[j+1]?1:-1);L.v[j]=L.v[j]*.55+(r()-.5)*5;L.v[j+2]=L.v[j+2]*.55+(r()-.5)*5;if(ny<CELL*.5)L.x[j+1]=CELL*.5;continue}
@@ -577,9 +670,9 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
     }
   }
   // Light has no side. A beam stops at the nearest body on its line, friend or foe.
-  function lit(b,p){
-    if(duel){const o=s.f[1-b.by];return len(sub(o.x,p))<3.4?o:null}
-    let best=null,near=3.4;for(const o of s.f){const a=o.x[0]-p[0],c=o.x[1]-p[1],e=o.x[2]-p[2];if(o.i===b.by||pals(b.by,o.i)||abs(a)>=near||abs(c)>=near||abs(e)>=near)continue;const l=hypot(a,c,e);if(l<near){near=l;best=o}}
+  function lit(b,p,late=0){ // late: s before the end of this step. Where somebody flew by then is where they were
+    if(duel){const o=s.f[1-b.by];return len(sub(late?add(o.x,o.v,-late):o.x,p))<3.4&&!b.past?.includes(o.i)?o:null}
+    let best=null,near=3.4;for(const o of s.f){const a=o.x[0]-p[0],c=o.x[1]-p[1],e=o.x[2]-p[2];if(o.i===b.by||pals(b.by,o.i)||b.past?.includes(o.i)||abs(a)>=near||abs(c)>=near||abs(e)>=near)continue;const l=hypot(a,c,e);if(l<near){near=l;best=o}}
     return best
   }
   // An opposing beam may arrive during this step. Inspect only the path to
@@ -609,20 +702,22 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
     for(const b of s.beams){
       if(b.done){b.done+=dt;continue}
       if(b.wait)continue // at the meeting place, until the friend's light is there too
-      let turned=false;for(let k=0;k<n&&!b.done;k++){b.head+=step/n;const p=add(b.from,b.dir,b.head)
-        if(solid(p)){const cost=6*CELL*CELL*materialOf(solid(p)&7).toughness*.5;if(b.energy>cost){b.energy-=cost;smash(p,cost*2.2,b.dir.map(v=>v*60))}else{b.done=dt;break}} // the wall took the last of it
-        const o=lit(b,p);if(o&&kin?.caught(b,o))break;if(o){const push=run('beam',b.energy)
+      const own=b.free?speedAt(b.pace,b.head)*dt:b.pace?b.pace*dt:step;let turned=false;for(let k=0;k<n&&!b.done;k++){const ownBit=own/n*(clock?clock.light(b):1),p=pour?passes(b,ownBit,s.wells,s.time):b.free?goes(b,ownBit,b.k):add(b.from,b.dir,b.head+=ownBit),hole=pour&&s.wells.length?into(p,s.wells,s.time):null
+        if(hole){const J=b.paid??b.energy;feeds(hole,J);say('well-fed',hole.at,{by:b.by,...(hole.by!==b.by?{to:hole.by}:null),energy:J,m:hole.m});b.done=dt;b.fell=true;break} // no light comes out of there again. The well weighs that much more
+        if(sea&&!sea.beam(b,p,step/n)){b.done=dt;break}if(b.how&&!sea&&pour?.floor(b,p)){b.done=dt;break}
+        if(solid(p)){const hard=materialOf(solid(p)&7).toughness,cost=6*CELL*CELL*hard*.5,takes=b.how&&pour?pour.wall(b,hard):b.energy>cost?cost:null;if(takes!==null){b.energy-=takes;smash(p,cost*2.2,b.dir.map(v=>v*60))}else{b.done=dt;break}} // the wall took the last of it
+        const o=lit(b,p,b.free?dt*(1-(k+1)/n):0);if(o&&kin?.caught(b,o))break;if(o){const push=run('beam',b.energy)
           if(ends[run('blow',age8(o.guard),1)]==='spring'){if(turned)break;o.p=add(o.p,b.dir,push*.35);const back=s.f[b.by];say('mirror',o.x,{by:o.i,...to(back),energy:b.energy});if(kin)b.payer??=b.by;b.by=o.i;b.from=[...o.x];b.dir=unit(sub(back.x,o.x));b.head=0;b.born=s.time;b.energy*=MIRROR;turned=true}
-          else{const g=o.guard>=0;o.p=add(o.p,b.dir,push*(g?.5:1.7));o.down=g?0:.5;if(!g){o.act=null;steady(o)}const chips=chip(o,(g?6e4:burst)*(b.big??1),b.from,b.by,'light');shock(p,b.energy*.03,b.by);say('burn',o.x,{by:b.by,...to(o),energy:b.energy,chips});b.done=dt}}
-        if(b.head>420)b.done=dt}
+          else{const g=o.guard>=0,h=b.how&&pour?pour.hits(b,o,g,burst):null,hard=h?h.stagger:!g;o.p=add(o.p,b.dir,push*(h?h.push:g?.5:1.7));o.down=h?h.down:g?0:.5;if(hard){o.act=null;steady(o)}const chips=chip(o,h?h.chips:(g?6e4:burst)*(b.big??1),b.from,b.by,'light');if(hard)wake?.struck(o,6e6*(b.big??1),b.by);shock(p,b.energy*.03,b.by);say('burn',o.x,{by:b.by,...to(o),energy:b.energy,chips});if(!h||!pour.on(b,o,g))b.done=dt}}
+        if(b.head>(b.far??420))b.done=dt}
     }
     s.beams=s.beams.filter(b=>b.done<.5)
-    for(const w of s.wells){const age=s.time-w.born;if(s.tick%4===0)for(let k=0;k<9;k++){const d=unit([r()-.5,r()-.5,r()-.5]),q=add(w.at,d,age*7*r()+2);if(solid(q))free(cx(q[0]),cy(q[1]),cz(q[2]),unit(sub(w.at,q)).map(v=>v*12))}
+    if(star)star.ends();else for(const w of s.wells){const age=s.time-w.born;if(s.tick%4===0)for(let k=0;k<9;k++){const d=unit([r()-.5,r()-.5,r()-.5]),q=add(w.at,d,age*7*r()+2);if(solid(q))free(cx(q[0]),cy(q[1]),cz(q[2]),unit(sub(w.at,q)).map(v=>v*12))}
       if(age>w.life){shock(w.at,3.5e6,w.by);for(let n=0;n<L.n;n++){const d=[L.x[n*3]-w.at[0],L.x[n*3+1]-w.at[1],L.x[n*3+2]-w.at[2]],l=len(d);if(l<26)for(let q=0;q<3;q++)L.v[n*3+q]+=d[q]/max(1,l)*(110+90*r())}
-        for(const f of s.f){const d=sub(f.x,w.at),l=len(d);if(l<30){f.p=add(f.p,unit(d),MASS*(200-5*l));if(f.i!==w.by&&!pals(w.by,f.i)){f.down=.5;steady(f);chip(f,min(4e5,burst),w.at,w.by)}}}say('collapse',w.at,{by:w.by,energy:3.5e6});w.gone=true}}
+        for(const f of s.f){const d=sub(f.x,w.at),l=len(d);if(l<30){f.p=add(f.p,unit(d),MASS*(200-5*l));if(f.i!==w.by&&!pals(w.by,f.i)){f.down=.5;steady(f);chip(f,min(4e5,burst),w.at,w.by);wake?.struck(f,8e6*(1-l/40),w.by)}}}say('collapse',w.at,{by:w.by,energy:3.5e6});w.gone=true}}
     s.wells=s.wells.filter(w=>!w.gone)
   }
-  function chips(dt){for(const f of s.f)for(const c of f.chips){c.age+=dt
+  function chips(dt_){for(const f of s.f)for(const c of f.chips){const dt=clock?.on()?dt_*clock.place(c.x):dt_;c.age+=dt
     if(s.phase==='mend'){const [w,,d]=SHELL,side=cross([0,1,0],f.face),t=add(add(add(f.x,side,(c.cell.x-(w-1)/2)*.24),[0,1,0],(c.cell.y-6)*.24),f.face,(c.cell.z-(d-1)/2)*.24),k=1-exp(-dt*5);c.x=add(c.x,sub(t,c.x),k);c.near=len(sub(t,c.x));continue}
     if(c.still)continue;const V=c.v,P=c.x;if(s.aloft){const k=exp(-dt*1.2);for(let q=0;q<3;q++)P[q]+=(V[q]*=k)*dt;continue} // broken plates hang in the air they carry with them
     V[1]-=16*dt;const x=P[0]+V[0]*dt,y=P[1]+V[1]*dt,z=P[2]+V[2]*dt;if(y<.2||peek(cx(x),cy(y),cz(z))){if(abs(V[1])<4){c.still=true;P[1]=max(.2,P[1])}V[0]*=.5;V[1]=abs(V[1])*.35;V[2]*=.5}else{P[0]=x;P[1]=y;P[2]=z}}}
@@ -671,60 +766,75 @@ export function arena({seed=1,minds=[false,true],city:kind='four',fighters,grabs
       const by=duel?1-f.i:f.hurtBy;if(!duel){f.act=null;say('out',f.x,{by,to:f.i,side:f.side})}
       if(up.size>=(s.sides.length>1?2:1)){shock(f.x,6e5,by);continue} // a body that is out rests where it falls until the city mends
       const side=[...up][0]??-1,hero=duel||by>=0&&!s.f[by].out&&s.f[by].side===side?by:s.f.find(o=>!o.out)?.i??-1
-      s.phase='slow';s.phaseAt=s.time;if(side>=0){s.wins[side]++;s.easy=ease(s.easy,ending(s,side))}s.winner=side;say('win',f.x,duel?{by:hero,energy:2e7}:{by:hero,to:f.i,side,energy:2e7});shock(f.x,3e6,hero);s.beams=[];kin?.clear();chi?.clear();pow?.clear();fri?.clear();for(const w of s.wells)w.born=s.time-w.life+.01;break}}
-    else if(s.phase==='slow'&&s.time-s.phaseAt>(whole?.3:.95)){s.phase='mend';s.phaseAt=s.time;for(const f of s.f){f.out=false;f.flung=null;f.hurtBy=-1}for(const h of [...s.holds])letGo(h,'mend');s.falling=[];due.fill(0);say('mend',[0,40,0]);s.shocks=[]}
+      s.phase='slow';s.phaseAt=s.time;if(side>=0){s.wins[side]++;s.easy=ease(s.easy,ending(s,side))}s.winner=side;say('win',f.x,duel?{by:hero,energy:2e7}:{by:hero,to:f.i,side,energy:2e7});shock(f.x,3e6,hero);s.beams=[];kin?.clear();chi?.clear();last?.clear();pour?.clear();pow?.clear();fri?.clear();star?.reset();for(const w of s.wells)w.born=s.time-w.life+.01;break}}
+    else if(s.phase==='slow'&&s.time-s.phaseAt>(whole?.3:.95)&&(!wake||wake.settled())){s.phase='mend';s.phaseAt=s.time;for(const f of s.f){f.out=false;f.flung=null;f.hurtBy=-1}for(const h of [...s.holds])letGo(h,'mend');s.falling=[];due.fill(0);say('mend',[0,40,0]);s.shocks=[]}
     else if(s.phase==='mend'){
-      let sent=0;for(const q of s.slabs)while(q.blocks.length&&sent++<150){if(!shed(q,q.blocks.length-1,spot(q,q.blocks.at(-1).o),[0,0,0],1))break}s.slabs=s.slabs.filter(q=>q.blocks.length)
+      sea?.rise(L,ROOM);let sent=0;for(const q of s.slabs)while(q.blocks.length&&sent++<150){if(!shed(q,q.blocks.length-1,spot(q,q.blocks.at(-1).o),[0,0,0],1))break}s.slabs=s.slabs.filter(q=>q.blocks.length)
       for(let n=0;n<L.n;n++)if(L.mode[n]!==1){L.mode[n]=1;L.age[n]=0}
       for(const [i,h] of home){if(sent++>150||L.n>=ROOM)break;const id=grid.cells[i];if(!id){home.delete(i);continue}const x=i%X,z=floor(i/X)%Z,y=floor(i/(X*Z));free(x,y,z,[0,0,0],1);L.home[L.n-1]=h}
       s.cracks.length=0
       for(const f of s.f){f.down=0;f.act=null;f.chips=f.chips.filter(c=>{if(c.near<.25||c.age>30||s.time-s.phaseAt>(whole?3.1:6)){f.armour.set(c.cell.x,c.cell.y,c.cell.z,c.id);return false}return true})}
-      if(!L.n&&!s.slabs.length&&!home.size&&s.f.every(f=>!f.chips.length)&&s.time-s.phaseAt>1.2&&(!arms||arms.done())){s.phase='fight';s.round++;for(const f of s.f){f.charge=8e6;f.combo=0;f.wait=.6;f.sore=0}for(const m of plan)m.next=s.time+1;say('ready',[0,60,0])}
+      if(!L.n&&!s.slabs.length&&!home.size&&s.f.every(f=>!f.chips.length)&&s.time-s.phaseAt>1.2&&(!arms||arms.done())){s.phase='fight';s.round++;for(const f of s.f){f.charge=8e6;f.combo=0;f.wait=.6;f.sore=0};will?.reset();for(const m of plan)m.next=s.time+1;say('ready',[0,60,0])}
     }
   }
   // Everyone faces the nearest standing foe. A chosen one is kept until another is clearly closer, so no eye flickers.
   function aim(){
-    for(const f of s.f){let best=-1,near=Infinity;for(const o of s.f){if(o.side===f.side||o.out||o.within>=0)continue;const x=o.x[0]-f.x[0],y=o.x[1]-f.x[1],z=o.x[2]-f.x[2],l=(x*x+y*y+z*z)*(o.i===f.target?.5:1);if(l<near){near=l;best=o.i}}
+    for(const f of s.f){let best=-1,near=Infinity;for(const o of s.f){if(o.side===f.side||o.out||o.within>=0)continue;const x=o.x[0]-f.x[0],y=o.x[1]-f.x[1],z=o.x[2]-f.x[2],l=(x*x+y*y+z*z)*(o.i===f.target?line_&&s.minds[f.i]&&!s.flown[f.i]?.02:.5:1);if(l<near){near=l;best=o.i}}
       if(best>=0)f.target=best;else if(f.target>=0&&s.f[f.target].side===f.side)f.target=-1}
   }
   function step(inputs){
     s.events=[];s.tick++
-    const goal=s.hold>0?.05:s.phase==='slow'?.22:s.linger>0?SLOWLY:1;if(s.linger>0)s.linger-=STEP;s.pace+=(goal-s.pace)*(goal<s.pace?.5:.16);s.hold=max(0,s.hold-STEP)
+    const goal=s.hold>0?.05:s.phase==='slow'?(s.time-s.phaseAt>.1&&wake?.drops()?1:.22):s.linger>0?SLOWLY:1;if(s.linger>0)s.linger-=STEP;s.pace+=(goal-s.pace)*(goal<s.pace?.5:rise&&s.phase==='fight'&&!(s.linger>0)?.4:.16);s.hold=max(0,s.hold-STEP)
     const dt=STEP*s.pace;s.time+=dt
     past.push({f:s.f.map(f=>({i:f.i,x:f.x,v:f.v,live:!!f.act?.live,guard:f.guard,draw:!!f.draw,gather:!!f.gather}))});if(past.length>24)past.shift()
     if(!duel)aim()
     s.flown=s.f.map((_,i)=>!!inputs?.[i]) // whose hands came in from outside: a friend can fly a body that keeps its machine (ease.mjs)
-    const u=hands=s.f.map((_,i)=>inputs?.[i]?clean(inputs[i],N,i):typeof s.minds[i]==='function'?clean(s.minds[i].who?care(i,s.minds[i](s,i)):s.minds[i](s,i),N,i):s.minds[i]?clean(think(i),N,i):still)
+    const u=hands=s.f.map((_,i)=>inputs?.[i]?clean(inputs[i],N,i):rise?.calm(i)?still:typeof s.minds[i]==='function'?clean(s.minds[i].who?care(i,s.minds[i](s,i)):s.minds[i](s,i),N,i):s.minds[i]?clean(think(i),N,i):still)
     if(!duel)for(const f of s.f)if(Number.isInteger(u[f.i].target))f.target=u[f.i].target
-    if(s.lift)for(const f of s.f){const w=u[f.i];u[f.i]={...w,move:unit([w.move[0]*.4,1,w.move[2]*.4]),boost:true,gather:false}} // leaving: everyone climbs, and everything else goes on
-    if(dives)for(const f of s.f){const e=foe(f);if(!s.minds[f.i]||s.flown[f.i]||s.phase!=='fight'||e.i<0)continue
+    for(const f of s.f){const a=Array.isArray(u[f.i].aim)?u[f.i].aim:null;if(a)f.ahead=a;else if(f.ahead)f.ahead=null} // the way somebody looks, while they mean nobody
+    if(s.lift)for(const f of s.f){if(rise?.free(f,u[f.i]))continue;const w=u[f.i];u[f.i]={...w,move:unit([w.move[0]*.4,1,w.move[2]*.4]),boost:true,gather:false}} // leaving: everyone climbs, and everything else goes on
+    if(dives)for(const f of s.f){const e=foe(f);if(!s.minds[f.i]||s.minds[f.i].whole||s.flown[f.i]||s.phase!=='fight'||e.i<0)continue
       const w=takedown({f,o:e,far:apart(f,e),time:s.time,m:plan[f.i],r,out:u[f.i],foes:true});if(w!==u[f.i])u[f.i]=clean(w,N,f.i)}
-    if(table)for(const f of s.f)if(s.minds[f.i]&&!s.flown[f.i]){const e=foe(f),w=table.hands(f,e.i<0?e:past[0]?.f[e.i]??e,plan[f.i],u[f.i]);if(w!==u[f.i])u[f.i]=clean(w,N,f.i)}
+    if(table)for(const f of s.f)if(s.minds[f.i]&&!s.minds[f.i].whole&&!s.flown[f.i]){const e=foe(f),w=table.hands(f,e.i<0?e:past[0]?.f[e.i]??e,plan[f.i],u[f.i]);if(w!==u[f.i])u[f.i]=clean(w,N,f.i)}
+    will?.reserve(u);grip?.hands(u);will?.hands(u);star?.hands(u)
+    if(sea)for(const f of s.f)if(machine(f))u[f.i]=sea.mind(f,f.target>=0?past[0]?.f[f.target]??foe(f):foe(f),u[f.i])
+    wake?.hands(u,machine)
+    last?.hands(u);rise?.hands(u)
+    // After climb, which gives an idle flyer a push up again. On a long fall a machine pulls in bursts and catches its breath between them, so the ride lasts. As the hand slips it closes its own, if it has more light left.
+    if(wake)for(const f of s.f){const o=s.f[f.heldBy[0]],h=o?.hold;if(!h||h.to!==f.i||!machine(f)||f.down>0||friends(f,o)||o.v[1]>-FAST)continue
+      const late=h.tire>1.3,rest=h.age<.5||!late&&(h.age-.5)%1.3>.7;u[f.i]={...u[f.i],...(rest?{move:[0,0,0],boost:false}:{}),grab:late&&f.charge>o.charge&&f.x[1]>60?true:null}}
+    pour?.hands(u,past[0]);last?.hands(u,true)
     if(kin){hands=[...u];kin.hands(u);fri.hands(u);chi.hands(u);pow?.hands(u)}
-    if(arms)for(const f of s.f){if(u[f.i].let)arms.open(f);arms.hear(f,u[f.i].call)}
+    if(line_)line_.hands(u,f=>!!s.minds[f.i]&&!s.minds[f.i].whole&&!s.flown[f.i]);if(ours)ours.hands(u,f=>!!s.minds[f.i]&&!s.minds[f.i].whole&&!s.flown[f.i]);more?.hands(u,machine);clock?.hands(u,dt)
+    star?.late(u)
+    if(arms)for(const f of s.f){if(u[f.i].let)arms.open(f);arms.hear(f,u[f.i].call,!machine(f))}
     if(s.holds.length)joints(dt)
     for(const f of s.f)if(!(f.within>=0))fly(f,foe(f),u[f.i],dt)
+    sea?.step(dt,f=>!arms||arms.armed(f));wake?.step(dt)
     cov?.step(dt) // before two bodies can become one: they shake it off first
-    pow?.step(dt);chi?.step(dt);fri?.step(dt) // presence first, so the aura draws the light that is outside now
+    more?.step(dt);clock?.step(dt);ours?.step(dt,u);pow?.step(dt);chi?.step(dt);fri?.step(dt);last?.step(dt);pour?.step(dt) // presence first, so the aura draws the light that is outside now
     arms?.step(dt)
-    meet()
+    will?.step(dt)
+    star?.step(dt)
+    warn();meet()
     catches()
     bump()
     lights(dt)
     for(const q of s.shocks)ringOut(q);s.shocks=s.shocks.filter(q=>s.time-q.born<1.4)
     if(s.aloft&&s.aloft.reach>BOUND)s.aloft.reach=max(BOUND,s.aloft.reach-NEARER*dt)
-    if(s.tick%4===0&&s.phase!=='mend')hang();if(s.phase!=='mend'){release();tip(dt)}
-    drift(dt);chips(dt);rounds();return s
+    if(s.tick%4===0&&s.phase!=='mend')hang();if(s.phase!=='mend'){release();grip?.step(dt);tip(dt)}
+    drift(dt);chips(dt);rounds();rise?.step(dt);clock?.late();verge(s);greatest(s);return s
   }
   const sum=g=>{let n=0;for(let i=0;i<g.length;i++)if(g[i])n++;return n}
   const mix=(h,v)=>Math.imul(h^(v|0),16777619)>>>0,cityPrint=()=>{let h=2166136261;for(let i=0;i<grid.cells.length;i++)if(grid.cells[i])h=mix(mix(h,i),grid.cells[i]);return h}
-  return {s,step,shell,get hands(){return hands}, // what each one asked for on this step
-    blocks:()=>sum(grid.cells)+L.n+s.slabs.reduce((n,q)=>n+q.blocks.length,0),spot,city:cityPrint,cell:mid,origin,
-    print(){let h=cityPrint();for(const f of s.f)for(const v of [...f.x,...f.p,f.charge])h=mix(h,Math.round(v*1e3));for(let n=0;n<L.n*3;n++)h=mix(h,Math.round(L.x[n]*1e3));if(cov)h=cov.print(mix,h);return arms?arms.print(mix,h):h},
-    drop(){for(const h of [...s.holds])letGo(h,'open');kin?.clear();fri?.clear()},arms:()=>arms,covers:()=>cov,within:i=>stand.length&&s.f[i]&&!s.f[i].hold?standsBy(stand,grid,s.f[i].x,placeOf):null,why:i=>table?table.why(i):null,knows:i=>table?table.knows(i):[],look:()=>kin?kin.look():[],feel:()=>chi?chi.look():null,might:()=>pow?pow.look():null,together:()=>fri?fri.look():null,deed:(i,j,worth)=>fri?.deed(s.f[i],s.f[j],worth),leave:(i,j)=>fri?.leave(s.f[i],s.f[j])??false,tug:(i,j)=>fri?.pull(s.f[i],s.f[j])??0, // every hand opens: call it before moving a body by hand
+  return  keep_({s,step,shell,get hands(){return hands}, // what each one asked for on this step
+    blocks:()=>sum(grid.cells)+L.n+(sea?.sunk()??0)+s.slabs.reduce((n,q)=>n+q.blocks.length,0),spot,city:cityPrint,cell:mid,origin,
+    print(){let h=cityPrint();for(const f of s.f)for(const v of [...f.x,...f.p,f.charge])h=mix(h,Math.round(v*1e3));for(let n=0;n<L.n*3;n++)h=mix(h,Math.round(L.x[n]*1e3));if(cov)h=cov.print(mix,h);if(rise)h=rise.print(mix,h);if(sea)h=sea.print(mix,h);if(wake)h=wake.print(mix,h);if(will)h=will.print(mix,h);if(star)h=star.print(mix,h);if(ours)h=ours.print(mix,h);if(more)h=more.print(mix,h);if(clock)h=clock.print(mix,h);if(line_)h=line_.print(mix,h);return arms?arms.print(mix,h):h},
+    drop(){for(const h of [...s.holds])letGo(h,'open');kin?.clear();fri?.clear();wake?.clear();sea?.clear()},arms:()=>arms,own:i=>more?.look(i)??(ours?ours.look(i):null),more:()=>more,clock:()=>clock,covers:()=>cov,climb:()=>rise,get takes(){return [...(rise?.takes??[]),...(pour?['beam','windup']:[])]},sea:()=>sea,wake:()=>wake,within:i=>stand.length&&s.f[i]&&!s.f[i].hold?standsBy(stand,grid,s.f[i].x,placeOf):null,why:i=>table?table.why(i):null,knows:i=>table?table.knows(i):[],look:()=>kin?kin.look():[],feel:()=>chi?chi.look():null,might:()=>pow?pow.look():null,force:()=>will?will.look():null,together:()=>fri?fri.look():null,deed:(i,j,worth)=>fri?.deed(s.f[i],s.f[j],worth),leave:(i,j)=>fri?.leave(s.f[i],s.f[j])??false,tug:(i,j)=>fri?.pull(s.f[i],s.f[j])??0, // every hand opens: call it before moving a body by hand
+    ground(q){for(const h of [...s.holds])letGo(h,'open');kin?.clear();fri?.clear();wake?.clear();sea?.clear();sea?.empty?.();cells.set(q);origin.set(q);home.clear();due.fill(0);leans.length=0;L.n=0;for(const k of ['falling','slabs','cracks','shocks','beams','wells'])s[k]=[];s.dirty.clear();s.lift=false;s.phase='fight';s.hold=0;past.length=0;rise?.ground?.()}, // the same place with another town on it (../posts/town.mjs)
     forget(){past.length=0;chi?.forget();table?.forget();for(const m of plan){m.next=s.time+.3;m.guardUntil=0;m.turn=0;m.fill=0;m.busy=null;m.carry=null}}, // after a change of place, nobody aims at where the other one was
     throw(i,v){const f=s.f[i];f.p=body({mass:f.mass,v}).p;f.v=[...v];f.down=1.2},
     tallest(){for(let y=Y-1;y>=0;y--)for(let k=0;k<X*Z;k++)if(grid.cells[k+X*Z*y])return y;return 0},
     pull:(x,y,z)=>free(x,y,z,[0,1,0]),
-    fell(y){for(let q=y;q<y+2;q++)for(let z=0;z<Z;z++)for(let x=0;x<X;x++)if(grid.get(x,q,z))free(x,q,z,[(r()-.5)*30,2,(r()-.5)*30])}}
+    fell(y){for(let q=y;q<y+2;q++)for(let z=0;z<Z;z++)for(let x=0;x<X;x++)if(grid.get(x,q,z))free(x,q,z,[(r()-.5)*30,2,(r()-.5)*30])}},()=>({set:[seed,minds,kind,fighters,grabs,dives,force,whole,strong,gentle,drops,covers,things,climb,seas,wakes,drive,hands],held:[who,N,duel,handy,burst,grid,r,stand,origin,look,plain,home,L,s,full,cells,XZ,six,leans,due,plain_,upFirst,lifts,kin,chi,pow,fri,arms,rise,cov,sea,wake,table,will,star,grip,past,plan]}),v_=>{[seed,minds,kind,fighters,grabs,dives,force,whole,strong,gentle,drops,covers,things,climb,seas,wakes,drive,hands]=v_})
 }

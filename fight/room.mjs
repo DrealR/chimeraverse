@@ -1,3 +1,4 @@
+import {keep as keep_} from './kept.mjs'
 // A rival who reads the room. It never lets you win. It gives you time.
 //
 //   s.minds[1]=room('wizard',{side:1,seed:7})
@@ -46,5 +47,6 @@ export function room(name,{side=1,seed=1,start=START,make=mind}={}){
   }
   // Another way of fighting, and still the same rival: what it learned about you stays.
   think.as=to=>{at(level,to);name=to}
-  Object.defineProperties(think,{who:{get:()=>name},level:{get:()=>level},wisdom:{get:()=>now},choice:{get:()=>at(now).choice}});return think
+  think.ready=names=>{for(const n of names)for(let w=0;w<=TOP;w++)at(w,n)} // every mind it may ever need (one-world/)
+  Object.defineProperties(think,{who:{get:()=>name},level:{get:()=>level},wisdom:{get:()=>now},choice:{get:()=>at(now).choice}});return  keep_(think,()=>({set:[name,side,seed,start,make,level,wins,now,shone,landed,worn],held:[schools]}),v_=>{[name,side,seed,start,make,level,wins,now,shone,landed,worn]=v_})
 }

@@ -148,7 +148,7 @@ export function ink(options={}){
   const ended=[];function ends(b,here){
     if(b===null||typeof b!=='object'||b.hit||!(b.done>0)||!triple(b.from)||!triple(b.dir)||!(own(b,'head',1e5)>0)||!(own(b,'energy',1e12)>0)||!here(b.by))return
     const key=`${b.by} ${b.born} ${b.from}`;if(ended.includes(key))return;ended.push(key);if(ended.length>2*CROWD)ended.shift()
-    if(b.head>=420)return // it flew off into the sky
+    if(b.head>=(b.far??420))return // it flew off into the sky
     const at=add(b.from,b.dir,b.head);if(!triple(at))return;for(const kind of ['ring','fire','smoke','spark'])mark(kind,{at},kind==='ring'?b.energy*.035:b.energy,hueOf(b.by),'',unit(b.dir))
   }
   const pen=makePen({calm,phone})

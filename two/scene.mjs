@@ -1,3 +1,4 @@
+import {pie} from '../extras/pie.mjs'
 // The match, drawn. The bodies, the city, the light and the sparks are the game's own (fight/, city/, and the live show's
 // way of putting any number of people in one picture). What is new here is one lens for two and beams and wells beside them.
 //
@@ -31,7 +32,7 @@ export const TALL=.052,MOST=1.55,LEAD=1.22 // whoever plays is drawn a little la
 export const PLAN=18 // which harbour: how many pieces of work its builders have done (two/growth.mjs)
 export const newCity=()=>harbour({step:PLAN})
 
-export async function makeScene(canvas,{turn=()=>new Promise(f=>setTimeout(f)),clock=()=>performance.now(),smooth=true,say=()=>{},city=newCity(),near}={}){
+export async function makeScene(canvas,{turn=()=>new Promise(f=>setTimeout(f)),clock=()=>performance.now(),smooth=true,say=()=>{},city=newCity(),near,rainToggle=false}={}){
   const began=clock(),mark={},note=k=>{mark[k]=Math.round(clock()-began);say(k,mark[k])}
   let lost=false,broken=null;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true})
   const town=makeTown(worlds[0],{phone:false,calm:false});await turn();note('town')
@@ -44,6 +45,13 @@ export async function makeScene(canvas,{turn=()=>new Promise(f=>setTimeout(f)),c
   for(let i=0;view.work(city,40)&&i<400;i++)await turn();note('walls')
   const folk=makeBodies(view.gl,turn).then(b=>{view.flesh=b;note('bodies');return b});folk.catch(e=>{broken=e})
   const tint=i=>hues[i>=0?slotOf(i):3],glow=makeGlow({tint,near:3.6,lamp:.45}),eye=makeEye()
+  let crisp=(()=>{try{return sessionStorage.getItem('chimera_crisp')!=='0'}catch{return true}})()
+  const rainMQ=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null
+  let calmRain=Boolean(rainMQ?.matches)
+  let rainWant=rainToggle&&!calmRain&&(()=>{try{return sessionStorage.getItem('chimera_settle_rain')==='1'}catch{return false}})()
+  let rainNow=rainWant?48:0
+  const rainListeners=[]
+  rainMQ?.addEventListener?.('change',e=>{calmRain=Boolean(e.matches);if(calmRain)rainNow=0;for(const fn of rainListeners)fn()})
   let m=null,key=null,people=[],prev=[],acc=0,time=0,air=0,cut=true,roomy=0,opened=[0,0],pictures=0,was=null,wells=[],seats=[0,1],ears=null,oldEye=null,solo=-1
   let reach=makeReach();const sizes=[],rows=[],cost={law:0,draw:0,worst:0,frame:16.7},felt=glow.felt
 
@@ -99,8 +107,9 @@ export async function makeScene(canvas,{turn=()=>new Promise(f=>setTimeout(f)),c
   const larger=(q,k,row)=>{const b=q.bones;for(let i=0;i<b.length;i+=BONE){row[i]=b[i]*k;row[i+1]=b[i+1]*k;row[i+2]=b[i+2]*k;row[i+3]=b[i+3]*k;row[i+4]=b[i+4];row[i+5]=b[i+5];row[i+6]=b[i+6];row[i+7]=b[i+7]}const o=Object.create(q);Object.defineProperty(o,'bones',{value:row});return o}
   const sizeOf=(x,q,more=1)=>max(1,min(MOST*more,TALL*more*max(1,dot(sub(x,q.eye),q.f))*q.ty)),JET=12.5 // metres: three times as long as somebody is tall, and no light behind anybody is longer
   function person(i,f,x,dt,eye,lead,lens){
-    const K=sizes[i]=sizeOf(x,lens,lead?LEAD:1),row=rows[i]??=new Float32Array(people[i].bones.length),big=v=>[0,1,2].map(n=>x[n]+(v[n]-x[n])*K),pen_={flesh:{put:q=>view.flesh?.put(K>1.001?larger(q,K,row):q)}}
+    const K=sizes[i]=f.onFoot?1:sizeOf(x,lens,lead?LEAD:1),row=rows[i]??=new Float32Array(people[i].bones.length),big=v=>[0,1,2].map(n=>x[n]+(v[n]-x[n])*K),pen_={flesh:{put:q=>view.flesh?.put(K>1.001?larger(q,K,row):q)}}
     const hue=tint(i),sp=len(f.v),far=len(sub(x,eye)),p=people[i],guard=f.guard>=0,near=lead?.85:far<60?.75:.5
+    if(f.pie&&!f.out){pie(view,x,eye,K,time);return}
     p.draw(pen_,f,x,{dt,time,...mood(f),foe:null});if(f.out)return;const held=big(p.hand),tip=big(p.tip)
     view.glow(x,x,max(2.4,far*.012),0,hue[0]*.10,hue[1]*.10,hue[2]*.10)
     if(sp>70){const d=f.v.map(v=>-v/sp),l=min(JET,sp*.03),sd=cross([0,1,0],f.face);for(const s of [-.26,.26]){const q=add(add(x,sd,s),d,1);for(let n=0;n<4;n++){const k=1-n/4;view.glow(add(q,d,l*n/4),add(q,d,l*(n+1)/4),.10*k+.02,4,...hue.map(c=>c*1.7*near*k*k))}view.glow(q,add(q,d,l*.3),.4,0,...hue.map(c=>c*.45*near))}}
@@ -138,7 +147,7 @@ export async function makeScene(canvas,{turn=()=>new Promise(f=>setTimeout(f)),c
     const through=(k,p)=>{const v=sub(p,at),l=len(v),n=ceil(l/1.1);let shut=0;for(let j=0;j<n&&!shut;j++){const t=j/n;if(l*(1-t)<WALL)break;if(solid(add(at,v,t)))shut=1}return opened[k]+=(shut-opened[k])*(1-exp(-dt*(shut?11:4)))}
     const share=crowd(at,{f,r,tx:q.tx,ty:q.ty},must,solid),k=wider(share);roomy+=(k-roomy)*(1-exp(-dt*(k>roomy?14:2.5)))
     view.work(s.grid,6)
-    view.draw({eye:world,f,r,roll:0,fov:q.fov,see:lead.map((i,k)=>{const p=must[k];return {at:add(p,[0,.4,0]),r:max(through(k,p)*max(4.4,.06*len(sub(p,at))),roomy*WIDE),color:tint(i).map(v=>v*.5)}}),tints:hues,time,city:0,grid:s.grid,base,lamps,waves:rings,wells:wells.map(w=>({...w,size:hole(w.size,dot(sub(w.at,at),f),q.ty)})),dust:a.might().frame.bodies.map(b=>b.dust).filter(d=>d.thick>0),go:[0,0,1],beta:0,blur:0,kick:felt.kick*.5,cut,calm:false,air,dim:key.dim,folk:s.f.filter(g=>g.within<0).map(g=>pos(g.i))})
+    view.draw({eye:world,f,r,roll:0,fov:q.fov,see:lead.map((i,k)=>{const p=must[k];return {at:add(p,[0,.4,0]),r:max(through(k,p)*max(4.4,.06*len(sub(p,at))),roomy*WIDE),color:tint(i).map(v=>v*.5)}}),tints:hues,time,city:0,grid:s.grid,base,lamps,waves:rings,wells:wells.map(w=>({...w,size:hole(w.size,dot(sub(w.at,at),f),q.ty)})),dust:a.might().frame.bodies.map(b=>b.dust).filter(d=>d.thick>0),go:[0,0,1],beta:0,blur:0,crisp,rain:rainToggle&&!calmRain?(rainNow+=((rainWant?48:0)-rainNow)*(1-exp(-max(0,dt)*2.5))):0,kick:felt.kick*.5,cut,calm:false,air,dim:key.dim,folk:s.f.filter(g=>g.within<0).map(g=>pos(g.i))})
     cut=false;was=oldEye;oldEye=at;pictures++;last={eye:at,f,r,tx:q.tx,ty:q.ty,u:cross(r,f),dist:q.dist}
   }
   let last=null
@@ -157,6 +166,6 @@ export async function makeScene(canvas,{turn=()=>new Promise(f=>setTimeout(f)),c
   // The law alone, with no picture: what a test uses to play whole rounds where drawing is slow.
   function skip(seconds,hands){for(let n=Math.round(seconds/STEP);n>0;n--)law(hands,YAW);time+=seconds;glow.age(seconds);cut=true;eye.cut()}
   let level=0;const levels=[1,.85,.7,.58,.45],ease=n=>{level=max(0,min(4,n));view.setScale(levels[level]);join?.quality(level>1?0:level?1:2);view.flesh?.ease(level>1)}
-  return {canvas,open,draw,skip,glass,shown:i=>shown(i,min(1,acc/STEP)),size:i=>sizes[i]??1,solo:solo_,ease,get level(){return level},get people(){return !!view.flesh},get smooth(){return !join||join.off||!join.busy(city)},get lost(){return lost},mark,cost,view,get join(){return join},folk,city,hear(e){ears=e},get time(){return time},get last(){return last},
+  return {canvas,open,draw,skip,glass,shown:i=>shown(i,min(1,acc/STEP)),size:i=>sizes[i]??1,solo:solo_,ease,get level(){return level},get people(){return !!view.flesh},get smooth(){return !join||join.off||!join.busy(city)},get lost(){return lost},mark,cost,view,get join(){return join},get crisp(){return crisp},setCrisp(v){crisp=Boolean(v);try{sessionStorage.setItem('chimera_crisp',crisp?'1':'0')}catch{}},get rain(){return rainToggle&&!calmRain&&rainWant?48:0},get rainCalm(){return calmRain},onRainChange(fn){rainListeners.push(fn)},setRain(v){if(!rainToggle||calmRain){rainNow=0;return}rainWant=Boolean(v);try{sessionStorage.setItem('chimera_settle_rain',rainWant?'1':'0')}catch{}},folk,city,hear(e){ears=e},get time(){return time},get last(){return last},
     end(){join?.end();view.gl.getExtension('WEBGL_lose_context')?.loseContext()}}
 }

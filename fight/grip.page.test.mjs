@@ -1,0 +1,17 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {holdsOn,ropeOf,drawnAt,makeGripShow} from './grip.page.mjs'
+import {comes} from './grip.law.mjs'
+const len=a=>Math.hypot(...a),sub=(a,b)=>a.map((v,k)=>v-b[k])
+const tower=(n=400)=>Array.from({length:n},(_,i)=>({id:2,o:[(i%5-2)*2,(i/25|0)*2-16,((i/5|0)%5-2)*2]}))
+const piece=()=>({blocks:tower(),at:[0,60,-40],v:[12,0,0],way:[1,0,0],axis:[0,0,-1],angle:.2,spin:.1,tall:32})
+const pen=()=>{const seen=[];return {seen,glow:(...a)=>seen.push(a)}}
+const state=(grip,more={})=>({time:3,tick:360,grid:{X:144,Z:144,get:()=>2},slabs:[],f:[{i:0,x:[0,60,0],face:[0,0,-1],charge:3e7,grip,...more}]})
+const show=(o={})=>makeGripShow({tint:()=>[1,.6,.2],palm:()=>[.5,60,-.8],reach:()=>{},feel:()=>{},...o})
+test('the strands hold it in places spread over the whole piece, always the same ones',()=>{const b=tower(),a=holdsOn(b,7);assert.deepEqual(a,holdsOn(b,7));assert.equal(new Set(a).size,7);const ys=a.map(i=>b[i].o[1]);assert.ok(Math.max(...ys)-Math.min(...ys)>16);assert.ok(holdsOn(b.slice(0,3),7).length<=3)})
+test('a strand starts in the palm, ends on the piece, and hangs back when it is pulled along',()=>{const a=[0,0,0],b=[0,0,-20],r=ropeOf(a,b,[30,0,0],10);assert.deepEqual(r[0],a);assert.ok(len(sub(r.at(-1),b))<1e-9);assert.ok(r[5][0]<-.3,'mid '+r[5]);const still=ropeOf(a,b,[0,0,0],10);assert.ok(Math.abs(still[5][0])<1e-9);assert.ok(ropeOf(a,b,[1e9,0,0],10).every(p=>p.every(Number.isFinite)&&len(p)<60))})
+test('where the skin shows a block is where the fight has it',()=>{const q=piece();q.angle=0;assert.ok(len(sub(drawnAt(q,[2,4,6],0),[2,64,-34]))<1e-9);q.angle=Math.PI/2;assert.ok(len(sub(drawnAt(q,[0,10,0],0),[10,60,-40]))<1e-9,String(drawnAt(q,[0,10,0],0)))})
+test('while you dig you see how much would come, and it grows',()=>{const size=age=>{const p=pen(),g=show();g.draw(p,{s:state({state:1,at:[72,30,60],age,piece:null}),at:()=>[0,60,0],eye:[0,62,8],time:3,dt:1/60,lag:1});const c=[(72.5-72)*2,61,(60.5-72)*2];const on=p.seen.filter(a=>a[3]===9);assert.ok(on.length>20);return Math.max(...on.map(a=>len(sub(a[0],c))))};assert.ok(size(.2)>comes(.2)*2*.8);assert.ok(size(.8)>size(.2)*1.5)})
+test('it never writes to the fight, and the calm one does not tremble',()=>{const deep=o=>JSON.stringify(o),s=state({state:2,piece:piece(),age:1,held:1,c:[0,0,0],far:40}),was=deep(s);let felt=0;const p=pen(),g=show({calm:true,feel:()=>felt++});for(let i=0;i<30;i++)g.draw(p,{s,at:()=>[0,60,0],eye:[0,62,8],time:3+i/60,dt:1/60,lag:1});assert.equal(deep(s),was);assert.equal(felt,0);const q=pen();g.draw(q,{s,at:()=>[0,60,0],eye:[0,62,8],time:4,dt:1/60,lag:1});const ends=x=>x.seen.filter(a=>a[3]===5).slice(0,8).map(a=>a[0].map(v=>v.toFixed(3)).join()).join('|');assert.equal(ends(q),ends({seen:p.seen.slice(-q.seen.length)}))})
+test('it stays inside its budget, on a phone smaller, and every number is a number',()=>{const n=phone=>{const p=pen();show({phone}).draw(p,{s:state({state:2,piece:piece(),age:1,held:1,c:[0,0,0],far:40}),at:()=>[0,60,0],eye:[0,62,8],time:3,dt:1/60,lag:1});assert.ok(p.seen.flat(3).every(Number.isFinite));return p.seen.length};assert.ok(n(false)<240,'n '+n(false));assert.ok(n(true)<n(false)*.7)})
+test('no hand, no light: with nobody holding it draws nothing',()=>{const p=pen();show().draw(p,{s:state(null),at:()=>[0,60,0],eye:[0,62,8],time:3,dt:1/60,lag:1});assert.equal(p.seen.length,0)})

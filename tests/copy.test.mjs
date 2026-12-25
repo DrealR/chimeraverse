@@ -9,7 +9,8 @@ const look=d=>{for(const n of readdirSync(d)){if(n==='node_modules'||n.startsWit
 const read=f=>readFileSync(f,'utf8'),name=f=>relative(top,f),pages=all.filter(f=>f.endsWith('.html')),code=all.filter(f=>f.endsWith('.mjs'))
 test('every file that is named is here, and nothing comes from an outside address',()=>{
   assert.ok(pages.length>=4&&code.length>100)
-  for(const f of code)for(const [,to] of read(f).matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|new URL\(\s*)'(\.[^'?$]*)(?:\?[^']*)?'/g))if(!/\/$/.test(to))assert.ok(existsSync(join(dirname(f),to))||/\.test\.mjs$/.test(f),`${name(f)} names ${to}`)
+  // A file is named from where the code lies, or, when an address is made from the page's own, from where a page lies.
+  for(const f of code)for(const [,to,by] of read(f).matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|new URL\(\s*)'(\.[^'?$]*)(?:\?[^']*)?'\s*(,\s*(?!import\.meta\.url))?/g))if(!/\/$/.test(to))assert.ok((by?pages:[f]).some(p=>existsSync(join(dirname(p),to)))||/\.test\.mjs$/.test(f),`${name(f)} names ${to}`)
   for(const f of code.filter(f=>!/\.test\.mjs$/.test(f)))for(const [,to] of read(f).matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bfetch\s*\(\s*)'([a-z]+:[^']*)'/g))assert.ok(to.startsWith('node:'),`${name(f)} asks for ${to}`)
   for(const f of pages)for(const [,to] of read(f).matchAll(/\b(?:src|href)="([^"#]*)"/g)){assert.doesNotMatch(to,/^(\w+:)?\/\//,`${name(f)} asks for ${to}`);if(to&&!to.startsWith('data:'))assert.ok(existsSync(join(dirname(f),to)),`${name(f)} names ${to}`)}
 })

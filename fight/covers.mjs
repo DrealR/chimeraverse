@@ -1,3 +1,4 @@
+import {keep as keep_} from './kept.mjs'
 // What you are dragged through stays on you: glass leaves shards, water soaks, metal rings, sand slows.
 //
 // Law: what sticks has a weight. Taking it up keeps the momentum, so you slow down. What comes off leaves at the speed you have, so you do not.
@@ -37,7 +38,7 @@ export function makeCovers({s,say,chip}){
     const was=f.mass;f.on={...f.on,[kind]:f.on[kind]-m};f.mass-=m;f.p=f.p.map(v=>v*f.mass/was);T.shaken+=m;return m
   }
   const alone=f=>!!(f.joined||f.within>=0)
-  return {
+  return  keep_({
     get total(){return T},takes,slows,
     // A piece of wall broke on this body. how: 'dragged' (held or thrown by somebody), 'holder', or 'alone'.
     through(f,mat,kg,how='alone',by=-1,block=mat){ // block: the number of the very block, for its colour
@@ -65,6 +66,6 @@ export function makeCovers({s,say,chip}){
         const t=told.get(f.i);if(t&&share(f,t)<SEEN*.5)told.delete(f.i)}
     },
     print(mix,h){for(const f of s.f)for(const k of KINDS)h=mix(h,Math.round(f.on[k]*1e3));return h},
-  }
+  },()=>({set:[s,say,chip],held:[T,told]}),v_=>{[s,say,chip]=v_})
   function news(f,kind,by){if(share(f,kind)<SEEN||told.get(f.i)===kind)return;told.set(f.i,kind);say('covered',f.x,{by,to:f.i,kind,kg:Math.round(f.on[kind])})}
 }

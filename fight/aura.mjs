@@ -1,3 +1,4 @@
+import {keep as keep_} from './kept.mjs'
 // Charging you can feel before anyone strikes. A held charge leaks a small share
 // of itself into the world, and the world answers: air glows and breaks, stones
 // lift, the ground rings, light bends, clocks slow. Nobody needs a number.
@@ -163,19 +164,19 @@ export function bolt({from,out=null,size=1,reach,lures:aims=[],seed=1,most=caps.
     q.done=true;q.hit=hit;let i=points.length-1;if(hit<0){let far=0;points.forEach((p,k)=>{const d=apart(p,c);if(d>far){far=d;i=k}})}
     for(let k=0;k<points.length;k++)main[k]=false;while(i>=0){main[i]=true;i=up[i]}
   }
-  return q
+  return  keep_(q,()=>({set:[from,out,size,reach,aims,seed,most,way],held:[c,r,ends,best,w,span,cell,limit,root,points,up,main,taken,X,q]}),v_=>{[from,out,size,reach,aims,seed,most,way]=v_})
 }
 
 // Light that can fill the screen passes here. It starts to rise at most once in .36 seconds, so never more than three times in one. Calm keeps every change under a tenth.
 // Give each gate one clock: call it once per step with the step's length and the light you want, 0 to 1. A tick that is no length of time counts as none.
 export function gate({calm=false}={}){
   let out=0,since=9,rising=false;const top=calm?.09:1
-  return (dt,want)=>{
+  return  keep_((dt,want)=>{
     dt=dt>0&&dt<Infinity?dt:0;since+=dt;const w=clamp(Number.isFinite(want)?want:0)*top
     if(w>out+.01){if(!rising&&since>=caps.flash){rising=true;since=0}if(rising)out=min(w,out+dt*(calm?.4:14))}
     else{rising=false;out=max(w,out-dt*(calm?.1:4))}
     return out
-  }
+  },()=>({set:[calm,out,since,rising],held:[top]}),v_=>{[calm,out,since,rising]=v_})
 }
 
 // The highest thing below a place, in the arena's own grid: {y metres, mat}. mat 0 is the sea.
@@ -298,5 +299,5 @@ export function aura({seed=1,calm=false}={}){
     listen(G,F,dt);strike(G,F,floors,dt);raise(G,F,floors,w.g,dt);ring(G,F,floors,w.g,dt);sing(F,ear,dt)
     frame.light=shine(dt,B.reduce((n,q)=>q.done&&q.hit>=0?max(n,Math.pow(q.heat,2)*clamp(log10(1+q.energy)/6)):n,0));return frame
   }
-  return {step,frame}
+  return  keep_({step,frame},()=>({set:[seed,calm,aims,time,number,root,next,waits],held:[r,shine,mem,B,S,K,frame]}),v_=>{[seed,calm,aims,time,number,root,next,waits]=v_})
 }

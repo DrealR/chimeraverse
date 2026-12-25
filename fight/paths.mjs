@@ -1,4 +1,5 @@
-// The lives on the live page: whose hands these are, what this device keeps, and when the world speaks.
+import {keep as keep_} from './kept.mjs'
+// The lives on the page: whose hands these are, what this device keeps, and when the world speaks.
 //
 //   const P=paths({cities,store});  P.sit(city,body);  P.step(city,hands);  for(const n of P.news(city))…  P.rise()
 //
@@ -14,9 +15,10 @@ export function paths({cities,store=null}){
   const now=()=>seat?worlds[seat.k].lives[seat.i]:null,name=()=>now()?.name,rules=(k,i)=>worlds[k].awake[i].rules
   // What this device keeps. A shelf that is shut, torn or strange is an empty one.
   const shelf=(f,none)=>{try{return f()}catch{return none}}
-  const old=shelf(()=>JSON.parse(store?.get()??'null'),null)
+  const open=()=>{const old=shelf(()=>JSON.parse(store?.get()??'null'),null)
   for(const l of Array.isArray(old?.lives)?old.lives:[])shelf(()=>{const v=life(l);mine.set(v.name,v)})
-  for(const c of Array.isArray(old?.laws)?old.laws:[])shelf(()=>hold(card(c)))
+  for(const c of Array.isArray(old?.laws)?old.laws:[])shelf(()=>hold(card(c)))}
+  if(!store?.later)open() // later: whoever made it opens the shelf, once
   function hold(c){for(const w of worlds)w.hold(c);laws.push(c)}
   function drop(by){const n=laws.findIndex(c=>c.by===by);if(n<0)return false;for(const w of worlds)w.drop(n);laws.splice(n,1);return true}
   function keep(){
@@ -51,5 +53,5 @@ export function paths({cities,store=null}){
     if(!w.awake)return `${n} on your path, and the world has not learned what you always do. It takes a habit of your own, kept long enough. ${stays}`
     return `${n} on your path. ${w.rules.map(say).join(' ')} ${door(l).open?'Your last door is open. Say “write my law”, and it holds for everybody here.':'Your last door is still shut. It opens after a long road, or after a fall you gave for a friend.'} ${stays}`
   }
-  return {worlds,sit,rise,move,step:(k,u)=>worlds[k].step(u),life:now,quiet,news,write,back,forget,keep,tell,get laws(){return laws}}
+  return  keep_({worlds,open,sit,rise,move,step:(k,u)=>worlds[k].step(u),life:now,quiet,news,write,back,forget,keep,tell,get laws(){return laws}},()=>({set:[cities,store,seat],held:[mine,laws,heard,worlds,stays]}),v_=>{[cities,store,seat]=v_})
 }

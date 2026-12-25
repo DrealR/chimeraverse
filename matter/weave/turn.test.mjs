@@ -1,4 +1,4 @@
-// The slider from blocks to real, on the live page in a pretend browser.
+// The slider from blocks to real, on the page in a pretend browser.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {openPage} from '../../fight/fakepage.mjs'

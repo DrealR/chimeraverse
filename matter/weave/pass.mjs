@@ -13,6 +13,7 @@ import {PAINT} from '../../fight/flesh/look.mjs'
 import {lie} from './mesh.mjs'
 import {coats} from '../../fight/city.mjs'
 
+export const RIM='.0045' // how wide the outline of a person is, as a share of the picture's height
 export const quadVS=head+`void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.,1.,1.);}`
 export const nilFS=head+`void main(){}`
 // The faces of the blocks, grown a little, say where a ray may start.
@@ -46,6 +47,8 @@ export const lightFS=({phone=false,count=false}={})=>head+(count?'#define COUNT\
 #define MIRROR ${phone?20:46}
 `+helpers+form+lots+march+matter+kept+env+lie+light+air+oct+seen+ray+`
 layout(location=0)out vec4 oC;uniform highp usampler2D uG;uniform vec3 uEyeB,uTint[4],uSeeC[2];uniform float uEmit,uApart,uTurn;
+// How much of what lies close around this point is no longer a person: nothing well inside a body, all of it on the outline.
+float outline(){ivec2 k=ivec2(gl_FragCoord.xy),top=ivec2(uRes)-1;float r=max(1.5,uRes.y*${RIM}),s=0.;for(int i=0;i<12;i++){float a=float(i)*2.39996;uint w=texelFetch(uG,clamp(k+ivec2(round(vec2(cos(a),sin(a))*r*sqrt((float(i)+1.)/12.))),ivec2(0),top),0).z>>14&7u;if(w!=3u&&w!=5u)s+=1.;}return smoothstep(0.,.3,s/12.);}
 float line(float x,float w,float f){float d=abs(fract(x-.5)-.5);return (1.-smoothstep(w,w+f*1.5,d))*clamp(1.4-f*2.4,0.,1.);}
 // The corner of a block, as the first picture shaded it: from its neighbours. A worn edge counts as the face it leans to most.
 float corner(ivec3 c,vec3 n,vec3 l){uint w=cellAt(c);vec3 a=abs(n);ivec3 N=a.y>=a.x&&a.y>=a.z?ivec3(0,n.y<0.?-1:1,0):a.x>=a.z?ivec3(n.x<0.?-1:1,0,0):ivec3(0,0,n.z<0.?-1:1),U=N.x!=0?ivec3(0,0,1):ivec3(1,0,0),V=N.y!=0?ivec3(0,0,1):ivec3(0,1,0);vec2 q=clamp(vec2(dot(l,vec3(U)),dot(l,vec3(V)))*.5+.5,0.,1.);float k[4];

@@ -50,11 +50,12 @@ export function makeLook(){
   // It was quick and now it is not. A short one was a flick, a long one was a look that began in a hurry.
   function over(f){const path=drawn(f),n=path.findLastIndex((p,i)=>i&&hypot(p[0]-path[i-1][0],p[1]-path[i-1][1])>1);if((path[n]?.[2]??0)<=.25){f.p.length-=path.length-1-n;return strike(f,true)}looks(f,start(f),true);return null}
   const ok=(...v)=>v.every(Number.isFinite)
-  function down(id,x,y,t,{w=size[0],h=size[1],look=false}={}){
+  function down(id,x,y,t,{w=size[0],h=size[1],look=false,alone=false}={}){
     if(!ok(x,y,t,w,h))return null
     size=[w,h];const f={id,x,y,x0:x,y0:y,t,t0:t,p:[[x,y,t]],far:0,age:0,stay:0,role:'none'};fingers.set(id,f);idle=0
     f.twice=!!tapped&&t-tapped.t<=TWICE&&hypot(x-tapped.x,y-tapped.y)<=SPOT;if(f.twice)late=null
     if(look){looks(f,[x,y]);return null}
+    if(alone){f.twice=false;f.role='hand';return null} // a mouse button: quick is a cut, slow looks, and there is no other finger to go with it
     const left=x<w*.42,stick=held('stick'),other=['hand','strike','look'].map(held).find(Boolean)
     const near=o=>o&&far(o)<8&&t-o.t0<=TOGETHER&&hypot(x-o.x0,y-o.y0)<=WIDE
     if(pair||held('duo'))return null // a third finger does nothing
@@ -157,7 +158,19 @@ export function makeLook(){
     const D=max(1,dot(sub(P,eye),q.f)),side=base.side??0
     return {...base,...mag===1?null:{glass:mag*long},yaw,tilt,dist:D,x:[0,1,2].map(k=>eye[k]+q.f[k]*D-q.r[k]*side*D*.13-(k===1?D*.1:0))}
   }
-  return {down,move,up,drop,tick,lay,face,
+  // The hands alone, for a camera that belongs to them: how far they went since the last picture, in points, how much nearer, and whether somebody asked to be turned to the rival.
+  function take(dt=0){
+    const drag=[0,0];let zoom=grow;const turning=!!pair||pulls.length>0||spread.length>0||spin[0]!==0||spin[1]!==0||grow!==1
+    for(const p of pulls){const u=p.slow?min(1,1-exp(-28*max(dt,p.t-p.at))+(p.age=(p.age??0)+dt)/.2):1;for(const k of [0,1]){const d=(p.to[k]-p.from[k])*u;drag[k]+=d;p.from=p.from.map((v,i)=>i===k?v+d:v)}p.at=p.t;if(p.age>.2||p.slow&&hypot(p.to[0]-p.from[0],p.to[1]-p.from[1])<.5)p.slow=false}
+    pulls=pulls.filter(p=>p.slow||[...fingers.values()].some(f=>f.pull===p))
+    if(pair)spread.push([pair.gap,pair.gap=gapOf(pair.a,pair.b),pair.mid,pair.mid=midOf(pair.a,pair.b)])
+    for(const [g0,g1,m0,m1] of spread){drag[0]+=m1[0]-m0[0];drag[1]+=m1[1]-m0[1];zoom*=g0/g1}
+    const out={drag,turn:[...spin],zoom,face:facing,size:[...size]};spread.length=0;spin=[0,0];grow=1;facing=false
+    o={yaw:0,tilt:0,c:[0,0,0]};glass=0;still();was=gone=null;rest=turning?0:rest+dt;if(turning||fingers.size)idle=0;else idle+=dt
+    return out
+  }
+  return {down,move,up,drop,tick,lay,face,take,
+    get asks(){return facing||spread.length>0||pulls.some(p=>p.slow||p.to[0]!==p.from[0]||p.to[1]!==p.from[1])||spin[0]!==0||spin[1]!==0||grow!==1||!!pair},
     turn(a,b){if(ok(a,b)&&(a||b)){spin[0]+=a;spin[1]+=b;idle=0}},zoom(k){if(ok(k)&&k>0&&k!==1){grow*=k;idle=0}},
     jump(){was=gone=null},fresh(){was=gone=null;fit=reach=1;fitV=0}, // a jump of the fight, and another camera's picture to start from
     // Seconds since a hand last turned the view, or 0 while one does. A thumb that steers and a finger that only rests do not turn it.

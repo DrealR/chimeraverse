@@ -1,8 +1,9 @@
+import {keep as keep_} from './kept.mjs'
 // Read a path out of a real fight. The arena is not touched: this stands beside it, watches what opens in front
 // of each body and what that body does about it, and writes it down as one moment.
 //
 //   const w=world({seed:7,fighters:[{name:'Mei',side:'Aster',mind}, …]});  w.step();  awaken(w.lives[0])
-//   const w=world({arena:a});  w.step(hands)      beside a fight that is already there, like the live page’s own
+//   const w=world({arena:a});  w.step(hands)      beside a fight that is already there, like the page’s own
 //
 // Rule: everything here. Mass: none, this file has no picture.
 import {arena} from './arena.mjs'
@@ -138,5 +139,5 @@ export function world({arena:there,seed=1,city='four',fighters,lives,laws=[],aud
   // Past light: the one law the awakening asks for. It is open only inside the moment of a law this body wrote itself, while
   // their last door stands open. It asks for no light, no plates and no score, so there is nothing to buy it with.
   w.past=i=>{const q=windows.find(q=>q.me===i&&q.law>=0&&written[q.law].by===book[i].name);if(!q||!opens(w.awake[i].height,book[i].gave===undefined?null:GIVEN))return null;return {law:written[q.law],since:q.at,until:q.until}}
-  return w
+  return  keep_(w,()=>({set:[there,seed,city,fighters,lives,laws,audit,all,hush,windows,read],held:[written,seen,eyes,a,s,N,whole,book,readers,mem,w,aimed,chose,given]}),v_=>{[there,seed,city,fighters,lives,laws,audit,all,hush,windows,read]=v_})
 }

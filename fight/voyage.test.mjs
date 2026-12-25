@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {worlds,voyage,height,dip,cell24,shadow4,makeEye,opening,mixShot,lens,turn,heart,ease} from './voyage.mjs'
 import {arena,STEP} from './arena.mjs'
 import {makeLook} from './look.mjs'
-const deg=x=>x*180/Math.PI,trips=[];for(const a of worlds)for(const b of worlds)if(a!==b)trips.push([a,b])
+const deg=x=>x*180/Math.PI,trips=[];for(const a of worlds)for(const b of worlds)if(a!==b&&!a.post&&!b.post)trips.push([a,b])
 const go=(a,b,o)=>voyage([a.top[0]-26,a.top[1]+70,a.top[2]],[b.top[0]-26,b.top[1]+70,b.top[2]],o)
 test('every way out and every way in is one unbroken flight',()=>{
   for(const [a,b] of trips){const v=go(a,b),dt=1/60;let p=null,q=null,name=a.key+' to '+b.key,top={turn:0,push:0,jump:0}

@@ -1,3 +1,4 @@
+import {postWorld} from '../posts/world.mjs'
 // One universe, one up. Every city stands on the top of its world, so the way
 // out of one sky and into the next is a single arch. The camera needs only a
 // heading and a tilt. Two numbers that move smoothly cannot flip.
@@ -13,7 +14,7 @@ export const worlds=Object.freeze([
   {key:'spark',name:'Spark City',top:[0,0,0],R:6000,air:820,gravity:1,seed:4,city:'four',sun:[.52,.36,-.78],sky:[.17,.36,.74],glow:[1,.55,.27],sea:[.012,.10,.15],land:[.09,.15,.10],cloud:.52,ring:1.5},
   {key:'lantern',name:'Lantern Reach',top:[47000,5200,-33000],R:4700,air:700,gravity:1.2,seed:9,city:'four',sun:[-.6,.27,-.75],sky:[.33,.24,.52],glow:[1,.42,.33],sea:[.04,.05,.13],land:[.19,.10,.10],cloud:.42,ring:0},
   {key:'bell',name:'Bell Deep',top:[-14000,-3600,-62000],R:7400,air:980,gravity:.8,seed:21,city:'four',sun:[.2,.44,.87],sky:[.10,.42,.52],glow:[.98,.75,.42],sea:[.01,.13,.13],land:[.17,.15,.07],cloud:.6,ring:0}
-].map(w=>Object.freeze({...w,at:Object.freeze(sub(w.top,[0,w.R,0]))})))
+].map(w=>Object.freeze({...w,at:Object.freeze(sub(w.top,[0,w.R,0]))})).concat([postWorld])) // the last one is kept for the town of a post (../posts/world.mjs)
 export const heart=Object.freeze({at:[11500,7000,-29500],size:5200}) // the Super Atom, between them all, low in every city's sky so its light comes in along the streets
 export const height=(w,p)=>hypot(...sub(p,w.at))-w.R
 // Where the edge of a round world sits below level, seen from height h.

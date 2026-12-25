@@ -64,6 +64,7 @@ export function makeMatch({mode='beside',level='fair',seed=1,city}={}){
     // Lean toward somebody as you press, and that is the one you mean.
     const mean=()=>{if(lean<.5)return;let best=-1,score=.55;for(const o of s.f){if(o.side===f.side||o.out)continue;const d=sub(o.x,f.x),l=hypot(d[0],d[2]);if(l<1||l>130)continue;const k=(d[0]*dir[0]+d[2]*dir[2])/l/lean-l/600;if(k>score){score=k;best=o.i}}if(best>=0)chosen[i]=best}
     const rival=s.f[chosen[i]>=0?chosen[i]:f.target]??null,gap=rival?len(sub(rival.x,f.x)):1e9,carried=f.heldBy.some(k=>s.f[k].side===f.side),free=f.down<=0&&!f.act&&f.wait<=0&&!f.step&&!f.heldBy.length
+    if(f.course){out.move=f.course.slice();if(f.pathStep&&f.charge>=price.step)out.power='step';return out}
     // --- where to
     let [x,,z]=dir,y=(h.held.up?1:0)-(h.held.down?1:0);const boost=h.held.boost
     if(!y){let goal=f.x[1];if(pal?.out&&hypot(pal.x[0]-f.x[0],pal.x[2]-f.x[2])<70)goal=max(4,pal.x[1]+1.5);else if(rival&&!rival.out&&gap<140)goal=clamp(rival.x[1],10,105);y=clamp((goal-f.x[1])*(boost?.02:.06),-.75,.75)*(lean>.1||pal?.out?1:.6)}

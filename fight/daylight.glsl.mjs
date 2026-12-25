@@ -11,7 +11,7 @@
 //            daylightHere, daylightRound, daylightRim, daylightApart   the parts of it that stand people in the light (flesh/look.mjs)
 //            int daylightSpent()                          reads since `light` began
 import {STEPS,PLACES} from './daylight.steps.mjs'
-import {APART,HARD,LIFT,SPREAD,FLARE} from './daylight.camera.mjs'
+import {APART,HARD,LIFT,SPREAD,FLARE,TURN} from './daylight.camera.mjs'
 const f=x=>Number.isInteger(x)?x+'.':String(x)
 // The lens alone, for the last pass. `glsl` holds it too.
 export const lens=/* glsl */`
@@ -109,9 +109,10 @@ float daylightGlint(float a,float nh,float lh,float k){a=max(a*a,.0004)+uDayligh
 int daylightHere(vec3 at,out float near){near=1e9;int k=3;for(int i=0;i<3;i++)if(uDaylightStand[i].w>0.){vec3 e=uDaylightStand[i].xyz-at;float d=dot(e,e);if(d<near){near=d;k=i;}}return k;} // whose light is nearest. 3 is the open sky
 vec3 daylightRound(int k,vec3 n){vec3 E=vec3(0);for(int a=0;a<3;a++)E+=uDaylightCube[k*6+a*2+(n[a]<0.?1:0)]*n[a]*n[a];return E;} // what comes to a side of a person from all around
 float daylightRim(vec3 n,vec3 v){float x=clamp((.75+dot(n,v))/.55,0.,1.);return x*x*(3.-2.*x);} // how near the edge of a person, seen from here
+float daylightAside(float a,float z){float side=a-z+(.55-z)*.4;return max(0.,1.-abs(a-z)/${f(APART)})*smoothstep(0.,${f(TURN)},abs(side))*(side<0.?-1.:1.);} // which way an edge goes, and how much of it
 vec3 daylightApart(vec3 c,vec3 behind,vec3 round_,float edge){ // the edge of a person keeps clear of what is behind it, by as much as the eye needs and no more
-  float gain=uDaylightMore.z,a=daylightTone(daylightBright(c)*gain),z=daylightTone(daylightBright(behind)*gain),miss=edge*max(0.,1.-abs(a-z)/${f(APART)});if(miss<=0.)return c;
-  bool up=a-z+(.55-z)*.4>0.;vec3 h=up?c+round_*.25+1e-5:c;return mix(c,h*(daylightUntone(up?z+${f(APART)}:z-${f(APART)})/gain/max(1e-9,daylightBright(h))),miss);
+  float gain=uDaylightMore.z,a=daylightTone(daylightBright(c)*gain),z=daylightTone(daylightBright(behind)*gain),go=daylightAside(a,z),miss=edge*abs(go);if(miss<=0.)return c;
+  bool up=go>0.;vec3 h=up?c+round_*.25+1e-5:c;return mix(c,h*(daylightUntone(up?z+${f(APART)}:z-${f(APART)})/gain/max(1e-9,daylightBright(h))),miss);
 }
 vec3 light(vec3 at,vec3 n,vec3 v,Matter m){
   n=normalize(n);v=normalize(v);vec3 b=normalize(n+m.bump),o=daylightBlocks(at),E=vec3(0),B=vec3(0);float edge=0.,gain=uDaylightMore.z;ivec3 c=ivec3(floor(o-n*.01));daylightLeft=uDaylightStep.w;uint w=daylightRead(c),word=w,known=0u;

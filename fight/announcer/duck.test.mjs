@@ -1,0 +1,14 @@
+// The music makes room. Run: node --test duck.test.mjs
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {makeDuck,DOWN,loud,db,recall,step,FULL,STEPS} from './duck.mjs'
+const DT=1/240
+// What the sound card does with setTargetAtTime: the way there, a little at a time.
+const play=(d,secs,talks,volume)=>{let g=[1,1],aim=null;const out=[];for(let t=0;t<secs;t+=DT){const a=d.step(DT,talks(t),volume);if(a)aim=a;if(aim)g=g.map((v,i)=>{const to=[aim.music,aim.hits][i];return to+(v-to)*Math.exp(-DT/aim.tau)});out.push({t,music:g[0],hits:g[1]})}return out}
+test('while somebody speaks the music goes well down and the hits a little, and both come back to exactly where they were',()=>{const o=play(makeDuck(),6,t=>t>=1&&t<2.5),at=t=>o[Math.round(t/DT)];assert.equal(at(.9).music,1);assert.ok(db(at(1.8).music)<=-12&&db(at(1.8).music)>=-18);assert.ok(db(at(1.8).hits)<=-4&&db(at(1.8).hits)>=-9);assert.ok(at(1.8).music<at(1.8).hits);assert.ok(db(at(5.5).music)>-.05&&db(at(5.5).hits)>-.05)})
+test('it is out of the way before the second word, and comes back slowly enough that nobody hears a jump',()=>{const o=play(makeDuck(),6,t=>t>=1&&t<2.5),at=t=>o[Math.round(t/DT)];assert.ok(db(at(1.15).music)<=DOWN.music*.9);assert.ok(at(2.7).music<.5,'still low just after the last word');assert.ok(at(3.1).music<.95);for(let i=1;i<o.length;i++)assert.ok(o[i].music-o[i-1].music<=DT*4,'up never faster than a quarter of a second for all of it')})
+test('two sentences close together do not pump the music up and down',()=>{const o=play(makeDuck(),4,t=>t>=1&&t<1.8||t>=1.95&&t<2.8);const between=o.filter(q=>q.t>1.8&&q.t<1.95).map(q=>q.music);assert.ok(Math.max(...between)<.35)})
+test('nobody speaking, nothing done',()=>{const d=makeDuck();for(let i=0;i<600;i++)assert.equal(d.step(DT,false,FULL),null)})
+test('a louder voice makes more room, no voice makes none',()=>{const low=v=>{const o=play(makeDuck(),2,()=>true,v);return o.at(-1)};assert.ok(low(10).music<low(8).music);assert.ok(Math.abs(low(0).music-1)<1e-9);assert.ok(Math.abs(low(8).music-low(5).music)<1e-9);assert.equal(loud(0),0);assert.equal(loud(FULL),1);assert.equal(loud(STEPS),1);for(let i=1;i<=FULL;i++)assert.ok(loud(i)>loud(i-1))})
+test('what the device kept is read with care',()=>{for(const bad of [null,'','x','[]','{"voices":99}','{"voices":"loud"}','{"voices":-1}','{"voices":NaN}'])assert.deepEqual(recall(bad),{voices:FULL,on:true,music:FULL,hits:FULL});assert.deepEqual(recall('{"voices":3,"on":false,"music":2,"hits":0,"more":1}'),{voices:3,on:false,music:2,hits:0});assert.equal(step(7.4),7);assert.equal(step(99),STEPS);assert.equal(step(NaN),FULL)})
+test('nonsense time does nothing bad',()=>{const d=makeDuck();for(const t of [NaN,-1,1e9])for(const v of [NaN,-3,99]){const a=d.step(t,true,v);if(a)for(const k of ['music','hits','tau'])assert.ok(Number.isFinite(a[k])&&a[k]>=0)}})

@@ -14,6 +14,7 @@ export const FEEL=Object.freeze({
   focus:chord({4:.85,7:.75,23:.70,2:.15}),
   effort:chord({4:1,6:.45,7:.60,9:.75,10:.80,20:.35,26:.18}),
   strike:chord({4:.90,2:.30,9:.60,10:.75,20:.55,26:.95,27:.60}),
+  out:chord({43:1,26:.3,15:.15}),
   pain:chord({1:.55,4:.95,6:1,7:.8,9:1,10:.85,20:.85,26:.32,43:1}),
   tired:chord({1:.75,15:.75,26:.30,43:.28})})
 // ------------------------------------------------------------- the muscles. [unit, side (0 middle), place, how wide, which way], metres from the head's joint, for a head of scale one
@@ -58,11 +59,12 @@ const fin=(v,or,lo=-1e9,hi=1e9)=>typeof v==='number'&&Number.isFinite(v)?max(lo,
 const own=(o,k)=>o!==null&&typeof o==='object'?o[k]:undefined
 export function feel(f){
   const down=fin(own(f,'down'),0),act=own(f,'act'),guard=fin(own(f,'guard'),-1),charge=fin(own(f,'charge'),8e6)
-  const name=down>.12?'pain':act&&typeof act==='object'?(act.live===true?'strike':'effort'):guard>=0?'focus':charge<1.6e6?'tired':'rest'
+  const name=asleep(f)?'out':down>.12?'pain':act&&typeof act==='object'?(act.live===true?'strike':'effort'):guard>=0?'focus':charge<1.6e6?'tired':'rest'
   return {name,units:FEEL[name],quick:name==='pain'||name==='strike'?30:name==='rest'||name==='tired'?5:16}
 }
 const mul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]]
 const spin=(q,v)=>{const x=q[1]*v[2]-q[2]*v[1]+q[3]*v[0],y=q[2]*v[0]-q[0]*v[2]+q[3]*v[1],z=q[0]*v[1]-q[1]*v[0]+q[3]*v[2];return [v[0]+2*(q[1]*z-q[2]*y),v[1]+2*(q[2]*x-q[0]*z),v[2]+2*(q[0]*y-q[1]*x)]}
+import {asleep} from '../down-pose.mjs'
 export const WIDE=.60,TALL=.38 // radians an eye turns to the side, and up or down
 export const LID=Object.freeze({open:.30,shut:-.16,low:-.35,lowShut:-.13}) // where the edges of the lids stand, radians up from the middle of the eye
 const EVERY=4.1,LASTS=.17 // seconds between blinks, about, and how long one takes
@@ -73,7 +75,7 @@ export function makeFace(kind,seed=1){
   return {units,lids,eyes,get name(){return name},step(f,o={}){
     const dt=fin(own(o,'dt'),0,0,.1),time=fin(own(o,'time'),clock,0,1e7),F=feel(f);clock=time;name=F.name;const k=1-exp(-dt*F.quick);for(let i=0;i<units.length;i++)units[i]+=(F.units[i]-units[i])*k
     const h=own(o,'head'),at_=own(o,'at'),foe=own(own(o,'foe'),'x'),good=v=>Array.isArray(v)&&v.length>=3&&v.every(Number.isFinite),head=Array.isArray(h)&&h.length===4&&h.every(Number.isFinite)?h:[0,0,0,1],base=good(at_)?at_:null,joint=good(own(o,'joint'))?o.joint:J
-    const back=[-head[0],-head[1],-head[2],head[3]],e=1-exp(-dt*26),limp=F.name==='pain'
+    const back=[-head[0],-head[1],-head[2],head[3]],e=1-exp(-dt*26),limp=F.name==='pain'||F.name==='out'
     for(const s of [0,1]){let yaw=0,rise=0
       if(good(foe)&&base&&!limp){const x=(s?1:-1)*K.eye[0],to=spin(back,[foe[0]-base[0]-joint[0],foe[1]-base[1]-joint[1],foe[2]-base[2]-joint[2]]),u=[to[0]-x,to[1]-K.eye[1],to[2]-K.eye[2]];yaw=atan2(u[0],u[2]);rise=atan2(u[1],hypot(u[0],u[2]))}
       // Law: an eye turns inside an oval, so it never leaves its lids.

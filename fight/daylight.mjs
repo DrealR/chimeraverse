@@ -15,7 +15,7 @@ import {airAlong} from './light.mjs'
 export {glsl,lens,make} from './daylight.glsl.mjs'
 export {STEPS}
 import {stride as jumpFrom} from './daylight-rattle/laws.mjs'
-import {APART,bright,tone,untone} from './daylight.camera.mjs'
+import {APART,bright,tone,untone,aside} from './daylight.camera.mjs'
 export {expose,shown,lightness,flare,glare,grain,makeCamera} from './daylight.camera.mjs'
 const {floor,abs,min,max,sqrt,hypot,sin,cos,PI,log2,round}=Math
 const good=(v,n,what)=>{if(!v||v.length!==n)throw new TypeError(what+' needs '+n+' numbers');for(let i=0;i<n;i++)if(typeof v[i]!=='number'||!Number.isFinite(v[i])||abs(v[i])>1e6)throw new RangeError(what);return Object.freeze(Array.from(v))}
@@ -339,7 +339,7 @@ export function* growDaylight(grid,{sky,look=cityLook,bounce=true,disc=.024,marg
     let glint=0,gleam=0;if(sun>0){const h=unit([s[0]-v[0],s[1]-v[1],s[2]-v[2]+1e-5]),nh=max(0,b[0]*h[0]+b[1]*h[1]+b[2]*h[2]),lh=max(.05,s[0]*h[0]+s[1]*h[1]+s[2]*h[2]),spot=a=>{a=max(a*a,.0004)+disc*.5;const e=nh*nh*(a*a-1)+1;return min(24,a*a/(e*e)*.25/(lh*lh)*nl*sun)};glint=spot(rough);gleam=clear>0?spot(.02):0}
     for(let k=0;k<3;k++){const S=sky.sunColor[k]*sun*nl,body=(1-plain)*(1-metal)*color[k]*(S+E[k])+F[k]*(E[k]+(R[k]-E[k])*keen+sky.sunColor[k]*glint);out[k]=own[k]+(1-coat)*body+coat*(R[k]+sky.sunColor[k]*gleam)}
     // Rule: an edge that shows as light as what is behind it moves away from it, and only as far as it must.
-    if(edge>0){const l=bright(out),a=tone(l*gain),b=tone(bright(B)*gain),miss=edge*max(0,1-abs(a-b)/APART);if(miss>0){const up=a-b+(.55-b)*.4>0,want=untone(up?b+APART:b-APART)/gain,h=up?out.map((x,k)=>x+E[k]*.25+1e-5):out,s=want/max(1e-9,bright(h));for(let k=0;k<3;k++)out[k]+=(h[k]*s-out[k])*miss}}
+    if(edge>0){const l=bright(out),a=tone(l*gain),b=tone(bright(B)*gain),go=aside(a,b),miss=edge*abs(go);if(miss>0){const up=go>0,want=untone(up?b+APART:b-APART)/gain,h=up?out.map((x,k)=>x+E[k]*.25+1e-5):out,s=want/max(1e-9,bright(h));for(let k=0;k<3;k++)out[k]+=(h[k]*s-out[k])*miss}}
     return out
   }
   // What a line from a place in the open meets, for a lens or for water.

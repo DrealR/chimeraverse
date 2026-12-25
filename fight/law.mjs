@@ -1,3 +1,4 @@
+import {keep as keep_} from './kept.mjs'
 // One law for every world: a place is made of small blocks. Each block has a
 // weight, a stiffness, a strength and a toughness, and the world's gravity
 // decides what can stand. Values are ordinary handbook figures in SI units,
@@ -36,10 +37,10 @@ export function makeGrid(X,Y,Z,cell=.125,shared=false){
   for(const n of [X,Y,Z])if(!Number.isSafeInteger(n)||n<1||n>2048)throw new RangeError('grid size')
   const cells=new Uint8Array(shared?new SharedArrayBuffer(X*Y*Z):X*Y*Z)
   const at=(x,y,z)=>x+X*(z+Z*y)
-  return {X,Y,Z,cell,cells,at,
+  return  keep_({X,Y,Z,cell,cells,at,
     inside:(x,y,z)=>x>=0&&y>=0&&z>=0&&x<X&&y<Y&&z<Z,
     get:(x,y,z)=>x>=0&&y>=0&&z>=0&&x<X&&y<Y&&z<Z?cells[at(x,y,z)]:0,
-    set(x,y,z,v){if(x>=0&&y>=0&&z>=0&&x<X&&y<Y&&z<Z)cells[at(x,y,z)]=v}}
+    set(x,y,z,v){if(x>=0&&y>=0&&z>=0&&x<X&&y<Y&&z<Z)cells[at(x,y,z)]=v}},()=>({set:[X,Y,Z,cell,shared],held:[cells]}),v_=>{[X,Y,Z,cell,shared]=v_})
 }
 export function count(g){let n=0;for(let i=0;i<g.cells.length;i++)if(g.cells[i])n++;return n}
 const around=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]

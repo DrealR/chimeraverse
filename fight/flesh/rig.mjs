@@ -12,8 +12,8 @@ const {sin,min,hypot,exp}=Math
 export const BONE=8 // numbers in a bone: place, size, turn
 const kept=new Map()
 // The middle of each plate, from the joint that carries it: a plate that has come off turns about it.
-export function centres(kind){if(!kept.has(kind)){const b=grow(kind,2),S=stand(kind);kept.set(kind,plates.map((p,i)=>{const m=[0,0,0],j=BONES.indexOf(plateBone(kind,p))*3;let n=0;for(let v=0;v<b.count;v++)if(b.tag[v*4+1]===i){n++;for(let k=0;k<3;k++)m[k]+=b.pos[v*4+k]/8192}return m.map((v,k)=>v/n-S[j+k])}))}return kept.get(kind)}
-const FOLD={rest:[.34,.42,.10],focus:[1.05,1.15,.55],effort:[1.45,1.50,.80],strike:[1.50,1.55,.85],pain:[.22,.62,-.05],tired:[.22,.30,.05]} // knuckles, finger ends, thumb, in radians
+export function centres(kind){if(!kept.has(kind)){const b=grow(kind,2),S=stand(kind);kept.set(kind,plates.map((p,i)=>{const m=[0,0,0],j=BONES.indexOf(plateBone(kind,p))*3;let n=0;for(let v=0;v<b.count;v++)if(b.tag[v*4+1]===i){n++;for(let k=0;k<3;k++)m[k]+=b.pos[v*4+k]/8192}return m.map((v,k)=>n?v/n-S[j+k]:0)}))}return kept.get(kind)}
+const FOLD={out:[.18,.26,.04],rest:[.34,.42,.10],focus:[1.05,1.15,.55],effort:[1.45,1.50,.80],strike:[1.50,1.55,.85],pain:[.22,.62,-.05],tired:[.22,.30,.05]} // knuckles, finger ends, thumb, in radians
 export function makeRig(kind,seed=1){
   const bones=new Float32Array(slots(kind)*BONE),S=stand(kind),K=marks(kind),J=joints(kind),T=makeThreads(kind,seed),F=makeFace(kind,seed),health=new Float32Array(plates.length).fill(1),fold=[...FOLD.rest],from=(n,b)=>[0,1,2].map(k=>S[SLOTS[n]*3+k]-J[b][k]),mid=centres(kind)
   const knuckle=from('knuckleA','wristA'),tips=[0,1,2].map(k=>S[SLOTS.tipsA*3+k]-S[SLOTS.knuckleA*3+k]),thumb=from('thumbA','wristA'),put=(s,p,q,size=1)=>{const o=s*BONE;bones[o]=p[0];bones[o+1]=p[1];bones[o+2]=p[2];bones[o+3]=size;bones[o+4]=q[0];bones[o+5]=q[1];bones[o+6]=q[2];bones[o+7]=q[3]}
@@ -33,12 +33,12 @@ export function makeRig(kind,seed=1){
     const hq=turn(SLOTS.head),hp=at(SLOTS.head);F.step(f,{dt,time,foe,head:hq,at:f.x,joint:hp});const {up,low}=F.edges()
     for(const [s,x,k] of [['A',-1,0],['B',1,1]]){const p=add(hp,hq,[x*K.eye[0],K.eye[1],K.eye[2]]);put(SLOTS['eye'+s],p,F.eyes[k]);put(SLOTS['lidU'+s],p,qmul(hq,whirl(-up,0,0)));put(SLOTS['lidL'+s],p,qmul(hq,whirl(-low,0,0)))}
     // the free hand
-    const want=FOLD[F.name],e=1-exp(-min(.1,Math.max(0,Number.isFinite(dt)?dt:0))*14);for(let k=0;k<3;k++)fold[k]+=(want[k]-fold[k])*e
-    const w=turn(SLOTS.wristA),wp=at(SLOTS.wristA),kq=qmul(w,whirl(0,0,fold[0])),kp=add(wp,w,knuckle);put(SLOTS.knuckleA,kp,kq);put(SLOTS.tipsA,add(kp,kq,tips),qmul(kq,whirl(0,0,fold[1])));put(SLOTS.thumbA,add(wp,w,thumb),qmul(w,whirl(0,fold[2],fold[2]*.35)))
+    const want=FOLD[F.name]??FOLD.rest,e=1-exp(-min(.1,Math.max(0,Number.isFinite(dt)?dt:0))*14);for(let k=0;k<3;k++)fold[k]+=(want[k]-fold[k])*e
+    const w=turn(SLOTS.wristA),wp=at(SLOTS.wristA),more=pose.fingers??0,kq=qmul(w,whirl(0,0,fold[0]+more)),kp=add(wp,w,knuckle);put(SLOTS.knuckleA,kp,kq);put(SLOTS.tipsA,add(kp,kq,tips),qmul(kq,whirl(0,0,fold[1]+more*1.2)));put(SLOTS.thumbA,add(wp,w,thumb),qmul(w,whirl(0,fold[2],fold[2]*.35)))
     // Law: a blade put away shrinks into the mouth of the hilt, twenty times what is left a second; any guard or blow has it out again.
     {const s=Number.isFinite(stow)?min(1,Math.max(0,stow)):0,h=turn(SLOTS.wristB);out=saber(needs(f,f.charging),dt,s);put(SLOTS.blade,add(at(SLOTS.wristB),h,MOUTH),h,out);put(SLOTS.hilt,add(at(SLOTS.wristB),h,PALM),h)}
-    const P=plant(kind,B,{floor});for(const n of ['footA','footB','toesA','toesB'])put(SLOTS[n],P[n].at,P[n].q);feet=load(kind,B)
+    const P=plant(kind,B,{floor}),toes=pose.toes;for(const n of ['footA','footB','toesA','toesB']){const t=toes&&n[0]==='t'?toes[n==='toesA'?0:1]:0;put(SLOTS[n],P[n].at,t?qmul(P[n].q,whirl(t,0,0)):P[n].q)};feet=load(kind,B)
     wear(B,f,{time,pieces,full})
-    T.step(B,f,{dt});T.write(bones)
+    T.step(B,f,{dt,legs:pose.legs??0});T.write(bones)
   }}
 }

@@ -12,8 +12,8 @@ test('stand still and the Super Atom lends you light, no faster than a body can 
 test('every joule that came in was lent, and what the glow spends goes home',()=>{
   const {a,s}=pair(),had=s.f[0].charge+s.f[1].charge;run(a,300,i=>({gather:i<200}));near(s.f[0].charge+s.f[1].charge-had,s.atom.lent-s.atom.home,1e-9);assert.ok(s.atom.home>0)
 })
-test('gathering holds you still and any act of yours ends it',()=>{
-  const {a,s}=pair();run(a,60,{gather:true,move:[1,0,0],boost:true});assert.ok(len(s.f[0].v)<12,'speed '+len(s.f[0].v));assert.ok(s.f[0].gather)
+test('gathering leaves you as quick as you are and any act of yours ends it',()=>{
+  const {a,s}=pair(),b=pair();run(b.a,60,{move:[1,0,0],boost:true});run(a,60,{gather:true,move:[1,0,0],boost:true});assert.ok(len(s.f[0].v)>len(b.s.f[0].v)*.98,'speed '+len(s.f[0].v));assert.ok(s.f[0].gather)
   run(a,1,{gather:true,guard:true});assert.equal(s.f[0].gather,false);run(a,60,{gather:true});assert.ok(s.f[0].door>.5);run(a,60,{});assert.equal(s.f[0].door,0)
 })
 test('a blow stops it: down means the light stops coming',()=>{

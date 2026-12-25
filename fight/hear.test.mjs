@@ -34,7 +34,7 @@ test('a device whose sound will not build stays silent, and the picture goes on'
 }))
 test('no sound at all on the device is fine too',()=>withDevice(undefined,()=>{const e=makeEars();assert.doesNotThrow(()=>{e.start();e.hum(sky)});assert.equal(e.awake,false)}))
 test('near someone who bears, every sound sinks but their own, and that one sinks in pitch',()=>withDevice(device(48000),()=>{
-  device.made=[];const e=makeEars();e.start();const bus=device.made.filter(n=>n.gain.value===.62)[1],music={tension:0,silence:0,open:.5,root:101},notes=()=>device.made.map(n=>n.frequency.value),state={...sky,music};e.hum(state);const plain=notes(),rise=device.made.filter(n=>n.gain.value>0).length
+  device.made=[];const e=makeEars();e.start();const bus=device.made.filter(n=>n.gain.value===.62)[0],music={tension:0,silence:0,open:.5,root:101},notes=()=>device.made.map(n=>n.frequency.value),state={...sky,music};e.hum(state);const plain=notes(),rise=device.made.filter(n=>n.gain.value>0).length
   assert.equal(bus.gain.value,.62);assert.ok(plain.includes(101));e.hum({...state,keep:.25,pitch:.5});assert.ok(Math.abs(bus.gain.value-.155)<1e-12);assert.ok(notes().includes(50.5)&&!notes().includes(101),'the hum is lower');assert.equal(device.made.filter(n=>n.gain.value>0).length>=rise,true);e.hum(state);assert.equal(bus.gain.value,.62);device.made=null
 }))
 
@@ -64,8 +64,8 @@ test('where the score plays, the old pulse rests; where it cannot, the old pulse
   const old=device(48000),count={n:0},D=class extends old{createOscillator(){const n=super.createOscillator(),go=n.start;n.start=t=>{if(t!==undefined)count.n++;go(t)};return n}}
   await withDevice(D,async()=>{const e=makeEars();e.start();await ready();for(let i=0;i<40;i++){device.last.currentTime+=.05;e.hum({...sky,fight:bodies()})}assert.ok(count.n>0)})
 })
-test('the whole page is turned down to .62, so a big blow has room, and Sound off is still nothing',async()=>{
-  const st=stage();try{await withDevice(st.D,async()=>{const e=makeEars();e.start();assert.equal(st.made[0].gain.value,.62);e.mute(true);assert.equal(st.made[0].gain.value,0);e.mute(false);assert.equal(st.made[0].gain.value,.62)})}finally{st.close()}
+test('the whole page is turned down to .44, so a big blow has room, and Sound off is still nothing',async()=>{
+  const st=stage();try{await withDevice(st.D,async()=>{const e=makeEars();e.start();assert.equal(st.made[0].gain.value,.44);e.mute(true);assert.equal(st.made[0].gain.value,0);e.mute(false);assert.equal(st.made[0].gain.value,.44)})}finally{st.close()}
 })
 test('a hit strong enough breaks the song, the song goes on underneath, and it heals by itself',async()=>{
   const st=stage();try{await withDevice(st.D,async()=>{const e=makeEars(),ear={x:[0,90,0],v:[0,0,0],right:[1,0,0]};e.start();await ready();let own=-1;const song=()=>{e.hum({...sky,fight:bodies()});if(own<0)own=st.made.findIndex(n=>n.gain.value===1);return {gain:st.made[own].gain.value,cents:st.post.at(-1).feel.cents??0}},at=t=>{device.last.currentTime=t}

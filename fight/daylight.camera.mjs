@@ -7,6 +7,11 @@ const {min,max,sqrt,floor,hypot,exp,imul}=Math
 const three=(c,what)=>{if(!c||c.length!==3)throw new TypeError(what);for(let k=0;k<3;k++)if(!(c[k]>=0&&c[k]<1e9))throw new RangeError(what);return c},some=(x,what)=>{if(!(x>=0&&x<1e9))throw new RangeError(what);return x}
 export const bright=c=>c[0]*.2126+c[1]*.7152+c[2]*.0722
 export const APART=.19 // how far from its background an edge has to show, where black is 0 and white is 1
+// Rule: an edge goes to the lighter side or to the darker one. In between it does nothing, and it takes this much to go from nothing to all of it,
+// so no brightness behind somebody turns their edge from pale to black at once. a is the edge itself and b what is behind it, as they show.
+// It says how much of the way to b+APART (above 0) or to b-APART (below 0) the edge goes. The shader does the same, daylightAside in daylight.glsl.mjs.
+export const TURN=.18
+export function aside(a,b){const side=a-b+(.55-b)*.4,k=min(1,Math.abs(side)/TURN),near=max(0,1-Math.abs(a-b)/APART);return near*k*k*(3-2*k)*(side<0?-1:1)}
 // Rule: a print is a little harder than the world. Contrast is 1.1 about a middle grey, .18, which stays where it was.
 export const HARD=1.1,MIDDLE=.18,LIFT=Math.pow(MIDDLE,(1-HARD))
 const curve=x=>{x=LIFT*Math.pow(x,HARD);return x>100?1:min(1,x*(2.51*x+.03)/(x*(2.43*x+.59)+.14))}

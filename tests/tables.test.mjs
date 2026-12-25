@@ -13,12 +13,16 @@ const rules=[
   ['fight/awaken-rattle',()=>import('../fight/awaken-rattle/laws.mjs'),()=>import('../fight/awaken-rattle/cases.mjs'),new URL('../fight/awaken-rattle/src/lib.rt',import.meta.url)],
   ['fight/beat',()=>import('../fight/beat/laws.mjs'),()=>import('../fight/beat/cases.mjs'),new URL('../fight/beat/src/lib.rt',import.meta.url)],
   ['fight/daylight-rattle',()=>import('../fight/daylight-rattle/laws.mjs'),()=>import('../fight/daylight-rattle/cases.mjs'),new URL('../fight/daylight-rattle/src/lib.rt',import.meta.url)],
+  ['fight/force-rattle',()=>import('../fight/force-rattle/laws.mjs'),()=>import('../fight/force-rattle/cases.mjs'),new URL('../fight/force-rattle/src/lib.rt',import.meta.url)],
   ['fight/gift-rattle',()=>import('../fight/gift-rattle/laws.mjs'),()=>import('../fight/gift-rattle/cases.mjs'),new URL('../fight/gift-rattle/src/lib.rt',import.meta.url)],
   ['fight/key',()=>import('../fight/key/laws.mjs'),()=>import('../fight/key/cases.mjs'),new URL('../fight/key/src/lib.rt',import.meta.url)],
+  ['fight/pad-rattle',()=>import('../fight/pad-rattle/laws.mjs'),()=>import('../fight/pad-rattle/cases.mjs'),new URL('../fight/pad-rattle/src/lib.rt',import.meta.url)],
   ['fight/presence-rattle',()=>import('../fight/presence-rattle/laws.mjs'),()=>import('../fight/presence-rattle/cases.mjs'),new URL('../fight/presence-rattle/src/lib.rt',import.meta.url)],
   ['fight/press-rattle',()=>import('../fight/press-rattle/laws.mjs'),()=>import('../fight/press-rattle/cases.mjs'),new URL('../fight/press-rattle/src/lib.rt',import.meta.url)],
   ['fight/rattle',()=>import('../fight/rattle/laws.mjs'),()=>import('../fight/rattle/cases.mjs'),new URL('../fight/rattle/src/lib.rt',import.meta.url)],
   ['fight/thumb',()=>import('../fight/thumb/laws.mjs'),()=>import('../fight/thumb/cases.mjs'),new URL('../fight/thumb/src/lib.rt',import.meta.url)],
+  ['fight/verge-rattle',()=>import('../fight/verge-rattle/laws.mjs'),()=>import('../fight/verge-rattle/cases.mjs'),new URL('../fight/verge-rattle/src/lib.rt',import.meta.url)],
+  ['fight/wake-rattle',()=>import('../fight/wake-rattle/laws.mjs'),()=>import('../fight/wake-rattle/cases.mjs'),new URL('../fight/wake-rattle/src/lib.rt',import.meta.url)],
   ['matter/matter-rattle',()=>import('../matter/matter-rattle/laws.mjs'),()=>import('../matter/matter-rattle/cases.mjs'),new URL('../matter/matter-rattle/src/lib.rt',import.meta.url)],
   ['matter/shard-rattle',()=>import('../matter/shard-rattle/laws.mjs'),()=>import('../matter/shard-rattle/cases.mjs'),new URL('../matter/shard-rattle/src/lib.rt',import.meta.url)]
 ]
@@ -85,4 +89,20 @@ test('an independent statement can catch the same mistake in both sets of answer
   const partial=contracts(source.replace('x ≡ 0 → y < 2 → result ≡ 15','result ≤ 255')).beat
   assert.equal(partial[0].check(244,36,0),true)
   assert.equal(partial.answer(244,36),3)
+})
+
+test('the reader of the written rules knows its words, and stops at everything else',()=>{
+  const rule=text=>contracts('#[total]\npub fn beat(x: u8, y: u8) -> u8\n    ensures bound { result ≤ 255 }\n{\n'+text+'\n}').beat.answer
+  assert.equal(rule('let odd: bool = x % 2 == 1; let half = x / 2; if odd && y != 0 || half >= 100 { half * 2 } else if (x & 4) != 0 { 4 } else { y - y }')(7,1),6)
+  assert.equal(rule('let half = x / 2; if x > 200 || half < 3 { 9 } else { half }')(201,0),9)
+  assert.equal(rule('2 + x * 3 & 6')(4,0),6);assert.equal(rule('let big = x > 9; if !big { 1 } else { 2 }')(9,0),1)
+  assert.equal(rule('if y > 0 && x / y > 1 { 1 } else { 0 }')(8,0),0)
+  // too big for a byte, below nothing, and divided by nothing
+  assert.throws(()=>rule('x + y')(200,100));assert.throws(()=>rule('x - y')(1,2));assert.throws(()=>rule('x / y')(1,0));assert.throws(()=>rule('x % y')(1,0))
+  // a number where a yes or no belongs and the other way round, a missing branch, a word nobody said, two in a row, too many words
+  for(const miss of ['!x','if x { 1 } else { 2 }','x == 1','let a: bool = 3; x','if x > 1 { 1 }','{ x }','z','let a = 1 a','if 1 < x < 9 { 1 } else { 0 }','x y','x ^ y','result'])assert.throws(()=>rule(miss),undefined,miss)
+  const says=text=>contracts('#[total]\npub fn beat(x: u8, y: u8) -> u8\n    ensures it { '+text+' }\n{\n    if (x & 2) == 2 { 5 } else { 0 }\n}').beat[0]
+  assert.equal(says('(x & 2) ≡ 2 → result ≡ 5').check(3,0,5),true);assert.equal(says('(x & 2) ≡ 2 → result ≡ 5').check(3,0,4),false);assert.equal(says('(x & 2) ≡ 2 → result ≡ 5').check(1,0,4),null)
+  assert.equal(says('x > 3 → y ≥ 2 → result ≤ 5').check(4,2,6),false);assert.equal(says('x > 3 → y ≥ 2 → result ≤ 5').check(3,2,6),null);assert.equal(says('x > 3 → y ≥ 2 → result ≤ 5').check(4,1,6),null)
+  assert.throws(()=>says('x > 3 → result ≥ 1'))
 })

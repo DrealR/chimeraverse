@@ -234,7 +234,7 @@ export function pair(first,second,t=null){
 export function doing(f,s){
   const out=[],by=f.i,q=f.act
   if(q?.live&&q.kind!=='grab'&&len(f.face)>0)out.push({by,at:[...f.x],way:[...f.face],joules:energyOf(moving({mass:f.mass,v:[q.tip,0,0]})),kilos:f.mass,reach:TOUCH,since:max(0,s.time-max(0,q.age-q.until+.95)),until:s.time+max(1/120,q.until-q.age)})
-  for(const b of s.beams)if(b.by===by&&!b.done)out.push({by,at:add(b.from,b.dir,b.head),way:[...b.dir],joules:b.energy,reach:max(0,420-b.head),since:b.born,until:s.time+max(1/120,(420-b.head)/C)})
+  for(const b of s.beams)if(b.by===by&&!b.done)out.push({by,at:add(b.from,b.dir,b.head),way:[...b.dir],joules:b.energy,reach:max(0,(b.far??420)-b.head),since:b.born,until:s.time+max(1/120,((b.far??420)-b.head)/C)})
   for(const w of s.wells)if(w.by===by)out.push({by,at:[...w.at],way:[0,0,0],joules:3.5e6,pull:1,since:w.born,until:w.born+w.life}) // the arena lets a well go with 3.5e6 J
   return out
 }

@@ -1,0 +1,126 @@
+// Which row of the layout a button reads, by what else is going on. Which job stands in that row is the layout itself (LAYOUT in padmap.mjs):
+// a job moves from one button to another there, and this rule stays as it is.
+//   button: 0 cross, 1 circle, 2 square, 3 triangle, 4 L1, 5 R1, 6 L2, 7 R2, 8 Create, 9 Options, 10 L3, 11 R3,
+//           12 up, 13 down, 14 left, 15 right, 16 PS, 17 touchpad
+//   going:  1 one more table is open (no layout has it now), 2 a page lies over the fight, 4 the chat is open, 8 the block is held, 16 light is being drawn in. Added together.
+//   answer: 0 nothing at all, 1 what it does alone, 2 that table's job first, 3 the block's first, 4 the block's and then that table's,
+//           5 a page's job: the thumbs pick and go back, 6 what it does while light is being drawn in first: the second table, for every button. The block goes before that.
+// Create and Options always do what they do alone, so there is a way out of everything.
+#[total]
+pub fn job(button: u8, going: u8) -> u8
+    ensures known { result ≤ 6 }
+    ensures strange { going > 31 → result ≡ 0 }
+    ensures beyond { button > 17 → result ≡ 0 }
+    ensures home { button ≡ 16 → result ≡ 0 }
+    ensures alone { button < 16 → going ≡ 0 → result ≡ 1 }
+    ensures pause { button ≡ 9 → going ≤ 15 → result ≡ 1 }
+    ensures picture { button ≡ 8 → going ≤ 15 → result ≡ 1 }
+    ensures wheel { button < 8 → going ≡ 1 → result ≡ 2 }
+    ensures block { button < 8 → going ≡ 8 → result ≡ 3 }
+    ensures both { button < 8 → going ≡ 9 → result ≡ 4 }
+    ensures fill { button < 8 → going ≡ 16 → result ≡ 6 }
+    ensures arrows { button ≡ 12 → going ≡ 16 → result ≡ 6 }
+    ensures safe { button < 8 → going ≡ 24 → result ≡ 3 }
+    ensures open { button < 8 → going ≡ 17 → result ≡ 2 }
+    ensures thumbs { button < 4 → going ≡ 2 → result ≡ 5 }
+    ensures fingers { button ≡ 7 → going ≡ 2 → result ≡ 0 }
+{
+    let fill: bool = going > 15;
+    let rest: u8 = if fill && going < 32 { going - 16 } else { going };
+    let block: bool = rest > 7;
+    let low: u8 = if block && rest < 16 { rest - 8 } else { rest };
+    let page: bool = low == 2 || low == 3 || low == 6 || low == 7;
+    let chat: bool = low == 4 || low == 5;
+    let wheel: bool = low == 1 || low == 5;
+    let thumb: bool = button < 4 || (button > 11 && button < 16);
+    if going > 31 || button > 17 || button == 16 {
+        0
+    } else if button == 8 || button == 9 {
+        1
+    } else if (page || chat) && thumb {
+        5
+    } else if page {
+        0
+    } else if block {
+        if wheel { 4 } else { 3 }
+    } else if wheel {
+        2
+    } else if fill {
+        6
+    } else {
+        1
+    }
+}
+
+// A press acts at once. What it is depends on how you stand, and still down when the short wait is over it may grow into its held move, once.
+//   held:  a number `job` gave
+//   how:   1 the wait is over, 2 the left stick leans, 4 your feet are off the ground, 8 you are being hit, 16 you fly fast at the one you
+//          locked on, 32 you have just sent them up. 64 and 128 are free and change nothing. Added together.
+//   answer: the move it is from now on, until it is lifted. The same number: nothing changes.
+// A click of the left stick (11, 40, 45) goes where that stick points and lasts until it is back in the middle, not until the button is up:
+// a boost in the air, a run on the ground, a chase just after a launch. With the stick in the middle it is nothing.
+// The hand (6) is only the hand: near or far, on the press and for as long as you hold it.
+#[total]
+pub fn becomes(held: u8, how: u8) -> u8
+    ensures jump { held ≡ 1 → how ≡ 0 → result ≡ 1 }
+    ensures rise { held ≡ 1 → how ≡ 1 → result ≡ 41 }
+    ensures climb { held ≡ 1 → how ≡ 3 → result ≡ 41 }
+    ensures boost { held ≡ 11 → how ≡ 6 → result ≡ 11 }
+    ensures still { held ≡ 11 → how ≡ 4 → result ≡ 0 }
+    ensures run { held ≡ 11 → how ≡ 3 → result ≡ 40 }
+    ensures behind { held ≡ 11 → how ≡ 22 → result ≡ 18 }
+    ensures chase { held ≡ 11 → how ≡ 38 → result ≡ 45 }
+    ensures ended { held ≡ 45 → how ≡ 4 → result ≡ 0 }
+    ensures dodge { held ≡ 2 → how ≡ 6 → result ≡ 2 }
+    ensures drop { held ≡ 2 → how ≡ 4 → result ≡ 42 }
+    ensures wind { held ≡ 4 → how ≡ 1 → result ≡ 43 }
+    ensures out { held ≡ 2 → how ≡ 8 → result ≡ 44 }
+    ensures same { held ≡ 3 → result ≡ 3 }
+    ensures hand { held ≡ 6 → result ≡ 6 }
+{
+    let r: u8 = if how > 127 { how - 128 } else { how };
+    let q: u8 = if r > 63 && r < 128 { r - 64 } else { r };
+    let sent: bool = q > 31;
+    let a: u8 = if sent && q < 64 { q - 32 } else { q };
+    let rush: bool = a > 15;
+    let b: u8 = if rush && a < 32 { a - 16 } else { a };
+    let hit: bool = b > 7;
+    let c: u8 = if hit && b < 16 { b - 8 } else { b };
+    let over: bool = c == 1 || c == 3 || c == 5 || c == 7;
+    let leans: bool = c == 2 || c == 3 || c == 6 || c == 7;
+    if held == 1 {
+        if over { 41 } else { 1 }
+    } else if held == 11 || held == 40 {
+        if leans { if over || held == 40 { if c > 3 { 11 } else { 40 } } else if sent { 45 } else if rush { 18 } else { 11 } } else { 0 }
+    } else if held == 45 {
+        if leans { if sent { 45 } else { 11 } } else { 0 }
+    } else if held == 2 {
+        if over { 2 } else if hit { 44 } else if leans { 2 } else if c > 3 { 42 } else { 2 }
+    } else if held == 4 {
+        if over { 43 } else { 4 }
+    } else {
+        held
+    }
+}
+
+// How fast the fight goes in practice: six speeds, slowest first (padclock.mjs). One press is one of them, and there is no way past either end.
+//   at:   the speed now, 0 to 5. Anything else is the one it starts with.
+//   way:  1 faster, 2 slower. Anything else changes nothing.
+#[total]
+pub fn gear(at: u8, way: u8) -> u8
+    ensures inside { result ≤ 5 }
+    ensures stays { at ≤ 5 → way ≡ 0 → result ≡ at }
+    ensures top { at ≡ 5 → way ≡ 1 → result ≡ 5 }
+    ensures bottom { at ≡ 0 → way ≡ 2 → result ≡ 0 }
+    ensures start { at > 5 → result ≡ 2 }
+{
+    if at > 5 {
+        2
+    } else if way == 1 {
+        if at < 5 { at + 1 } else { 5 }
+    } else if way == 2 {
+        if at > 0 { at - 1 } else { 0 }
+    } else {
+        at
+    }
+}

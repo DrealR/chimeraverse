@@ -40,7 +40,7 @@ export function makeTrail({most=MOST,wind=WIND}={}){
     steam,
     step(s,met,dt,{tint}){
       for(const q of burning.values())q.live=false
-      const keys=new Set();for(const b of s.beams){if(b.done||!(b.head>0))continue;keys.add(b);const end=b.from.map((v,i)=>v+b.dir[i]*b.head);steam.follow(b,{from:b.from,way:b.dir,head:b.head,joules:b.energy/150,wide:1.9});lay(b,b.from,end,tint(b.by))}
+      const keys=new Set();for(const b of s.beams){if(b.done||!(b.head>0))continue;keys.add(b);const end=b.from.map((v,i)=>v+b.dir[i]*b.head);steam.follow(b,{from:b.from,way:b.dir,head:Math.min(420,b.head),joules:b.energy/150,wide:1.9});lay(b,b.from,end,tint(b.by))}
       for(const q of met){if(q.gone)continue
         for(const l of q.lines){const key='held '+l.id;keys.add(key);steam.boil(key,{points:l.points,watts:l.power,wide:1.7},dt);lay(key,l.points[0],q.at,tint(l.id))}
         for(const l of q.lines){const b=s.f[l.id];if(!b)continue;const away=b.x.map((v,i)=>v-q.at[i]),far=hypot(...away),go=far>1?b.v.reduce((n,v,i)=>n+v*away[i]/far,0):0;if(!(go>2))continue

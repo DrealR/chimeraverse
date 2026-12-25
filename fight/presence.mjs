@@ -1,3 +1,4 @@
+import {keep as keep_} from './kept.mjs'
 // Presence. The number is the energy somebody holds, in joules, and the world shows it before a blow
 // lands: the floor bows, dust climbs, light leans, sound drops, and the weaker one is slower to stand.
 // Then will, hardened over a fist, that breaks a guard. Then flight that gets better by flying.
@@ -132,7 +133,7 @@ export function ears(ones,at,inside=0){
   const press=LEVEL*airAt(at[1])*(exp(deep/GAS)-1),drop=20*(1-exp(-abs(press-inside)/2200));return {press,drop,keep:pow(10,-drop/20),pitch}
 }
 // An ear that remembers what it got used to. The law keeps one for whoever asks; a page keeps its own, for where you look from is no business of the law.
-export function listener(){let inside=0;return (ones,at,dt)=>{const heard=ears(ones,at,inside);inside+=(heard.press-inside)*(1-exp(-dt/SWALLOW));return heard}}
+export function listener(){let inside=0;return  keep_((ones,at,dt)=>{const heard=ears(ones,at,inside);inside+=(heard.press-inside)*(1-exp(-dt/SWALLOW));return heard},()=>({set:[inside],held:[]}),v_=>{[inside]=v_})}
 
 // --- will, hardened over a fist
 // A thin skin of your own light, packed over the fist while you wind up. Packing takes time, and the time is the tell.
@@ -234,7 +235,7 @@ export function presence(){
     frame={time:frame.time+dt,bodies:B.map((b,i)=>{
       const m=M[i],f=F[i],high=max(.3,b.x[1]-floors[i].y),mat=floors[i].mat,light=held(b.charge,b.door,m.out),load=(b.mass+light)*g+b.lift
       // The floor follows the load as deep water does, once and without ringing: a wide hollow is slow.
-      if(m.load===null)m.load=load;else{const k=sqrt(g/ground({load:m.load,high,mat,g}).wide),e=exp(-k*dt),d=m.load-load,c=m.fall+k*d;m.load=load+(d+c*dt)*e;m.fall=(m.fall-c*k*dt)*e}
+      if(m.load===null)m.load=load;else{const k=sqrt(g/ground({load:max(0,m.load),high,mat,g}).wide),e=exp(-k*dt),d=m.load-load,c=m.fall+k*d;m.load=load+(d+c*dt)*e;m.fall=(m.fall-c*k*dt)*e}
       const q=ground({load:max(0,m.load),high,mat,g}),bill=frame.time>0&&m.seen?2*max(0,q.work-m.work):0;m.work=q.work;m.seen=true
       // A steady load does twice the work the hollow keeps. The rest runs off as waves, and so does the hollow when it fills. What stands behind the door presses on its own bill.
       const behindIt=held(b.charge,b.door)-held(b.charge),mine=min(bill*(1-behindIt/(b.mass+light)),max(0,b.charge-m.spend));m.spend+=mine;book.lent+=bill-mine;book.home+=bill
@@ -259,7 +260,7 @@ export function presence(){
   function keep(id,r){if(!flights.has(id)&&flights.size>=FLIERS)throw new RangeError('at most '+FLIERS+' fliers');flights.set(id,r)}
   // Somebody leaves for another keeper. What they hold outside their skin and over a fist goes with them, so these books give it back.
   function leave(id){const m=mem.get(id),q={out:m?.out??0,fist:m?.fist??0};mem.delete(id);book.taken-=q.out+q.fist;frame={...frame,bodies:frame.bodies.filter(b=>b.id!==id)};return q}
-  return {step,fly,leave,get frame(){return frame},record:id=>flier(flights.get(id)),learn(id,saved){keep(word(id,'an id'),flier(saved))},
+  return  keep_({step,fly,leave,get frame(){return frame},record:id=>flier(flights.get(id)),learn(id,saved){keep(word(id,'an id'),flier(saved))},
     // Joules. taken from charges and lent by the Super Atom and braked out of motion = held outside a skin or over a fist, turned into motion, and gone home as light, heat and waves.
-    ledger(){let held=0;for(const m of mem.values())held+=m.out+m.fist;return {...book,held}}}
+    ledger(){let held=0;for(const m of mem.values())held+=m.out+m.fist;return {...book,held}}},()=>({set:[frame],held:[mem,flights,book,listen]}),v_=>{[frame]=v_})
 }

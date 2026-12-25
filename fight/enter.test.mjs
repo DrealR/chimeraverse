@@ -183,16 +183,16 @@ test('stick, height and side become one push in the world',()=>{
   assert.deepEqual(turnOf({x:NaN,y:Infinity,rise:'1',boost:1,guard:'yes',stroke:'square',power:'nuke'},f),{move:[0,0,0],boost:false,guard:false,stroke:null,power:null});assert.deepEqual(turnOf(null,f).move,[0,0,0]);assert.deepEqual(turnOf({y:1},[NaN,0,0]).move,[0,0,-1])
 })
 test('any button on a controller wakes a body, and that press is not also a move',()=>{
-  const {a,d,e}=room();e.pads([pad(),pad([0,0,0,0],[],{index:1})]);assert.equal(d.seats().some(s=>s.held),false,'a pad lying on the table wakes nobody');e.pads([pad([0,0,0,0],[3])]);assert.equal(d.seatOf('pad 0'),'guest-1');e.step();assert.equal(a.seen.at(-1)[5].power,null);e.pads([pad([0,0,0,0],[3])]);e.step();assert.equal(a.seen.at(-1)[5].power,null,'still the same press')
-  e.pads([pad()]);e.step();e.pads([pad([0,0,0,0],[3])]);e.step();assert.equal(a.seen.at(-1)[5].power,'beam')
+  const {a,d,e}=room();e.pads([pad(),pad([0,0,0,0],[],{index:1})]);assert.equal(d.seats().some(s=>s.held),false,'a pad lying on the table wakes nobody');e.pads([pad([0,0,0,0],[5])]);assert.equal(d.seatOf('pad 0'),'guest-1');e.step();assert.equal(a.seen.at(-1)[5].power,null);e.pads([pad([0,0,0,0],[5])]);e.step();assert.equal(a.seen.at(-1)[5].power,null,'still the same press')
+  e.pads([pad()]);e.step();e.pads([pad([0,0,0,0],[5])]);e.step();assert.equal(a.seen.at(-1)[5].power,'beam')
 })
 test('two controllers are two people',()=>{const {d,e}=room();e.pads([pad([0,0,0,0],[0]),null,pad([0,0,0,0],[0],{index:2})]);assert.equal(d.seatOf('pad 0'),'guest-1');assert.equal(d.seatOf('pad 2'),'guest-2')})
 test('a controller already in the hero\'s hands is left alone',()=>{const {d,e}=room();e.pads([pad([0,0,0,0],[0]),pad([0,0,0,0],[0],{index:1})],{skip:[0]});assert.equal(d.seatOf('pad 0'),null);assert.equal(d.seatOf('pad 1'),'guest-1')})
 const seated=(p=pad)=>{const r=room();r.e.pads([p([0,0,0,0],[0])]);r.e.step();r.e.pads([p([0,0,0,0])]);r.e.step();return {...r,go(x,o){r.e.pads([x],o);r.e.step();return r.a.seen.at(-1)[5]}}}
 test('the stick flies where the camera looks, and letting go stops',()=>{const {go}=seated();assert.deepEqual(go(pad([0,-1,0,0]),{forward:[1,0,0]}).move,[1,0,0]);assert.deepEqual(go(pad([1,0,0,0]),{forward:[1,0,0]}).move,[0,0,1]);assert.deepEqual(go(pad()),{...still,move:[0,0,0]})})
-test('a flick is a stroke, the d-pad flies too, and a held trigger rises',()=>{const {go}=seated();assert.ok(go(pad([0,0,0,-1])).stroke);assert.deepEqual(go(pad([0,0,0,0],[12]),{forward:[0,0,-1]}).move,[0,0,-1]);assert.deepEqual(go(pad([0,0,0,0],[7])).move,[0,1,0])})
-test('a press between two steps is kept until the desk can take it',()=>{const {a,e}=seated();e.pads([pad([0,1,0,0])]);e.pads([pad([0,0,0,0],[3])]);e.pads([pad()]);e.step();e.pads([pad()]);e.step();assert.equal(a.seen.at(-1)[5].power,'beam')})
-test('a flick between two steps is kept too, and played once',()=>{const {a,e}=seated();e.pads([pad([0,1,0,0])]);e.pads([pad([0,1,0,-1])]);let n=0;for(let i=0;i<60;i++){e.step();n+=a.s.events.filter(x=>x.type==='swing').length;e.pads([pad([0,1,0,0])])}assert.equal(n,1)})
+test('the square is a stroke, looking never is, the d-pad flies too, and a held cross rises',()=>{const {go}=seated();assert.equal(go(pad([0,0,0,-1])).stroke,null);assert.ok(go(pad([0,0,0,-1],[2])).stroke);assert.deepEqual(go(pad([0,0,0,0],[12]),{forward:[0,0,-1]}).move,[0,0,-1]);assert.deepEqual(go(pad([0,0,0,0],[0])).move,[0,1,0])})
+test('a press between two steps is kept until the desk can take it',()=>{const {a,e}=seated();e.pads([pad([0,1,0,0])]);e.pads([pad([0,0,0,0],[5])]);e.pads([pad()]);e.step();e.pads([pad()]);e.step();assert.equal(a.seen.at(-1)[5].power,'beam')})
+test('a strike between two steps is kept too, and played once',()=>{const {a,e}=seated();e.pads([pad([0,1,0,0])]);e.pads([pad([0,1,0,0],[2])]);let n=0;for(let i=0;i<60;i++){e.step();n+=a.s.events.filter(x=>x.type==='swing').length;e.pads([pad([0,1,0,0])])}assert.equal(n,1)})
 test('the only stick says which way the only button strikes, once a press, and the d-pad is a stick',()=>{
   const {a,d,go}=seated((x,on)=>small([0,0],on,10)),hit=(x,y)=>{const u=go(small([x,y],[0],10));go(small([0,0],[],10));return u.stroke&&swipe(u.stroke)};assert.deepEqual([hit(1,0),hit(-1,0),hit(0,-1),hit(0,1),hit(0,0)],['right','left','up','down','tap'])
   let n=0;for(let i=0;i<200;i++){go(small([0,0],[0],10));n+=a.s.events.filter(x=>x.type==='swing').length}assert.equal(n,1,'holding the button is one strike');go(small([0,0],[9],10));assert.equal(d.seatOf('pad 0'),null)
@@ -287,9 +287,9 @@ test('every way named straight after a step belongs to the step',()=>{
   for(const t of ['!step left left','!step left right'])assert.equal(phrase(t).kind,'invalid',t)
   for(const [t,stroke] of Object.entries({'!step left hit right':'right','!step back and left':'left','!step back jab':'tap'}))assert.equal(turn(t).stroke,stroke,t)
 })
-test('gather goes in every way a line does: a first line that only gathers is acted on, and a second controller holds its cross down for it',()=>{
+test('gather goes in every way a line does: a first line that only gathers is acted on, and a second controller holds its trigger down for it',()=>{
   const {a,d,e}=room(6);run(e,5);assert.equal(e.hear('bot',bot({tick:d.tick,gather:true})).woke,true);e.step();assert.equal(a.seen.at(-1)[5].gather,true)
   assert.equal(turnOf({x:0,y:0,gather:true}).gather,true);assert.ok(!('gather' in turnOf({x:0,y:0,gather:1})))
   const q=room(6),pad=(...on)=>[{connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},(_,i)=>({pressed:on.includes(i),value:+on.includes(i)}))}];q.e.pads(pad(0));q.e.step();q.e.pads(pad());run(q.e,40);assert.equal(q.a.seen.at(-1)[5]?.gather,undefined)
-  q.e.pads(pad(13));q.e.step();assert.equal(q.a.seen.at(-1)[5].gather,true);q.e.pads(pad());q.e.step();assert.ok(!q.a.seen.at(-1)[5].gather)
+  q.e.pads(pad(6));q.e.step();assert.equal(q.a.seen.at(-1)[5].gather,true);q.e.pads(pad());q.e.step();assert.ok(!q.a.seen.at(-1)[5].gather)
 })

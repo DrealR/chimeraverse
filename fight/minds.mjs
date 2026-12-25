@@ -1,3 +1,4 @@
+import {keep as keep_} from './kept.mjs'
 // Five minds that fight. Each one looks at the world, chooses, and moves its hands.
 //
 //   arena({seed:7,minds:[mind('ra',{side:0,seed:7}),mind('mei',{side:1,seed:7})]})   sits two of them down
@@ -137,5 +138,5 @@ export function mind(name,{side=0,seed=1,wisdom=TOP,table=null}={}){
     if(m.press&&m.press.at<=tick){out.stroke=m.press.stroke;out.power=m.press.power;m.press=null}
     return out
   }
-  think.who=name;think.choice=choice;return think
+  think.who=name;think.choice=choice;return  keep_(think,()=>({set:[name,side,seed,wisdom,table,looks,m],held:[q,t,G,r,choice,swings,price,dearest]}),v_=>{[name,side,seed,wisdom,table,looks,m]=v_})
 }

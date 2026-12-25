@@ -6,17 +6,18 @@ import {PARTS as P} from './shape.mjs'
 import {makePuppet as blocks,wings,blackSun} from '../../fight/view.mjs'
 import {makePuppet as plates} from '../../fight/figure.mjs'
 import {makePuppet as bodies} from '../../fight/flesh.mjs'
+import {RULE as BEND} from '../../fight/layers.gate.mjs'
 export const WORDS=17,BYTES=WORDS*4
 
 export const moverVS=`
 layout(location=0)in vec4 aP;layout(location=1)in vec4 aQ;layout(location=2)in vec4 aS;layout(location=3)in vec4 aT;layout(location=4)in uvec4 aI;
-uniform mat4 uVP;uniform vec3 uOff;uniform float uFlip;
+${BEND}uniform mat4 uVP;uniform vec3 uOff;uniform float uFlip;
 flat out vec4 vP,vQ,vS,vT;flat out uvec4 vI;
 vec3 turn(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
 void main(){int f=gl_VertexID/6,k=gl_VertexID%6;vec2 q=k==0?vec2(0,0):k==1||k==3?vec2(1,0):k==2||k==5?vec2(0,1):vec2(1,1);
  vec3 n=vec3(0.),U,V;float s=(f&1)==0?1.:-1.;if(f<2){n.x=s;U=vec3(0,0,1);V=vec3(0,1,0);}else if(f<4){n.y=s;U=vec3(1,0,0);V=vec3(0,0,1);}else{n.z=s;U=vec3(1,0,0);V=vec3(0,1,0);}
  if((f<4)==((f&1)==0))q.x=1.-q.x;vec3 h=aS.xyz*.5;h.x*=max(1.,aT.x);h.z=h.z*max(1.,aT.y)+abs(aP.w)*aS.z;vec3 p=(n+U*(q.x*2.-1.)+V*(q.y*2.-1.))*(h*1.01+.004);
- vP=aP;vQ=aQ;vS=aS;vT=aT;vI=aI;vec3 w=aP.xyz+turn(aQ,p)+uOff;if(uFlip>0.)w.y=2.*(uOff.y-.35)-w.y;gl_Position=uVP*vec4(w,1.);}
+ vec3 at_=aP.xyz+uOff;vP=aP;vP.y+=worldBend(at_).y-at_.y;vQ=aQ;vS=aS;vT=aT;vI=aI;vec3 w=vP.xyz+turn(aQ,p)+uOff;if(uFlip>0.)w.y=2.*(uOff.y-.35)-w.y;gl_Position=uVP*vec4(w,1.);}
 `
 export const nilFS=`void main(){}`
 export const shard=`

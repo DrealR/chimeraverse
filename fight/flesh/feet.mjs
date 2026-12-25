@@ -1,3 +1,4 @@
+import {SOLES} from './kin.mjs'
 // Weight in the feet. Rule: a body stands on the point under its middle, and each foot carries by how near it is to that point.
 // Mass: how far a sole gives and a toe bends. No joint is moved: a foot only turns about its own ankle.
 import {BONES,spin,qmul,whirl} from '../pose.mjs'
@@ -16,7 +17,7 @@ const slerp=(a,b,t)=>{const s=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3]<0?-1:1,o=a
 const level=q=>{const z=spin(q,[0,0,1]),h=atan2(z[0],z[2]);return whirl(0,h,0)}
 export function plant(kind,bone,{floor=null}={}){
   const o={};for(const s of ['A','B']){const p=at(bone,'ankle'+s),q=turn(bone,'ankle'+s);let f=q,toe=q
-    if(typeof floor==='number'&&Number.isFinite(floor)){const high=p[1]-floor-SOLE,on=max(0,min(1,1-(high-.02)/.45)),flat=level(q);
+    if(typeof floor==='number'&&Number.isFinite(floor)){const high=p[1]-floor-(SOLES[kind]??SOLE),on=max(0,min(1,1-(high-.02)/.45)),flat=level(q);
       // Law: a foot whose ankle is one sole above the ground lies on it; a higher one goes up on its toes.
       const lift=max(0,min(1,high/BALL)),tip=Math.asin(lift)*(high>.02?1:0);if(on>0){f=slerp(q,qmul(flat,whirl(tip,0,0)),high<=.02?1:on);toe=slerp(q,flat,high<=.02?1:on)}}
     const b=spin(f,[0,-.13,BALL]);o['foot'+s]={at:p,q:f};o['toes'+s]={at:p.map((v,k)=>v+b[k]),q:toe}}

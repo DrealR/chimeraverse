@@ -17,7 +17,7 @@ test('an arena fights in the town it is handed, and still builds the old one by 
 })
 test('each world has its own town, and everyone starts in the open',()=>{
   const sizes=new Set
-  for(const w of worlds){const t=makeTown(w);sizes.add(count(t.grid))
+  for(const w of worlds.filter(w=>!w.post)){const t=makeTown(w);sizes.add(count(t.grid))
     for(const fighters of [undefined,seats()]){const a=arena({seed:w.seed,whole:true,city:t.grid,...(fighters?{fighters}:{minds:[true,true]})})
       for(const f of a.s.f)for(let x=-6;x<=6;x+=2)for(let y=-6;y<=6;y+=2)for(let z=-6;z<=6;z+=2){const p=[f.x[0]+x,f.x[1]+y,f.x[2]+z];if(p[1]<0)continue
         assert.equal(t.grid.get(Math.floor(p[0]/CELL+X/2),Math.floor(p[1]/CELL),Math.floor(p[2]/CELL+Z/2)),0,`${w.key}: ${f.name} starts inside a wall at ${p}`)}}}
@@ -26,7 +26,7 @@ test('each world has its own town, and everyone starts in the open',()=>{
 test('the picture knows every colour the towns are painted with, and no older paint moved',()=>{
   const old=new Set(Object.values(paints))
   for(const [id,v] of Object.entries(far)){assert.ok(+id<GRID,'a wall paint must fit in a cell: '+id);assert.ok(!old.has(+id),'taken by the old city: '+id);assert.deepEqual(look[id],[...v])}
-  for(const w of worlds)for(const id of new Set(makeTown(w).grid.cells))if(id)assert.ok(look[id],`${w.key} uses paint ${id}, which has no colour`)
+  for(const w of worlds.filter(w=>!w.post))for(const id of new Set(makeTown(w).grid.cells))if(id)assert.ok(look[id],`${w.key} uses paint ${id}, which has no colour`)
 })
 test('a lamp is on because someone is home, one round after the clock says so',()=>{
   const t=makeTown(worlds[0]),s={grid:t.grid,tick:0,time:0,dirty:new Set()};let changed=0
@@ -48,7 +48,7 @@ test('in a fight only light pieces are built, and the big ones wait for a quiet 
   t.build(false);assert.ok(all-t.left>5&&all-t.left<=12);let n=0;while(t.left&&n++<2000)t.build(false);assert.equal(t.left,0)
 })
 test('the streets beyond are drawn for this eye, with people at work, and never past the limit',()=>{
-  for(const phone of [false,true])for(const w of worlds){const t=makeTown(w,{phone}),v=pen();while(t.left)t.build(true)
+  for(const phone of [false,true])for(const w of worlds.filter(w=>!w.post)){const t=makeTown(w,{phone}),v=pen();while(t.left)t.build(true)
     t.draw(v,{eye:[30,12,30],f:[-.6,.05,-.8],fov:1.1,aspect:1.7,time:20,bodies:[]});assert.ok(v.out.cubes.length>100);assert.ok(v.out.cubes.length<=(phone?4500:9000));assert.ok(v.out.glows.length<=(phone?700:1600))
     for(const c of v.out.cubes)assert.ok(look[c[8]],'no colour for '+c[8])}
 })

@@ -40,6 +40,7 @@ function sound(){ // the smallest sound device that still refuses a bad number
 // Opens a page. `search` is what follows the address, such as '?train'. While the game is still opening, its frames
 // come by themselves; `byHand` leaves them to the test, which plays one with turn().
 export function openPage({search='',audio=true,wide=1280,tall=720,touch=false,byHand=false,float=false}={}){
+  if(!/[?&](?:open|duel|train|family|crowd)\b/.test(search))search+=(search?'&':'?')+'duel'
   const {gl,seen}=fakeGL(undefined,{float}),all=new Map(),elements=[],said=[],later=[]
   // The page's own layout, as index.html's styles have it: how much room the chat takes, how large the picture is, and where the words at the door stand.
   const has=c=>doc.body.classList.contains(c),chat=()=>has('alone')||has('glass')?0:Number(doc.body.style.props['--room']??1),narrow=wide<760,clamp=(a,v,b)=>Math.min(b,Math.max(a,v))
@@ -72,7 +73,7 @@ export function openPage({search='',audio=true,wide=1280,tall=720,touch=false,by
   const home=new El('div','stage-parent');for(const e of elements)e.parentNode??=home;all.get('mark')?.append(new El('b'),new El('span'))
   const doc=new EventTarget();Object.assign(doc,{body:new El('body','body'),activeElement:null,hidden:false,getElementById:id=>all.get(id)??null,createElement:t=>new El(t),querySelectorAll:q=>{const k=/^\[data-([\w-]+)\]$/.exec(q)?.[1];return k?elements.filter(e=>k in e.dataset):[]},querySelector:()=>null})
   const world=new EventTarget(),was={},put=(k,v)=>{was[k]=Object.getOwnPropertyDescriptor(globalThis,k);Object.defineProperty(globalThis,k,{value:v,configurable:true,writable:true})}
-  put('document',doc);put('location',{search,href:'http://localhost/'+search,hash:''});put('screen',{width:wide,height:tall});put('devicePixelRatio',1);put('HTMLElement',El);put('HTMLButtonElement',Button);put('matchMedia',q=>Object.assign(new EventTarget(),{matches:tall>=Number(/min-height:(\d+)px/.exec(q)?.[1]??1/0)||touch&&q.includes('coarse')}))
+  put('document',doc);put('location',{search,href:'http://localhost/'+search,hash:''});put('screen',{width:wide,height:tall});put('devicePixelRatio',1);put('innerWidth',wide);put('innerHeight',tall);put('HTMLElement',El);put('HTMLButtonElement',Button);put('matchMedia',q=>Object.assign(new EventTarget(),{matches:tall>=Number(/min-height:(\d+)px/.exec(q)?.[1]??1/0)||touch&&q.includes('coarse')}))
   put('addEventListener',world.addEventListener.bind(world));put('requestAnimationFrame',f=>{later.push(f);if(!byHand&&!globalThis.chimera)setTimeout(turn)});put('navigator',{getGamepads:()=>[]});put('AudioContext',audio?sound():undefined);put('webkitAudioContext',undefined);put('Worker',undefined);put('chimera',undefined)
   let clock=0;const turn=()=>{clock+=1000/60;for(const f of later.splice(0))f(clock)}
   const key=(type,code)=>{const e=new Event(type,{cancelable:true});Object.assign(e,{code,key:code,repeat:false});Object.defineProperty(e,'target',{value:doc.body});world.dispatchEvent(e)}

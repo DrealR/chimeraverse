@@ -1,0 +1,74 @@
+// Which reason comes first when a power is refused, and the auto-pilot light reserve.
+// Every press either acts or returns one exact reason code; nothing is dropped in silence.
+//
+// refusal(state, need):
+//   state bitmask (0..63):
+//     1  round over (phase != fight)
+//     2  fighter is down
+//     4  fighter is busy (mid-move, stepping, or hand cooling)
+//     8  too little light for this move
+//     16 out of reach or nothing valid near
+//     32 grabbing hand is missing
+//   need (0..6):
+//     0  beam, well, or step
+//     1  hurl (checks bare when bit 16 set)
+//     2  pull or push
+//     3  grab
+//     4  mend (checks nothing broken when bit 16 set)
+//     5  bear
+//     6  call for light
+//   output (0..8):
+//     0 ok, 1 round over, 2 down, 3 hand gone, 4 low light, 5 busy, 6 too far, 7 nothing to lift, 8 nothing broken.
+#[total]
+pub fn refusal(state: u8, need: u8) -> u8
+    ensures bound { result ≤ 8 }
+    ensures clean { state ≡ 0 → result ≡ 0 }
+    ensures out_of_range_state { state > 63 → result ≡ 0 }
+    ensures out_of_range_need { need > 6 → result ≡ 0 }
+    ensures round_first { state ≤ 63 → need ≤ 6 → (state & 1) ≡ 1 → result ≡ 1 }
+    ensures down_second { state ≤ 63 → need ≤ 6 → (state & 1) ≡ 0 → (state & 2) ≡ 2 → result ≡ 2 }
+{
+    if state > 63 || need > 6 {
+        0
+    } else if (state & 1) != 0 {
+        1
+    } else if (state & 2) != 0 {
+        2
+    } else if need == 3 && (state & 32) != 0 {
+        3
+    } else if (need == 0 || need == 1 || need == 2 || need == 5) && (state & 8) != 0 {
+        4
+    } else if (need == 3 || need == 4 || need == 6) && (state & 4) != 0 {
+        5
+    } else if (state & 16) != 0 {
+        if need == 1 {
+            7
+        } else if need == 4 {
+            8
+        } else if need == 2 || need == 3 {
+            6
+        } else {
+            0
+        }
+    } else {
+        0
+    }
+}
+
+// Auto-pilot light reserve before a human takes seat 0.
+// Keeps at least 16 MJ ready so a player's first Beam (14), Well (11), Hurl (7) or Step (5) is never starved.
+#[total]
+pub fn reserve_ok(charge_mj: u8, cost_mj: u8) -> u8
+    ensures bound { result ≤ 1 }
+    ensures cap_charge { charge_mj > 40 → result ≡ 0 }
+    ensures cap_cost { cost_mj > 40 → result ≡ 0 }
+    ensures holds_floor { charge_mj ≤ 40 → cost_mj ≤ 40 → charge_mj < 16 → result ≡ 0 }
+{
+    if charge_mj > 40 || cost_mj > 40 {
+        0
+    } else if charge_mj >= 16 && charge_mj - 16 >= cost_mj {
+        1
+    } else {
+        0
+    }
+}

@@ -12,14 +12,14 @@ function meet({will=false,charge=2e7,other=2e7,guardAt=null,on=true,braced=null}
   const w=arena({seed:3,minds:[false,false],whole:true,might:on}),[a,b]=w.s.f;a.x=[-6,70,0];b.x=[6,70,0];a.charge=charge;b.charge=other;if(braced!==null)b.braced=w.s.time+braced;const out={events:[],before:charge,plates:w.shell(b)}
   const worn=()=>b.armour.cells.reduce((n,c)=>n+(c>0),0),had=worn();let guard=false
   for(let i=0;i<150;i++){const live=a.act?.live;if(guardAt!==null&&!guard&&a.act&&a.act.age>=a.act.ready-guardAt)guard=true
-    w.step([i===0?{...jab,will}:idle,{...idle,guard}]);if(i===0)out.paid=charge-a.charge,out.ready=a.act.ready;out.events.push(...w.s.events);const e=w.s.events.find(e=>['hit','soak','spring'].includes(e.type));if(e){out.end=e;out.down=b.down;w.step([idle,idle]);out.fist=a.fist;out.shown=w.might()?.ledger;break}}
+    w.step([i===0?{...jab,will}:idle,{...idle,guard}]);if(i===0)out.paid=charge-a.charge,out.ready=a.act.ready;out.events.push(...w.s.events);const e=w.s.events.find(e=>['hit','soak','spring'].includes(e.type));if(e){out.end=e;out.down=b.down;w.step([idle,idle]);out.packed=a.packed;out.shown=w.might()?.ledger;break}}
   out.lost=had-worn();return out
 }
 test('opened without might, a fight does not hear bear or will, and there is nothing to look at',()=>{
   const asks=(f,i)=>({move:[i?-1:1,0,.2],boost:true,stroke:i%2?null:[[0,0,0],[1,0,.1]]}),crowd={seed:5,whole:true,fighters:Array.from({length:8},(_,i)=>({side:i%2?'a':'b'})),minds:[]}
   for(const o of [{seed:1,minds:[false,true]},{seed:2,minds:[false,true],whole:true},{...crowd,minds:crowd.fighters.map((_,i)=>i>0)}]){
     const a=arena(o),b=arena(o);for(let i=0;i<900;i++){const u=asks(0,i%90?1:0);a.step([u]);b.step([{...u,bear:true,will:true}]);if(i%300===299)assert.equal(a.print(),b.print(),JSON.stringify(o)+i)}
-    assert.equal(b.might(),null);assert.ok(b.s.f.every(f=>f.bear===undefined&&f.fist===undefined))}
+    assert.equal(b.might(),null);assert.ok(b.s.f.every(f=>f.bear===undefined&&f.packed===undefined))}
 })
 test('one who rides inside a friend does not bear, and the light of the two is counted once',()=>{
   const w=arena({seed:5,whole:true,might:true,minds:[false,false,false],fighters:[{side:'a'},{side:'a'},{side:'b'}]}),[a,b,c]=w.s.f,hold={move:[0,0,0]};a.x=[0,90,0];b.x=[2,90,0];c.x=[60,90,0];a.charge=b.charge=3e7
@@ -29,7 +29,7 @@ test('one who rides inside a friend does not bear, and the light of the two is c
 })
 test('a settled guard soaks a plain fist and does not stop a hardened one',()=>{
   const plain=meet({guardAt:.5}),hard=meet({guardAt:.5,will:true});assert.equal(plain.end.type,'soak');assert.equal(hard.end.type,'hit');assert.ok(!plain.events.some(e=>e.type==='sunder'));assert.ok(hard.events.some(e=>e.type==='sunder'&&e.by===0));assert.ok(hard.down>plain.down);assert.ok(hard.lost>plain.lost,`${hard.lost} plates and ${plain.lost}`)
-  assert.equal(plain.paid,0);near(hard.paid,harden(2e7).cost,1e-3);assert.ok(hard.ready>plain.ready+.1,'and you can see it coming');assert.equal(hard.fist,0,'it is spent')
+  assert.equal(plain.paid,0);near(hard.paid,harden(2e7).cost,1e-3);assert.ok(hard.ready>plain.ready+.1,'and you can see it coming');assert.equal(hard.packed,0,'it is spent')
 })
 test('in the moment you get to answer a blow, nobody breaks your guard. After it, they can',()=>{
   const during=meet({guardAt:.5,will:true,braced:9});assert.equal(during.end.type,'soak');assert.ok(!during.events.some(e=>e.type==='sunder'),'no guard is broken');assert.ok(during.down<.2,'and you stay standing: '+during.down)
@@ -51,7 +51,7 @@ test('flight in the arena gets better by flying, and only by flying',()=>{
   w.might().learn(0,{v:1,along:[20,20,20],turn:[20,20,20]});const last=dash();assert.ok(last<first,`${first} ticks, then ${last}`);for(let i=0;i<240;i++){a.x=[-60,120,0];w.step([{move:[1,0,0],boost:true},idle])}assert.ok(len(a.v)>BOOST*.99&&len(a.v)<=topSpeed({v:1,along:[20,20,20],turn:[20,20,20]})+.5)
 })
 test('whole fights with minds that use it all: the books close, nothing breaks, and the same seed is the same fight',()=>{
-  const go=seed=>{const w=arena({seed,minds:[true,true],whole:true,might:true}),count={sunder:0,bear:0};for(let i=0;i<120*40;i++){w.step();for(const e of w.s.events)if(e.type==='sunder')count.sunder++;for(const f of w.s.f){if(f.bear)count.bear++;assert.ok(Number.isFinite(f.charge)&&f.charge>=0&&f.charge<=FULL+1&&f.x.every(Number.isFinite)&&f.fist>=0)}
+  const go=seed=>{const w=arena({seed,minds:[true,true],whole:true,might:true}),count={sunder:0,bear:0};for(let i=0;i<120*40;i++){w.step();for(const e of w.s.events)if(e.type==='sunder')count.sunder++;for(const f of w.s.f){if(f.bear)count.bear++;assert.ok(Number.isFinite(f.charge)&&f.charge>=0&&f.charge<=FULL+1&&f.x.every(Number.isFinite)&&f.packed>=0)}
     if(i%120===0){const l=w.might().ledger;near(l.taken+l.lent+l.braked,l.held+l.motion+l.home,1e-9)}}return {print:w.print(),count}}
   const a=go(4);assert.deepEqual(a,go(4));assert.ok(a.count.bear>0,JSON.stringify(a.count))
   const crowd=arena({seed:6,whole:true,might:true,fighters:Array.from({length:12},(_,i)=>({side:i%2?'a':'b',mass:i%3?400:900}))});for(let i=0;i<600;i++)crowd.step();const l=crowd.might().ledger;near(l.taken+l.lent+l.braked,l.held+l.motion+l.home,1e-9)
@@ -62,11 +62,11 @@ test('what you let out, the fist you packed and the flying you learned go with y
   const at={seed:3,minds:[false,false],whole:true,might:true},from=arena(at),sky=arena({...at,seed:77,city:'sky'}),[a]=from.s.f;a.x=[-40,170,0];from.s.f[1].x=[40,170,0];a.charge=3e7
   for(let i=0;i<240;i++)from.step([{move:[0,0,1],boost:true,bear:i>120},idle])
   from.step([{...jab,bear:true,will:true},idle]) // the keeper looks every other step, so it has not seen this fist yet
-  const out=from.might().frame.bodies.find(b=>b.id===0).out,had=a.charge,fist=a.fist,learnt=from.might().record(0);assert.ok(out>1e5&&fist>0,`${out} J outside, ${fist} J over the fist`);assert.ok(topSpeed(learnt)>topSpeed(flier()))
+  const out=from.might().frame.bodies.find(b=>b.id===0).out,had=a.charge,fist=a.packed,learnt=from.might().record(0);assert.ok(out>1e5&&fist>0,`${out} J outside, ${fist} J over the fist`);assert.ok(topSpeed(learnt)>topSpeed(flier()))
   carry(from,sky,{by:[0,-100,0],frame:[0,180,0]});const b=sky.s.f[0]
-  assert.ok(Math.abs(b.charge-had-out)<1,`${had+out-b.charge} J went missing on the way`);assert.equal(b.fist,fist);assert.deepEqual(sky.might().record(0),learnt)
+  assert.ok(Math.abs(b.charge-had-out)<1,`${had+out-b.charge} J went missing on the way`);assert.equal(b.packed,fist);assert.deepEqual(sky.might().record(0),learnt)
   // Nothing is left with the empty place, and both arenas can still account for every joule.
-  assert.equal(from.s.f[0].fist,0);from.step();sky.step([{...idle,bear:true},idle]);sky.step([{...idle,bear:true},idle]);closed(from);closed(sky);assert.equal(from.might().ledger.held,0);assert.ok(sky.might().ledger.held>=fist)
+  assert.equal(from.s.f[0].packed,0);from.step();sky.step([{...idle,bear:true},idle]);sky.step([{...idle,bear:true},idle]);closed(from);closed(sky);assert.equal(from.might().ledger.held,0);assert.ok(sky.might().ledger.held>=fist)
 })
 test('there and back again: nobody shows light they no longer let out, in either world, from the moment they arrive',()=>{
   const at={seed:3,minds:[false,false],whole:true,might:true},home=arena(at),sky=arena({...at,seed:77,city:'sky'}),bear=[{...idle,bear:true},idle]

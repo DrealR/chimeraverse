@@ -7,20 +7,20 @@ const {hypot,sin}=Math
 let n=0;const open=async(o={})=>{const page=openPage(o);let list=[];Object.defineProperty(globalThis,'navigator',{value:{getGamepads:()=>list},configurable:true,writable:true});await import('./play.mjs?way='+n++);const game=globalThis.chimera
   const pad=(o={})=>({connected:true,mapping:'standard',axes:o.axes??[0,0,0,0],buttons:Array.from({length:17},(_,i)=>({pressed:!!o.down?.includes(i)}))})
   const S=()=>game.arena.s,p={page,game,S,pads:(...l)=>{list=l.map(x=>x&&pad(x))},frames(k,dt=1/60){for(let i=0;i<k;i++){game.pad();game.one(dt)}},held:()=>game.desk.seats().filter(q=>q.held).map(q=>q.i),said:()=>page.get('caption').textContent,
-    calm(){for(let i=0;i<20&&S().phase!=='fight';i++)p.frames(60);S().f.forEach((f,i)=>{f.x=[i*60-90,190,0];f.v=[0,0,0];f.p=[0,0,0];f.act=f.step=f.draw=f.seam=null;f.down=0;f.wait=0;f.guard=-1})}}
+    calm(){for(let i=0;i<20&&S().phase!=='fight';i++)p.frames(60);for(const f of S().f)if(f.joined){const o=S().f[f.joined.with];f.mass-=o.mass;f.joined=null;f.crew=undefined;o.within=-1}S().f.forEach((f,i)=>{f.wish=null;f.x=[i*60-90,190,0];f.v=[0,0,0];f.p=[0,0,0];f.act=f.step=f.draw=f.seam=null;f.down=0;f.wait=0;f.guard=-1})}}
   game.open();p.frames(3);return p}
 const page=(name,o,work)=>test(name,async()=>{const p=await open(o);try{await work(p)}finally{p.page.close()}})
-const A=0,START=9
+const A=0,SQUARE=2,START=9
 
 page('the first controller to wake is yours, and the second is a friend in Oro',{},p=>{
   p.pads({},{});p.frames(3);assert.deepEqual(p.held(),[]);assert.notEqual(p.S().minds[0],false,'a controller lying still takes nothing')
   p.pads({down:[A]},{});p.frames(2);assert.equal(p.S().minds[0],false);assert.deepEqual(p.held(),[])
   p.pads({},{down:[A]});p.frames(3);assert.deepEqual(p.held(),[1]);assert.match(p.said(),/^Oro wakes$/)
-  p.calm();p.pads({},{axes:[0,-1,0,0]});p.frames(40);const f=p.S().f,yaw=p.game.shot.yaw;assert.ok(f[1].v[0]*sin(yaw)-f[1].v[2]*Math.cos(yaw)>15,'the friend flies where the stick and the view say');assert.ok(hypot(...f[0].v)<8,'you do not')
-  p.pads({},{down:[START]});p.frames(3);assert.deepEqual(p.held(),[]);assert.match(p.said(),/^Oro fights on$/)
+  p.calm();p.pads({},{axes:[0,-1,0,0]});p.frames(40);const f=p.S().f,yaw=(p.game.two.shot??p.game.shot).yaw;assert.ok(f[1].v[0]*sin(yaw)-f[1].v[2]*Math.cos(yaw)>15,'the friend flies where the stick and the view say');assert.ok(hypot(...f[0].v)<8,'you do not')
+  p.pads({},{down:[START]});p.frames(3);assert.deepEqual(p.held(),[1],'Options is their own page and sends nobody home');p.pads({},{});p.frames(3);p.game.way.home('pad 1');p.frames(3);assert.deepEqual(p.held(),[]);assert.match(p.said(),/^Oro fights on$/)
 })
-page('while you fly with the keys, the only controller belongs to a friend',{},p=>{
-  p.page.down('KeyW');p.frames(3);p.pads({down:[A]});p.frames(3);assert.deepEqual(p.held(),[1]);p.pads({});p.page.up('KeyW');p.frames(60*13);assert.notEqual(p.S().minds[0],false,'you let go');p.pads({axes:[1,0,0,0]});p.frames(3);assert.deepEqual(p.held(),[1],'and the friend is still the friend')
+page('you fly with the keys and press the only controller: it is still you, and nobody else wakes',{},p=>{
+  p.page.down('KeyW');p.frames(3);p.pads({});p.frames(3);p.pads({down:[A]});p.frames(3);assert.deepEqual(p.held(),[]);assert.equal(p.S().minds[0],false);p.pads({});p.page.up('KeyW');p.frames(60*13);assert.notEqual(p.S().minds[0],false,'you let go');p.pads({axes:[1,0,0,0]});p.frames(9);assert.equal(p.S().minds[0],false,'and it is yours again');assert.deepEqual(p.held(),[])
 })
 test('a controller nobody has pressed yet can still look around, and takes nothing',async()=>{
   // Just after the door the lens swings by itself, sometimes against the stick. So the same start is played both ways, and right is measured against left.
@@ -50,7 +50,7 @@ page('Tab goes past a sister somebody else is in',{search:'?train'},p=>{
 page('a friend goes along when the fight travels: the same body, the same hands, up there and in the next world',{},p=>{
   p.pads({});p.frames(2);p.pads({down:[A]});p.frames(2);p.pads({},{down:[A]});p.frames(3);assert.deepEqual(p.held(),[1]);const here=p.game.here,asks=(when)=>{ // the friend strikes, and only the friend's body does
       const f=()=>p.S().f;p.S().minds[0]=false;for(let i=0;i<900&&(p.S().phase!=='fight'||f()[1].act||f()[1].wait>0||f()[1].down>0||f()[1].step||f()[1].seam||f()[1].draw);i++)p.frames(1)
-      p.pads({},{});p.frames(3);let hit=false;p.pads({},{axes:[0,0,1,0]});for(let i=0;i<12;i++){p.frames(1);hit||=!!f()[1].act}p.pads({},{});assert.ok(hit,'a strike '+when)}
+      p.pads({},{});p.frames(3);let hit=false;p.pads({},{down:[SQUARE]});for(let i=0;i<12;i++){p.frames(1);hit||=!!(f()[1].act||f()[1].fist?.move)}p.pads({},{});assert.ok(hit,'a strike '+when)}
   p.game.leave();for(let i=0;i<900&&!p.game.trip?.v;i++)p.frames(1);assert.ok(p.game.trip?.v);assert.deepEqual(p.held(),[1]);asks('between worlds')
   for(let i=0;i<4000&&p.game.trip;i++)p.frames(1);assert.equal(p.game.trip,null);assert.notEqual(p.game.here,here);assert.deepEqual(p.held(),[1]);asks('in the next world')
 })

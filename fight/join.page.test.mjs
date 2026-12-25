@@ -65,8 +65,8 @@ test('there is a button for it, for a hand with no keys',()=>{
   const s=face(40),b=page.doc.querySelectorAll('[data-do]').find(b=>b.dataset.do==='bear');assert.ok(b,'no Bear button');page.press(b);frames(4);assert.equal(s.f[0].bear,true);page.press(b,'pointerup');frames(4);assert.equal(s.f[0].bear,false)
 })
 test('a blow thrown while you bear is a hardened one, and a plain one is not',()=>{
-  const s=face(14);page.down('ArrowLeft');page.up('ArrowLeft');frames(3);assert.ok(s.f[0].act,'a plain blow');assert.equal(s.f[0].fist,0);
-  face(14);frames(40);face(14);page.down('KeyZ');frames(3);page.down('ArrowLeft');page.up('ArrowLeft');frames(3);assert.ok(s.f[0].fist>1e6,'packed '+s.f[0].fist);page.up('KeyZ')
+  const s=face(14);page.down('ArrowLeft');page.up('ArrowLeft');frames(3);assert.ok(s.f[0].act,'a plain blow');assert.equal(s.f[0].packed,0);
+  face(14);frames(40);face(14);page.down('KeyZ');frames(3);page.down('ArrowLeft');page.up('ArrowLeft');frames(3);assert.ok(s.f[0].packed>1e6,'packed '+s.f[0].packed);page.up('KeyZ')
 })
 test('a guard that breaks is seen, heard and told',()=>{
   const s=face(5),a=now(),step=a.step,sunders=()=>heard.includes('sunder');heard.length=0;a.step=u=>{const q=s.f[0].act;return step([u[0],{...still,guard:!!q&&(q.live||q.age>q.ready-.5)}])};let glows=0,plain=page.seen.airs
@@ -83,13 +83,13 @@ test('at full strength the one you see stands before their own light and their o
   const q=bag.at(-1),eye=q.eye.map((v,k)=>v-q.base[k]),me=C.people[0].at,far=p=>Math.hypot(...p.map((v,k)=>v-eye[k])),mine=glows.filter(([p])=>Math.hypot(...p.map((v,k)=>v-me[k]))<3)
   assert.ok(q.wells.some(w=>w.own),'they hold a well');assert.ok(mine.length>1);for(const [p,w] of mine)assert.ok(far(p)-far(me)>.8,`a glow ${w} wide at ${far(p)}, the body at ${far(me)}`)
 })
-test('they are the same two people in the sky, held as on the ground, and what they learned by flying goes along',()=>{
+test('they are the same two people in the sky, flowing all the way, and what they learned by flying goes along',()=>{
   const s=face(60);page.down('KeyD');page.down('ShiftLeft');frames(240);page.up('KeyD');page.up('ShiftLeft');const from=C.here,kept=now().might().record(0);assert.ok(kept.along.some(v=>v>0),'nothing learned')
   s.minds.fill(true);C.leave((from+1)%C.cities.length);let sky=0,poses=0,held=0,was=''
   for(let t=0;t<60*60&&C.here===from;t++){frames(1);if(!C.trip?.v)continue
-    if(++sky===900)assert.deepEqual(C.view.flesh.list.map(p=>p.kind),['aster','oro'])
-    if(sky>900&&held<60){const p=C.people[0],j=p.tip.map((v,k)=>(v-p.at[k]).toFixed(4)).join();if(p.clock.hold&&was)[held++,j!==was&&poses++];was=j}} // a body that was struck moves on every step, so only held pictures count
-  assert.notEqual(C.here,from,'never landed');assert.equal(held,60);assert.ok(poses>8&&poses<45,`${poses} poses in a second of pictures`)
+    if(++sky===900)assert.deepEqual(C.view.flesh.list.filter(p=>!p.slight).map(p=>p.kind),['aster','oro'])
+    if(sky>900&&held<60){const p=C.people[0],j=p.tip.map((v,k)=>(v-p.at[k]).toFixed(4)).join();if(p.clock.hold&&was)[held++,j!==was&&poses++];was=j}} // pictures the clock would have held
+  assert.notEqual(C.here,from,'never landed');assert.equal(held,60);assert.ok(poses>=55,`${poses} poses in a second of pictures`)
   const got=now().might().record(0);assert.ok(got.along.every((v,k)=>v>=kept.along[k]-1e-12)&&got.along.some(v=>v>0),JSON.stringify([kept,got]))
 })
 test('a friend wakes in Oro: every step they fly is still read by the world, his body is told the same thing, and he has his own mind back when they go',()=>{

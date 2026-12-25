@@ -3,56 +3,68 @@
 // Only the expressions these tables actually use. Evaluate the written body
 // independently of both the short promises and the two lists of answers.
 // An unmatched token, missing branch or non-byte intermediate ends the check.
+// A value is a byte or a yes/no, and the two never mix. Every byte on the way stays a byte: what would run over stops the check.
+const LEVELS=[['||'],['&&'],['==','!=','<','>','<=','>='],['&'],['+','-'],['*','/','%']]
+const WORK={'+':(l,r)=>l+r,'-':(l,r)=>l-r,'*':(l,r)=>l*r,'/':(l,r)=>Math.floor(l/r),'%':(l,r)=>l%r,'&':(l,r)=>l&r,
+  '==':(l,r)=>l===r,'!=':(l,r)=>l!==r,'<':(l,r)=>l<r,'>':(l,r)=>l>r,'<=':(l,r)=>l<=r,'>=':(l,r)=>l>=r}
 function body(text,inputs){
-  const tokens=text.match(/[a-zA-Z_]\w*|\d+|==|[^\s]/g)??[]
-  let i=0
+  const tokens=text.match(/[a-zA-Z_]\w*|\d+|\|\||&&|[=!<>]=|[^\s]/g)??[]
+  let i=0,slots=0
   const take=word=>{if(tokens[i]!==word)throw Error('Unexpected rule token');i++}
   const byte=n=>{if(!Number.isInteger(n)||n<0||n>255)throw Error('A rule left the range of a byte');return n}
-  function atom(){
+  const want=(node,kind)=>{if(node.kind!==kind)throw Error('A byte and a yes/no were mixed');return node}
+  function atom(names){
     const word=tokens[i++]
-    if(word==='('){const f=sum();take(')');return f}
-    if(/^(0|[1-9]\d{0,2})$/.test(word)){const n=byte(Number(word));return ()=>n}
-    if(!inputs.has(word)||word==='result')throw Error('Unknown rule term')
-    return inputs.get(word)
-  }
-  function quotient(){
-    let f=atom()
-    while(tokens[i]==='/'){
-      i++
-      const left=f,right=atom()
-      f=(a,b)=>byte(Math.floor(left(a,b)/right(a,b)))
-    }
-    return f
-  }
-  function sum(){
-    let f=quotient()
-    while(['+','-'].includes(tokens[i])){
-      const sign=tokens[i++]==='+'?1:-1,left=f,right=quotient()
-      f=(a,b)=>byte(left(a,b)+sign*right(a,b))
-    }
-    return f
-  }
-  function block(){
-    take('{')
-    let answer
-    if(tokens[i]==='if'){
-      i++
-      const left=sum(),op=tokens[i++],right=sum()
-      if(!['==','<','>'].includes(op))throw Error('Unknown rule comparison')
-      const yes=block()
+    if(word==='('){const f=level(0,names);take(')');return f}
+    if(word==='!'){const f=want(atom(names),'bool');return {kind:'bool',run:e=>!f.run(e)}}
+    if(word==='if'){
+      const test=want(level(0,names),'bool'),yes=block(names)
       take('else')
-      const no=block()
-      answer=(a,b)=>{
-        const x=left(a,b),y=right(a,b)
-        return (op==='=='?x===y:op==='<'?x<y:x>y)?yes(a,b):no(a,b)
-      }
-    }else answer=sum()
-    take('}')
-    return answer
+      const no=want(tokens[i]==='if'?atom(names):block(names),yes.kind)
+      return {kind:yes.kind,run:e=>test.run(e)?yes.run(e):no.run(e)}
+    }
+    if(/^(0|[1-9]\d{0,2})$/.test(word)){const n=byte(Number(word));return {kind:'u8',run:()=>n}}
+    if(!names.has(word))throw Error('Unknown rule term')
+    return names.get(word)
   }
-  const read=block()
+  function level(n,names){
+    if(n===LEVELS.length)return atom(names)
+    let f=level(n+1,names)
+    for(let once=false;LEVELS[n].includes(tokens[i]);once=true){
+      const op=tokens[i++],left=f,right=level(n+1,names)
+      if(n<2){
+        want(left,'bool');want(right,'bool')
+        f={kind:'bool',run:op==='||'?e=>left.run(e)||right.run(e):e=>left.run(e)&&right.run(e)}
+      }else{
+        if(n===2&&once)throw Error('Two comparisons in a row')
+        want(left,'u8');want(right,'u8')
+        const work=WORK[op]
+        f=n===2?{kind:'bool',run:e=>work(left.run(e),right.run(e))}:{kind:'u8',run:e=>byte(work(left.run(e),right.run(e)))}
+      }
+    }
+    return f
+  }
+  function block(outer){
+    take('{')
+    const names=new Map(outer),lets=[]
+    while(tokens[i]==='let'){
+      i++
+      const name=tokens[i++],kind=tokens[i]===':'?(i++,tokens[i++]):null
+      if(!/^[a-zA-Z_]\w*$/.test(name??'')||['if','else','let','result'].includes(name))throw Error('Unknown rule name')
+      take('=')
+      const node=level(0,names),at=slots++
+      if(kind)want(node,kind)
+      take(';')
+      lets.push([at,node]);names.set(name,{kind:node.kind,run:e=>e[at]})
+    }
+    const last=level(0,names)
+    take('}')
+    return {kind:last.kind,run:e=>{for(const [at,node] of lets)e[at]=node.run(e);return last.run(e)}}
+  }
+  const names=new Map([...inputs].filter(([name])=>name!=='result').map(([name,read])=>[name,{kind:'u8',run:e=>read(e.x,e.y)}]))
+  const read=want(block(names),'u8')
   if(i!==tokens.length)throw Error('Extra rule text')
-  return (x,y)=>byte(read(byte(x),byte(y)))
+  return (x,y)=>byte(read.run(Object.assign([],{x:byte(x),y:byte(y)})))
 }
 
 export function contracts(source){
@@ -65,7 +77,7 @@ export function contracts(source){
     const fn=/^pub fn ([a-zA-Z_]\w*)\(([a-zA-Z_]\w*): u8, ([a-zA-Z_]\w*): u8\) -> u8$/.exec(lines[i++])
     if(!fn)throw Error('Unknown rule header')
     const [,name,a,b]=fn
-    if(Object.hasOwn(rules,name)||new Set([a,b,'result','if','else']).size!==5)throw Error('Repeated rule or input')
+    if(Object.hasOwn(rules,name)||new Set([a,b,'result','if','else','let']).size!==6)throw Error('Repeated rule or input')
     const rule=rules[name]=[]
     const inputs=new Map([[a,x=>x],[b,(_,y)=>y],['result',(_,__,r)=>r]])
     while(i<lines.length&&lines[i]!=='{'){
@@ -89,6 +101,8 @@ function promise(clause,inputs){
       return ()=>value
     }
     function value(s){
+      const bit=/^\(([a-zA-Z_]\w*) & (\d{1,3})\)$/.exec(s)
+      if(bit){const left=term(bit[1]),right=term(bit[2]);return (a,b,r)=>left(a,b,r)&right(a,b,r)}
       const parts=s.split(' '),left=term(parts[0])
       if(parts.length===1)return left
       if(parts.length!==3||!['+','-'].includes(parts[1]))throw Error('Unknown sum')
@@ -98,14 +112,17 @@ function promise(clause,inputs){
     const sides=clause[2].split(' → ')
     // Reverse implications describe the inputs. They cannot excuse their own answer.
     if(sides.slice(0,-1).some(s=>/\bresult\b/.test(s))&&/\bresult\b/.test(sides.at(-1)))throw Error('Circular result')
-    const conditions=sides.map(side=>{
-      const match=/^(.+) (≡|≤|<) (.+)$/.exec(side)
-      if(!match)throw Error('Unknown comparison')
+    const conditions=sides.map((side,n)=>{
+      const match=/^(.+) (≡|≤|<|>|≥) (.+)$/.exec(side)
+      // The promise itself is written with ≡, ≤ or <. Only what comes before it may say > or ≥.
+      if(!match||n===sides.length-1&&/[>≥]/.test(match[2]))throw Error('Unknown comparison')
       const left=value(match[1]),right=value(match[3])
       switch(match[2]){
         case '≡':return (a,b,r)=>left(a,b,r)===right(a,b,r)
         case '≤':return (a,b,r)=>left(a,b,r)<=right(a,b,r)
         case '<':return (a,b,r)=>left(a,b,r)<right(a,b,r)
+        case '>':return (a,b,r)=>left(a,b,r)>right(a,b,r)
+        case '≥':return (a,b,r)=>left(a,b,r)>=right(a,b,r)
       }
     })
     const answer=conditions.pop()

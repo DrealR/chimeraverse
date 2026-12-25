@@ -19,11 +19,11 @@ function watch(seed,seconds,o={},each=()=>{}){
   return {a,who,seen:view.seen}
 }
 test('the body moves on every step, and the drawn pose is held between beats',()=>{
-  const {seen}=watch(5,20),n=[0,1].map(i=>{let was='',c=0;for(const s of seen.filter((_,k)=>k%2===i)){const j=joints(s.bones);if(j!==was)c++;was=j}return c/20})
+  const {seen}=watch(5,20,{flow:false}),n=[0,1].map(i=>{let was='',c=0;for(const s of seen.filter((_,k)=>k%2===i)){const j=joints(s.bones);if(j!==was)c++;was=j}return c/20})
   for(const c of n)assert.ok(c>=20&&c<=45,`${c} new poses a second`) // 60 pictures; 24 beats, and more while a body answers an order or lies thrown
 })
 test('the drawn pose is the true one of the step it was taken on, for both bodies',()=>{
-  const a=arena({seed:9,minds:[true,true]}),who=[0,1].map(i=>it.makePerson(i,full)),view=glass();let fresh=0
+  const a=arena({seed:9,minds:[true,true]}),who=[0,1].map(i=>it.makePerson(i,full,{flow:false})),view=glass();let fresh=0
   for(let t=0;t<1200;t++){a.step();const took=it.follow(who,a.s,[null,null]);a.s.f.forEach((f,i)=>{who[i].draw(view,f,f.x,{time:t/120,dt:STEP});if(!took[i])return;fresh++;const b=view.seen.at(-1).bones,w=slot(b,SLOTS.wristB),B=who[i].pose.bone;for(let k=0;k<3;k++)assert.ok(abs(w.x[k]-B[SLOTS.wristB*7+k])<1e-6)})}
   assert.ok(fresh>200,`${fresh}`)
 })

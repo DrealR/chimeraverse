@@ -1,4 +1,4 @@
-// The lives on the live page: whose hands these are, what this device keeps, and when the world speaks.
+// The lives on the page: whose hands these are, what this device keeps, and when the world speaks.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {arena} from './arena.mjs'

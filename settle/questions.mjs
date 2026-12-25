@@ -1,12 +1,12 @@
-// Questions for Settle It. All of them are ours. They are about taste, so nobody is wrong, and `both` is one line the two
-// sides can share. Nothing here names a person or a brand.
+// Substantive questions for Settle It anchored to regions on one shared planet.
+// No filler, no brands, no personal names; each question includes a unifying line.
 export const questions=[
-  {"ask":"Is a hot dog a sandwich?","sides":[{"name":"Sandwich","says":["yes","sandwich"]},{"name":"Not a sandwich","says":["no","not","not a sandwich"]}],"both":"Whatever it is, it's better with friends."},
-  {"ask":"Pineapple on pizza?","sides":[{"name":"Pineapple","says":["yes","pineapple"]},{"name":"No pineapple","says":["no","never","no pineapple"]}],"both":"Order two pizzas."},
-  {"ask":"Cats or dogs?","sides":[{"name":"Cats","says":["cat","cats"]},{"name":"Dogs","says":["dog","dogs"]}],"both":"Somebody is always happy you came home."},
-  {"ask":"Is cereal a soup?","sides":[{"name":"Soup","says":["yes","soup"]},{"name":"Not soup","says":["no","not","not soup"]}],"both":"Eat it before it goes soft."},
-  {"ask":"Early mornings or late nights?","sides":[{"name":"Mornings","says":["morning","mornings","early"]},{"name":"Nights","says":["night","nights","late"]}],"both":"The quiet hours are the good ones."},
-  {"ask":"Book first or movie first?","sides":[{"name":"Book","says":["book","books"]},{"name":"Movie","says":["movie","movies","film"]}],"both":"A good story survives both."},
-  {"ask":"Beach or mountains?","sides":[{"name":"Beach","says":["beach","sea","ocean"]},{"name":"Mountains","says":["mountain","mountains"]}],"both":"Go outside."},
-  {"ask":"Would you rather fly or be invisible?","sides":[{"name":"Fly","says":["flying","flight","wings"]},{"name":"Invisible","says":["invisible","unseen"]}],"both":"Either way, you'd come back and tell somebody."}
+  {"ask":"Spark City Plaza · Should AI compute become a shared public utility while money fades to the background?","sides":[{"name":"Public Utility","says":["utility","public","shared","commons"]},{"name":"Market Scarcity","says":["market","scarcity","private","priced"]}],"both":"Either way, attention and meaning stay the real currency."},
+  {"ask":"Lantern Reach Spire · Should fighters start grounded and earn full power, or open all-in from second one?","sides":[{"name":"Earned Escalation","says":["grounded","earned","escalation","powerup"]},{"name":"Instant Max","says":["instant","allin","fullpower","rush"]}],"both":"A great clash has weight because both sides mean it."},
+  {"ask":"Frame Space Mirror · Should rewinding time leave your live body exposed to hits in the present?","sides":[{"name":"Time Costs Risk","says":["risk","costly","exposed","presence"]},{"name":"Free Rewind","says":["safe","freebie","rewind","unlimited"]}],"both":"The present keeps moving whether you look back or not."},
+  {"ask":"High Ring Orbit · Should every world stay connected on one open planet instead of boxed arenas?","sides":[{"name":"One Open Planet","says":["planet","travel","openworld","explore"]},{"name":"Boxed Matches","says":["boxed","arena","closed","match"]}],"both":"Every place still needs one anchor you can return to."},
+  {"ask":"Super Atom Core · Should digital worlds run open-source physics everyone can inspect and remix?","sides":[{"name":"Open Physics","says":["opensource","inspect","remix","shared"]},{"name":"Closed Engine","says":["closed","blackbox","locked","walled"]}],"both":"Clear rules make every move fairer to read."},
+  {"ask":"Salt Glass Harbor · Should fighters defend light coherence with attention instead of a plain health bar?","sides":[{"name":"Defend Coherence","says":["coherence","attention","light","orientation"]},{"name":"Classic Health","says":["health","classic","hitpoints","meter"]}],"both":"Every blow should show what it actually disrupted."},
+  {"ask":"Dawn Pier · Should every building crash leave reusable rubble artifacts across the whole fight?","sides":[{"name":"Reusable Wreckage","says":["reusable","wreckage","artifacts","slabs"]},{"name":"Clean Reset","says":["clean","reset","fresh","clear"]}],"both":"The arena remembers what happened inside it."},
+  {"ask":"Night Crossing · Should deep learning feel like playing inside a living world instead of lectures?","sides":[{"name":"Learn By Play","says":["play","world","explore","living"]},{"name":"Formal Drills","says":["drills","lecture","formal","classroom"]}],"both":"Nobody forgets a lesson they lived through."}
 ]

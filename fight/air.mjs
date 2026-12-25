@@ -291,7 +291,7 @@ export function ringAt(b,r){
 }
 const RIPPLES=.3 // chosen: froth lies over the small waves, so its own top leans this much of what they lean
 export function level(world,x,z,pix){
-  const s=swell(world.sea,x,z,world.t,pix);s.calm=s.slope.map(v=>v*RIPPLES);for(const b of world.rings){const dx=x-b.at[0],dz=z-b.at[2],r=hypot(dx,dz),g=ringAt(b,r);s.h+=g.h;if(r>1e-6){s.slope[0]+=g.slope*dx/r;s.slope[1]+=g.slope*dz/r;s.calm[0]+=g.slope*dx/r;s.calm[1]+=g.slope*dz/r}s.foam=max(s.foam,g.foam)}s.h-=(world.bend??0)*(x*x+z*z);return s // the planet is round
+  const s=swell(world.sea,x,z,world.t,pix);s.calm=s.slope.map(v=>v*RIPPLES);for(const b of world.rings){const dx=x-b.at[0],dz=z-b.at[2],r=hypot(dx,dz),g=ringAt(b,r);s.h+=g.h;if(r>1e-6){s.slope[0]+=g.slope*dx/r;s.slope[1]+=g.slope*dz/r;s.calm[0]+=g.slope*dx/r;s.calm[1]+=g.slope*dz/r}s.foam=max(s.foam,g.foam)}{const u=x-(world.mid?.[0]??0),v=z-(world.mid?.[1]??0);s.h-=(world.bend??0)*(u*u+v*v)}return s // the planet is round
 }
 // Where a line meets the face of the sea, from above or from below. Each look steps as far as a slope of about a third could not reach, and the last two looks are split where they cross.
 const SLOPE=.35
@@ -386,14 +386,14 @@ export function makeAir({seed,step,grid,light,wind=[5,0,2.5],fetch=8000,round=60
       if(held.length>HELD)held=held.slice(-HELD)
     },
     // What stands in the air now. Everything a line or a shader needs, worked out once.
-    frame({now,eye,moving,rain,pix,shutter=1/60}){
+    frame({now,eye,moving,rain,pix,shutter=1/60,mid=[0,0]}){
       fine(now,'now');three(eye,'eye');const dt=last===null?0:clamp(now-last,0,.25);last=now
       held=held.filter(h=>{const t=now-h.born;return t<40&&(t<1||h.bowl&&t<ringLife(h.bowl)||puffOf(h.e,h.seed,t,wind)||handover(h.e,t)<1)})
       const puffs=[],bowls=[];for(const h of held){const t=now-h.born;if(t<0)continue;const p=puffOf(h.e,h.seed,t,wind);if(p){const far2=Math.pow((p.at[0]-eye[0]),2)+Math.pow((p.at[1]-eye[1]),2)+Math.pow((p.at[2]-eye[2]),2);puffs.push({it:p,weight:min(3,p.thick*p.r)*p.r*p.r/(far2+p.r*p.r)})}
         if(h.bowl&&t<ringLife(h.bowl))bowls.push({it:h,weight:h.bowl.deep*exp(-t/8)/(20+hypot(h.bowl.at[0]-eye[0],h.bowl.at[2]-eye[2]))})}
       const clouds=few(puffs,Q.clouds).map(([p,k])=>({...p,thick:p.thick*k})),rings=few(bowls,Q.rings).map(([h,k])=>{const t=now-h.born,table=profile(h.bowl,t);for(let i=0;i<table.length;i++)table[i]*=k;return {...h.bowl,table,foam:froth(h.bowl,t)*k}})
       const f=rainFrame({mm:rain,wind,moving,gone,shutter,pix,step});gone=(gone+f.speed*dt)%1e5;f.gone=gone;f.cover=rainOf(rain).cover;if(rain)f.dry=shelter(f,grid,eye)
-      return {step,t:now,eye:Array.from(eye),pix,sun:L.sun,sunColor:L.sunColor,skyMean,skyAt,lit:shade.lit,mirror:()=>[0,0,0,0],light:L,tint:L.sea??DEEP,bend:round?1/(2*round):0,sea,rings,clouds,rain:f,pock:min(.03,.003*sqrt(rain))}
+      return {step,t:now,eye:Array.from(eye),pix,sun:L.sun,sunColor:L.sunColor,skyMean,skyAt,lit:shade.lit,mirror:()=>[0,0,0,0],light:L,tint:L.sea??DEEP,bend:round?1/(2*round):0,mid,sea,rings,clouds,rain:f,pock:min(.03,.003*sqrt(rain))}
     }
   }
 }
@@ -407,7 +407,7 @@ export function pack(w){
   const Q=STEPS[w.step],fill=(n,size,list)=>{const o=new Float32Array(n*size);list.slice(0,n).forEach((v,i)=>o.set(v,i*size));return o},S=w.rain.shells,edge=[0,0],table=new Float32Array(Q.rings*PLACES)
   w.rings.forEach((b,i)=>{let a=0,c=0;for(const v of b.table){a=max(a,v);c=min(c,v)}edge[0]+=a;edge[1]+=c;table.set(b.table,i*PLACES)})
   return {
-    airSun:w.sun,airSunCol:w.sunColor,airMean:w.skyMean,airDome:w.light.dome,airHalo:w.light.halo,airAway:w.light.away,airAim:w.light.aim,airGround:w.light.ground,airTint:w.tint,airT:w.t,airPix:w.pix,airPock:w.pock,airBend:w.bend,
+    airSun:w.sun,airSunCol:w.sunColor,airMean:w.skyMean,airDome:w.light.dome,airHalo:w.light.halo,airAway:w.light.away,airAim:w.light.aim,airGround:w.light.ground,airTint:w.tint,airT:w.t,airPix:w.pix,airPock:w.pock,airBend:w.bend,airMid:w.mid??[0,0],
     airClouds:w.clouds.length,airCloud:fill(Q.clouds,4,w.clouds.map(c=>[...c.at,c.r])),airInk:fill(Q.clouds,4,w.clouds.map(c=>[...c.color,c.thick])),airTorn:fill(Q.clouds,2,w.clouds.map(c=>[c.seed,c.torn])),
     airTubes:S.length,airAxis:w.rain.axis,airU:w.rain.u,airV:w.rain.v,airRain:[w.rain.cover,w.rain.far,0],airTube:fill(Q.tubes,4,S.map(s=>[s.r,s.n,s.wide,s.blur])),
     airTubeB:fill(Q.tubes,4,S.map(s=>{const g=w.rain.gone/s.run,n=floor(g);return [s.run,s.solid,g-n,n&4095]})),airDry:Int32Array.from({length:Q.tubes},(_,i)=>w.rain.dry[i]??0),

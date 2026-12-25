@@ -1,3 +1,4 @@
+import {keep as keep_} from './kept.mjs'
 // An awakening is the rule you already live by. The world learns it.
 //
 // A life is a list of moments: what opened in front of somebody, and what they did. awaken(life) looks for the
@@ -108,12 +109,12 @@ export function waking(l,{common=measured}={}){
     rules.push(best);clear();for(let j=0;j<i;j++)if(!rules.some(q=>fits(q,path[j])))count(path[j])
   }
   start(l)
-  return {read(l){
+  return  keep_({read(l){
     if(l.path.length<i||l.friends.length!==F||l.friends.some((f,k)=>f!==friends[k]))start(l)
     while(i<l.path.length)one(l.path)
     let height=0;rules.forEach((q,k)=>{height+=laws.step(k)*laws.sure(q.bits)})
     return {name:l.name,awake:rules.length>0,rules:rules.map(q=>({when:whens[q.w],did:dids[q.d],tag:q.t<0?null:tags[q.t],is:q.is===1,beside:q.who<0?null:friends[q.who],p:q.p,at:q.at,n:q.n,k:q.k,bits:round(q.bits*1000)/1000})),vow:gaveUp(acts,last,i),height,read:i}
-  }}
+  }},()=>({set:[l,common,friends,F,O,side,rules,K,N,acts,last,i],held:[D,base]}),v_=>{[l,common,friends,F,O,side,rules,K,N,acts,last,i]=v_})
 }
 // What they gave up: something they did often, and then never again, though the chance kept coming.
 function gaveUp(n,last,read){

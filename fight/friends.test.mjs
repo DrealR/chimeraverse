@@ -47,7 +47,7 @@ test('the wall is carried home a block at a time, and the light for it is paid',
 test('raise your hands and the city lends its light: ragged at first, then on one beat, and it all goes out as one',()=>{
   const a=arena({seed:3,minds:[false,false],whole:true}),s=a.s;s.f[0].x=[-40,60,0];s.f[1].x=[70,60,0];let early=null,late=null,gone=null,burn=null;const own=s.f[0].charge
   for(let i=0;i<960;i++){a.step([hold({act:i<720?'ask':null}),hold()]);const c=a.together().calls[0];if(i===150)early={...c};if(i===700)late={...c};for(const e of s.events){if(e.type==='release')gone=e;if(e.type==='burn'||e.type==='break'&&gone)burn??=e}}
-  assert.ok(early.count>10&&late.count>early.count*8,`${early.count} ${late.count}`);assert.ok(late.r>.9,'r '+late.r);assert.ok(late.sparks.length>0);assert.ok(gone?.energy>2e7,'thrown '+gone?.energy);assert.ok(Math.abs(s.f[0].charge-own)<4e6,'it was never yours');assert.ok(burn);assert.ok(Math.abs(s.atom.lent-s.atom.home)<5e6,`${s.atom.lent} ${s.atom.home}`)
+  assert.ok(early.count>10&&late.count>early.count*8,`${early.count} ${late.count}`);assert.ok(late.r>.9,'r '+late.r);assert.ok(late.sparks.length>0);assert.ok(gone?.energy>2e7,'thrown '+gone?.energy);assert.ok(Math.abs(s.f[0].charge - own)<4e6,'it was never yours');assert.ok(burn);assert.ok(Math.abs(s.atom.lent-s.atom.home)<5e6,`${s.atom.lent} ${s.atom.home}`)
   assert.ok(crowd(0,0).ragged>crowd(9,900).ragged&&crowd(20,0).lights<=90);assert.ok(ahead([0,0,0],[0,0,10],[100,0,5])[0]>10)
 })
 test('struck down first, the light goes back to everyone who gave it',()=>{

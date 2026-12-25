@@ -1,5 +1,6 @@
 // The shaders. One star, the Super Atom, lights every world from the middle.
 import {glsl as DAY,lens as LENS} from './daylight.glsl.mjs'
+import {lensGLSL} from './clear.mjs'
 import {longFS as long_,passFS as pass_} from './passing.mjs'
 import {WALL} from './clearing.mjs'
 import {sheetGLSL} from './sheet.mjs'
@@ -22,11 +23,12 @@ vec3 env(vec3 d){float s=max(dot(d,uSun),0.);vec2 f=d.xz/max(length(d.xz),1e-4),
 `
 export const quadVS=head+`out vec2 vN;void main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vN=p;gl_Position=vec4(p,1.,1.);}`
 
+import {GLSL as KRACK,APART as KPIECES} from './planet/planet.glsl.mjs' // a planet that comes apart
 export const skyFS=head+env+`
 in vec2 vN;layout(location=0)out vec4 oC;
-uniform vec3 uF,uR,uU,uC[3],uSky[3],uGl[3],uSea[3],uLand[3],uSunAt[3],uHeart,uRingN;
-uniform vec4 uW[3]; // radius, height of the eye, air depth, cloud
-uniform vec3 uPole[3];uniform float uRingOn[3],uFar[3];
+uniform vec3 uF,uR,uU,uC[4],uSky[4],uGl[4],uSea[4],uLand[4],uSunAt[4],uHeart,uRingN;
+uniform vec4 uW[4]; // radius, height of the eye, air depth, cloud
+uniform vec3 uPole[4];uniform float uRingOn[4],uFar[4];
 uniform float uT,uPix,uRefl,uStar,uNear;uniform vec2 uRes;uniform sampler2D uNoise,uMirror;
 uniform vec4 uWave[4];uniform float uWaveA[4];
 float hash(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
@@ -70,8 +72,9 @@ vec4 cloud(int i,vec3 d,float b,float tmax){
   vec3 lit=S*(mix(.42,.23,under*thick)+silver*(1.-thick)*1.2)+uSky[i]*.34*smoothstep(-.2,.3,mu)+vec3(.006,.008,.016);
   o.rgb+=(1.-o.a)*a*lit;o.a+=(1.-o.a)*a;}
  return o;}
+${KRACK}
 vec3 surface(int i,vec3 d,float t){
- float R=uW[i].x;vec3 p=d*t-uC[i],n=normalize(p),L=uSunAt[i];float mu=dot(n,L),f=R/256.;
+ float R=uW[i].x;vec3 p=gOn>0.?gP:d*t-uC[i],n=normalize(p),L=gOn>0.?gL:uSunAt[i];float mu=dot(n,L),f=R/256.;
  float foot=t*uPix/max(.10,sqrt(abs(dot(n,d))));vec3 S=sunAt(i,mu);
  float pole=n.y>0.?length(n.xz)*R:1e6;
  vec3 sd=n+float(i)*.37;float a=tri(sd*1.3,n,lod(foot*1.3/f)),b2=tri(sd*7.,n,lod(foot*7./f)),c2=tri(sd*31.,n,lod(foot*31./f));
@@ -89,13 +92,14 @@ vec3 surface(int i,vec3 d,float t){
  vec3 soil=mix(uLand[i],uLand[i]*vec3(1.7,1.25,.85),smoothstep(.55,.66,ht));soil=mix(soil,vec3(.62,.66,.74),smoothstep(.69,.75,ht));
  vec3 g=soil*(S*max(mu+(b2-c2)*.35,0.)*.55+uSky[i]*.16*smoothstep(-.2,.3,mu));
  g+=vec3(1.,.62,.28)*smoothstep(.62,.8,c2*b2*1.9)*smoothstep(.12,-.1,mu)*.7; // towns after dark
- vec3 col=mix(sea,g,land);
+ vec3 col=mix(sea,g,land);if(uKb[i].x>0.)col=kCrack(i,n,foot,land,S,mu,col);
  // from far away the city is a lit seed on the water
  float grid=step(.35,hash(vec3(floor(p.xz/9.),float(i))));col+=vec3(1.,.70,.42)*grid*smoothstep(150.,40.,pole)*uFar[i]*1.6;
  return col;}
+${KPIECES}
 void main(){
  vec3 d=normalize(uF+uR*vN.x+uU*vN.y),col=space(d);float dist=1e9;
- for(int i=0;i<3;i++){ // the furthest world first
+ for(int i=0;i<4;i++){ // the furthest world first
   float b=-dot(uC[i],d),cc=uW[i].y*(2.*uW[i].x+uW[i].y),D=b*b-cc,t=1e9;bool on=D>0.&&b<0.;if(on)t=cc/(-b+sqrt(D));
   if(uRingOn[i]>0.){float dn=dot(d,uRingN),tr=dot(uC[i],uRingN)/dn;vec3 q=d*tr-uC[i];float rr=length(q)/uW[i].x;
    if(tr>0.&&tr<t&&rr>1.55&&rr<2.5){float u=(rr-1.55)/.95,n1=textureLod(uNoise,vec2(u*2.3,.13),lod(tr*uPix*.003)).r,n2=textureLod(uNoise,vec2(u*9.,.61),lod(tr*uPix*.012)).g;
@@ -103,8 +107,8 @@ void main(){
     float beh=dot(q,uSunAt[i]),miss=length(q-uSunAt[i]*beh)/uW[i].x,sh=beh<0.?smoothstep(.97,1.03,miss):1.;
     float spark=pow(textureLod(uNoise,q.xz/330.,lod(tr*uPix*.8)).b,6.)*3.;
     vec3 rc=mix(vec3(.95,.78,.60),vec3(.55,.70,.95),n1)*(.30+.7*pow(abs(dot(d,uSunAt[i])),4.)+spark)*sh*1.25;col=mix(col,rc,clamp(a,0.,1.)*.8);}}
-  if(on){col=surface(i,d,t);dist=t;}
-  vec4 cl=cloud(i,d,b,t);vec3 T,S=scatter(i,d,b,t,T);
+  bool ap=uKb[i].z>0.;if(ap)col=kPieces(i,d,col,dist);else if(on){col=surface(i,d,t);dist=t;}
+  vec4 cl=ap?vec4(0.):cloud(i,d,b,t)*(1.-.8*min(1.,uKb[i].x*1.2));vec3 T=vec3(1.),S=vec3(0.);if(!ap){S=scatter(i,d,b,t,T);S*=1.-.86*min(1.,uKb[i].x*1.25);S+=uKx[i].w*uKc[i]*1.2;T=mix(T,vec3(1.),.6*uKb[i].x);}
   col=col*T*(1.-cl.a)+cl.rgb*mix(vec3(1.),T,.55)+S*(1.-cl.a*.45);}
  oC=vec4(max(col,0.),1./max(dist*dot(d,normalize(uF)),1.));}
 `
@@ -241,9 +245,11 @@ void main(){vec3 c=s(vec2(0))*.25+(s(vec2(1,1))+s(vec2(-1,1))+s(vec2(1,-1))+s(ve
 export const upFS=head+`in vec2 vN;out vec4 oC;uniform sampler2D uTex;uniform vec2 uPx;uniform float uAmt;void main(){vec2 u=vN*.5+.5;vec3 c=vec3(0.);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++)c+=texture(uTex,u+vec2(x,y)*uPx*1.3).rgb*float((2-abs(x))*(2-abs(y)));oC=vec4(c/16.*uAmt,1.);}`
 
 export const lastFS=head+LENS+`in vec2 vN;out vec4 oC;uniform sampler2D uTex,uDepth,uBloom,uNoise;uniform mat4 uWas;uniform vec3 uF,uR,uU,uMove,uGo;uniform float uSpread;uniform vec2 uRes,uScale;
-uniform float uN,uBeta,uBlur,uT,uKick,uDim,uExpo;uniform vec4 uWell[2];uniform float uWellR[2],uHold[2];uniform vec4 uDoor;uniform vec3 uAir;
+uniform float uN,uBeta,uBlur,uT,uKick,uDim,uExpo;uniform vec4 uWell[2];uniform float uWellR[2],uHold[2],uDark[2];uniform vec2 uLean[2];
+// How far what holds on to the ground gives way to a well of weight m, r metres off: the pull over how stiff a town is, and never more than its hands are long.
+float gives(float m,float r){float a=12.*pow(max(m,.001),.33333),q=r*r+a*a,g=3e5*m*r/(q*sqrt(q));return min(.42*r,6.*g/(g+140.));}uniform vec4 uDoor;uniform vec3 uAir;
 uniform vec4 uDust[2];uniform vec2 uDustUp[2];uniform vec3 uDustC,uSun;
-${glsl}
+${lensGLSL}${glsl}
 
 // Where on the glass this is, in its own pixels.
 vec2 place(){return (vN*.5+.5)*uRes;}
@@ -269,41 +275,49 @@ vec3 chalk(vec2 uv,float asp,float reach,vec3 lit){
 float holder(vec2 n,float w){vec2 q=(n*.5+.5)*uScale;return w>0.&&uN/max(1.-texture(uDepth,q).r,1e-7)<w?1.-texture(uTex,q).a:0.;}
 // Twelve places round n, near and far: how much of what is there is the holder. All of it as soon as n itself is.
 float beside(vec2 n,float w,float wide,float asp){float s=holder(n,w)*12.;for(int k=0;k<12;k++){float a=float(k)*2.39996;s+=holder(n+vec2(cos(a)/asp,sin(a))*wide*sqrt((float(k)+1.)/12.),w);}return smoothstep(0.,1.,min(1.,s*.25));}
+vec2 round_(vec2 a,vec2 b,float w){if(holder(b,w)<.05)return b;float in_=1.,out_=0.;for(int j=1;j<8;j++){float q=1.-float(j)*.125;if(holder(mix(a,b,q),w)<.05){out_=q;break;}in_=q;}for(int j=0;j<6;j++){float q=(in_+out_)*.5;if(holder(mix(a,b,q),w)<.05)out_=q;else in_=q;}return mix(a,b,max(0.,out_-.012/max(length(b-a),.012)));}
 // Where on a column of dust one looks, in its own widths: round it and up it. Going round it once is a whole number of pictures, so there is no seam.
 vec2 cloud(vec4 q,vec3 way,vec3 off){float flat_=max(length(way.xz),1e-3);vec2 s=way.xz/flat_;vec3 p=way/flat_*max(dot(q.xz,s),q.w*.7)-q.xyz+off;return vec2(dot(p.xz,vec2(-s.y,s.x))/q.w*.3+atan(q.z,q.x)*.31831,p.y/q.w*.3-uT*.012);}
 float puff(vec2 p){return textureLod(uNoise,p,0.).r*.68+textureLod(uNoise,p*2.+vec2(.37,.11)+uT*.004,0.).r*.32;}
 void main(){
  vec2 n=vN;vec3 dark=vec3(1.);float asp=uRes.x/uRes.y,past=0.;vec2 own=vec2(0.),lid=vec2(1.);
- for(int i=0;i<2;i++)if(uWellR[i]>0.){own[i]=holder(vN,abs(uWell[i].w));if(own[i]>0.){lid[i]=mix(smoothstep(uWellR[i]*.62,uWellR[i]*.70,length((vN-uWell[i].xy)*vec2(asp,1.))),1.,own[i]);continue;}
-  vec2 e=(n-uWell[i].xy)*vec2(asp,1.);float r=length(e),R=uWellR[i],s=r-r*R*R/(r*r+R*R*.12)*smoothstep(R*9.,R*2.,r);lid[i]=smoothstep(R*.62,R*.70,r);
+ for(int i=0;i<2;i++)if(uWellR[i]>0.){own[i]=holder(vN,abs(uWell[i].w));if(own[i]>0.){float K0=uDark[i]>0.?uDark[i]:.66;lid[i]=mix(smoothstep(uWellR[i]*K0*.94,uWellR[i]*K0*1.06,length((vN-uWell[i].xy)*vec2(asp,1.))),1.,own[i]);continue;}
+  vec2 e=(n-uWell[i].xy)*vec2(asp,1.);float r=length(e),R=uWellR[i],K=uDark[i]>0.?uDark[i]:.66,s=r-r*R*R/(r*r+R*R*(uDark[i]>0.?.02:.12))*smoothstep(R*9.,R*2.,r);lid[i]=smoothstep(R*K*.94,R*K*1.06,r);
   // Light that comes round them brings the world, never a second one of them. Rule: nothing is looked up nearer to them than an oval a little wider than they are: there the picture turns over, smoothly, and runs outward again.
   // The oval never asks about hair, pleats or scales, so none of them can tear the world, and none of them makes it flicker when it moves.
   e/=max(r,1e-5);if(uHold[i]>0.){float oval=uHold[i]/length(e/vec2(.85,1.25))*smoothstep(0.,1.,R/uHold[i]),q=abs(s);s=max(q,oval+.5*q);}
   n=uWell[i].xy+e*s/vec2(asp,1.);
+  if(uDark[i]>0.)n=round_(vN,n,abs(uWell[i].w));
   // What reaches out of the oval, a blade or a wing, is not shown twice either: there the light goes straight on, and the change is soft.
   if(uHold[i]>0.&&s<uHold[i]*3.5)past=max(past,beside(n,uWell[i].w,uHold[i]*.16,asp));}
- vec2 uv=n*.5+.5;float z=texture(uDepth,uv*uScale).r,keep=texture(uTex,uv*uScale).a;
+ if(uLean[0].y+uLean[1].y>0.&&holder(n,1e9)<.05){float z0=uN/max(1.-texture(uDepth,(n*.5+.5)*uScale).r,1e-7);if(z0<600.){vec3 p0=(uF+uR*n.x+uU*n.y)*z0,p1=p0;
+  for(int i=0;i<2;i++)if(uLean[i].y>0.){vec3 to=(uF+uR*uWell[i].x+uU*uWell[i].y)*uLean[i].x-p0;float r=length(to);p1-=to/max(r,.01)*gives(uLean[i].y,r);}
+  float z1=dot(p1,uF);if(z1>.5){vec2 n1=vec2(dot(p1,uR)/dot(uR,uR),dot(p1,uU)/dot(uU,uU))/z1,e1=1.-smoothstep(.9,1.,abs(n1));float z2=uN/max(1.-texture(uDepth,(n1*.5+.5)*uScale).r,1e-7);n1=round_(n,n1,z0*.9);z2=uN/max(1.-texture(uDepth,(n1*.5+.5)*uScale).r,1e-7);n=mix(n,n1,e1.x*e1.y*smoothstep(.45,.75,z2/z0));}}}
+ vec2 uv=n*.5+.5;float z=texture(uDepth,uv*uScale).r,keep=texture(uTex,uv*uScale).a;if(uBeta>.02&&keep>.45){float gInv_=sqrt(max(.08,1.-uBeta*uBeta)),flatK_=smoothstep(.04,.85,uBeta)*(1.-gInv_)*.34;vec2 goS_=vec2(dot(uGo,normalize(uR)),dot(uGo,normalize(uU)));float gsL_=length(goS_);if(gsL_>.05){vec2 ax_=goS_/gsL_,nF_=n+ax_*dot(n,ax_)*flatK_;float edge_=1.-smoothstep(.9,1.,max(abs(nF_.x),abs(nF_.y)));uv=mix(uv,clamp(nF_*.5+.5,.001,.999),min(1.,flatK_*8.)*smoothstep(.45,.9,keep)*edge_);}}
  vec3 d=uF+uR*n.x+uU*n.y;float far=uN/max(1.-z,1e-7);vec3 p=d*min(far,9e6);vec4 q=uWas*vec4(p+uMove,1.);vec2 was=q.w>0.?q.xy/q.w:n;
- vec2 vel=(n-was)*.5*uBlur;float L=length(vel*vec2(asp,1.));vel*=min(1.,.075/max(L,1e-5));vel*=smoothstep(.0,.6,keep);
- vel+=(vN*.5)*uKick*.05*dot(vN,vN);
+ vec2 vel=(n-was)*.5*uBlur;float L=length(vel*vec2(asp,1.));vel*=min(1.,.075/max(L,1e-5));vel*=smoothstep(.0,.6,keep)*sightNear(far);float folk=(1.-smoothstep(.0,.6,keep))*uSight.w;
+ vel+=(vN*.5)*uKick*.05*dot(vN,vN)*(1.-uSight.x)*(1.-folk);
  float jit=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);vec3 c=vec3(0.);float w=0.;
  for(int i=0;i<9;i++){float k=(float(i)+jit)/9.-.5;vec4 s=texture(uTex,clamp(uv+vel*k,.001,.999)*uScale);float a=i==4?1.:mix(.15,1.,s.a);c+=daylightReal(s.rgb,40.)*a;w+=a;}c/=w;
  if(past>0.)c=mix(c,daylightReal(texture(uTex,(vN*.5+.5)*uScale).rgb,40.),past);
- if(uKick>.01){vec2 o=vN*dot(vN,vN)*uKick*.0022;c.r=mix(c.r,daylightReal(texture(uTex,clamp(uv+o,.001,.999)*uScale).rgb,40.).r,.5);c.b=mix(c.b,daylightReal(texture(uTex,clamp(uv-o,.001,.999)*uScale).rgb,40.).b,.5);}
+ if(uKick>.01){vec2 o=vN*dot(vN,vN)*uKick*.0022*(1.-uSight.y)*(1.-folk);c.r=mix(c.r,daylightReal(texture(uTex,clamp(uv+o,.001,.999)*uScale).rgb,40.).r,.5);c.b=mix(c.b,daylightReal(texture(uTex,clamp(uv-o,.001,.999)*uScale).rgb,40.).b,.5);}
+ if(uSight.w>0.){vec2 at_=uv*uScale;if(folk>0.)c=sightBody(c,at_,folk);if(uSight.z>0.&&past<=0.)c=sightEdge(c,at_,uSight.z);}
  // Something solid and far keeps its shape in front of the star: there the glare is held under what the film can show.
- vec3 veil=texture(uBloom,uv).rgb*uSpread;c=daylightGlare(c,veil/(1.+smoothstep(90.,260.,far)*step(far,2e5)*3.*uExpo*dot(veil,vec3(.25,.65,.10))));
+ vec3 veil=texture(uBloom,uv).rgb*uSpread;veil*=mix(1.,.35,folk);c=daylightGlare(c,veil/(1.+smoothstep(90.,260.,far)*step(far,2e5)*3.*uExpo*dot(veil,vec3(.25,.65,.10))));
  // Dust that someone's light keeps in the air (presence.mjs). Rule: how much light comes through. Reading: what is lost is lent the colour of dust, brighter toward the star.
  for(int i=0;i<2;i++)if(uDust[i].w>0.){vec3 way=normalize(d);float thru=presence_dust(uDust[i],uDustUp[i],vec3(0.),way,min(far*length(d),9e6));if(thru<.996){
   // Mass: it hangs in lumps, slowly climbing, and a lump is darker on the side away from the sun. There is as much of it as before, only not the same everywhere.
-  vec2 a=cloud(uDust[i],way,vec3(0.)),b=cloud(uDust[i],way,uSun*.16*uDust[i].w);float n1=puff(a),lump=.3+1.4*n1;c=mix(uDustC*(.55+.45*pow(max(0.,dot(way,uSun)),2.))*clamp(1.+1.5*(n1-puff(b)),.6,1.4),c,pow(thru,lump));}}
- if(uBeta>.02){float D=sqrt(1.-uBeta*uBeta)/(1.-dot(normalize(d),uGo)*uBeta),k=clamp(log(D)*1.5,-1.1,1.1);c*=exp(k*vec3(-.62,.02,.74))*mix(1.,D,.35);}
+  vec2 a=cloud(uDust[i],way,vec3(0.)),b=cloud(uDust[i],way,uSun*.16*uDust[i].w);float n1=puff(a),lump=.3+1.4*n1;c=mix(uDustC*(.55+.45*pow(max(0.,dot(way,uSun)),2.))*clamp(1.+1.5*(n1-puff(b)),.6,1.4),c,pow(pow(thru,lump),1.-.6*folk));}}
+ if(uBeta>.02){float D=sqrt(max(.08,1.-uBeta*uBeta))/max(1e-3,1.-dot(normalize(d),uGo)*uBeta),k=clamp(log(D)*1.5,-1.1,1.1);c*=mix(exp(k*vec3(-.62,.02,.74))*mix(1.,D,.35),vec3(1.),.7*folk);}
  c*=dark*lid.x*lid.y;
  for(int i=0;i<2;i++)if(uWellR[i]>0.){vec2 e=(vN-uWell[i].xy)*vec2(asp,1.);float r=length(e),R=uWellR[i],a=atan(e.y,e.x),f=texture(uNoise,vec2(a*.3183+uT*.05,r/R*.4-uT*.03)).r,w1=(r-R*.76)/(R*.07),w2=(r-R*1.25)/(R*.42);
   // Inside it is dark and not flat: what falls in is still seen for a while, wound up round the middle and fainter the deeper it is. It turns slowly, so nothing in it beats.
   float q=r/R,deep=log(q+.02),arm=smoothstep(.44,.78,texture(uNoise,vec2(a*.3183+deep*1.1-uT*.05,deep*.35+uT*.04)).r)*smoothstep(.14,.62,q)*(1.-smoothstep(.64,.74,q));
+  // A real one: nothing glows but the light that went round. At the edge of the dark it is one thin ring, and where the picture turns over it comes from everywhere at once and is brighter.
+  if(uDark[i]>0.){float K=uDark[i],e1=(r/R-K*1.09)/(K*.07+.004),e2=(r/R-1.)/.10,front=(1.-own[i])*(abs(uWell[1-i].w)<abs(uWell[i].w)?lid[1-i]:1.)*min(1.,uWell[i].z);c*=1.+.55*exp(-e2*e2)*front;c+=front*vec3(1.,.84,.62)*exp(-e1*e1)*(1.5+.8*f)*(1.+.6*cos(a-2.6))*smoothstep(.02,.05,K);continue;}
   // A well that stands behind another one does not shine through its dark.
   c+=(1.-own[i])*(abs(uWell[1-i].w)<abs(uWell[i].w)?lid[1-i]:1.)*uWell[i].z*(vec3(1.,.72,.42)*exp(-w1*w1)*3.+vec3(.62,.36,1.)*exp(-w2*w2)*f*1.2+mix(vec3(.50,.30,1.),vec3(1.,.60,.34),smoothstep(.36,.64,q))*arm*.9);}
- c=daylightFilm(c*uDim,uExpo);
+ c=sightHeld(c,folk);c=daylightFilm(c*uDim,uExpo);
  c*=1.-.20*pow(length(vN*vec2(.72,.78)),3.);c=daylightGrain(c,ivec2(gl_FragCoord.xy),int(uT*24.),uExpo);
  if(uDoor.w>0.){
   // How far this light had to come. Open sky is as deep as the air is.

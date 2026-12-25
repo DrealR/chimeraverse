@@ -1,3 +1,4 @@
+import {keep as keep_} from './kept.mjs'
 // What two on one side can do that one cannot. Give light, trade places, fire as one,
 // become one body, carry the pieces home, and call on everyone who is watching.
 // The sums are in share.mjs. This file says who asked, who answered, and who paid.
@@ -256,5 +257,5 @@ export function friends(w){
     wishes:s.f.filter(f=>f.wish&&s.time<f.wish.until).map(f=>({by:f.i,...f.wish})),motes:s.motes,
     pacts:s.pacts.map(q=>({h:q.h,f:q.f,owed:q.k.owed,grip:q.grip})),carried:s.f.filter(f=>f.carries||f.mending).map(f=>f.i)
   })
-  return {hands,step,beams,waits,aim,sent,landed,spill,broken,clear,mind,look,deed,work,leave,pull:(a,b)=>share.pull(tie(a,b)),bond:(a,b)=>tie(a,b)?.hold?tie(a,b).r:undefined,CARRIED}
+  return  keep_({hands,step,beams,waits,aim,sent,landed,spill,broken,clear,mind,look,deed,work,leave,pull:(a,b)=>share.pull(tie(a,b)),bond:(a,b)=>tie(a,b)?.hold?tie(a,b).r:undefined,CARRIED},()=>({set:[w],held:[s,FULL,BITE,price,CELL,say,chip,shock,cast,drop,grid,home,L,touch,middle,letBlock,DRAW,r,ties,left,six,coat]}),v_=>{[w]=v_})
 }

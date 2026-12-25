@@ -126,8 +126,9 @@ export function turnOf(reading,forward=[0,0,-1]){
 }
 // Rule: any controller with one button can come in, and one stick and one button are enough to fly and strike.
 // The press that knocked stays the door's until it is let go, and so does the press that left.
+const HITS=['tap','left','right','up']
 export function makeGrip(){
-  const full=makePad();let was=false,door=false,held=[]
+  const full=makePad();let hit=0,was=false,door=false,held=[]
   return {read(pad,inside){
     const b=i=>!!pad?.buttons?.[i]?.pressed,size=v=>Number.isInteger(v?.length)?v.length:0,count=Math.max(0,Math.min(32,size(pad?.buttons))),a=i=>{const v=pad?.axes?.[i];return Number.isFinite(v)&&Math.abs(v)>.18?Math.max(-1,Math.min(1,v)):0}
     let any=false;for(let i=0;i<count;i++)any||=b(i)
@@ -137,7 +138,7 @@ export function makeGrip(){
     const cross=count>15?[b(15)-b(14),b(13)-b(12)]:[0,0],x=a(0)||cross[0],y=a(1)||cross[1]
     if(pad?.mapping==='standard'&&size(pad.axes)>3){
       const g=full.read([{connected:true,axes:[x,y,a(2),a(3)],buttons:Array.from({length:count},(_,i)=>({pressed:b(i)}))}],true)
-      return {...g,stroke:g.stroke&&swipe(g.stroke)}
+      return {...g,leave:g.menu||g.sheet,stroke:g.stroke&&(g.stroke==='next'?HITS[hit++%HITS.length]:swipe(g.stroke))}
     }
     const once=i=>b(i)&&!held[i],out={x,rise:-y,guard:b(1),boost:b(6),leave:once(8)||once(9)}
     if(once(0))out.stroke=Math.abs(x)>.5?x>0?'right':'left':Math.abs(y)>.5?y>0?'down':'up':'tap'
@@ -310,22 +311,25 @@ export function makeEntry(desk,{wait=WAIT}={}){
 
   // Rule: every controller is its own person, known by its place in the browser's own list, never by what it says of itself.
   // Its line is the same line a bot sends, once a frame, and a press is kept until it is taken.
-  function pads(list,{skip=[],forward=null}={}){
+  function pads(list,{skip=[],forward=null,stay=()=>false}={}){
     if(typeof list!=='object'||!list?.[Symbol.iterator])return
     let k=-1;for(const pad of list){k++;if(k>=PADS)break
       const i=k;if(!pad?.connected||skip.includes(i))continue
       const who='pad '+i;if(!grips.has(who))grips.set(who,{grip:makeGrip(),busy:false,stroke:null,power:null})
       const g=grips.get(who),r=g.grip.read(pad,desk.seatOf(who)!==null)
       if(desk.seatOf(who)===null){g.busy=false;g.stroke=g.power=null;if(r.knock)ask(who,'pad');continue}
-      if(r.leave){home(who);continue}
+      if(r.leave&&!stay(i)){home(who);continue}
       g.stroke=r.stroke??g.stroke;g.power=r.power??g.power
-      const t=turnOf({...r,stroke:g.stroke,power:g.power},forward??aim(JSON.parse(desk.look(who)))),busy=t.move.some(Boolean)||t.boost||t.guard||!!t.gather||!!t.stroke||!!t.power
+      const t=turnOf({...r,stroke:g.stroke,power:g.power},(typeof forward==='function'?forward(i,r):forward)??aim(JSON.parse(desk.look(who)))),busy=t.move.some(Boolean)||t.boost||t.guard||!!t.gather||!!t.stroke||!!t.power
       if((busy||g.busy)&&desk.take(who,{seat:desk.seatOf(who),tick:now(),...t}).ok){g.busy=busy;g.stroke=g.power=null}
     }
   }
 
   const holder=ticket=>{for(const [who,q] of waiting)if(q.ticket===ticket)return who;return null}
-  return {hear,scan,mint,pads,burn:code=>codes.delete(tidy(code)),
+  return {hear,scan,mint,pads,
+    // One person on another device, with the turn they already used still used. And somebody who gives the body back.
+    move(from,to){const r=desk.hand(from,to);if(r.ok){const q=inside.get(from);inside.delete(from);inside.set(to,q??{seat:r.seat,by:'pad'});grips.delete(to)}return r},home:who=>desk.seatOf(who)!==null&&home(who),
+burn:code=>codes.delete(tidy(code)),
     open(m='all'){if(!modes.includes(m))throw new TypeError('open to all, or ask first');if(!mode)out.clear();mode=m},
     shut(){mode=null;waiting.clear();codes.clear()},
     clear(){waiting.clear();for(const who of [...inside.keys()])home(who)},

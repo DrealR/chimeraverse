@@ -11,12 +11,38 @@
 <body>
 <canvas id="view" aria-label="Two fighters above a harbour city, each moved by what one side types"></canvas>
 <div id="marks" aria-hidden="true"><div class="tag one" id="tag0"><b>1</b><i></i></div><div class="tag two" id="tag1"><b>2</b><i></i></div></div>
-<p id="line"><span></span></p>
+<details id="here"><summary><span id="local-play">Local practice</span></summary>
+      <p id="where"></p><p>This match runs in this tab. Spectator and stream counts are unknown.</p>
+      <p>Practice lets you switch sides. A selected side stays yours until you let go.</p><button type="button" id="release-seat">Watch only</button></details>
+    <p id="line"><span></span></p>
 <div id="card" role="status"><h1></h1><p></p><div id="pick"><span class="one"><b>1</b><em></em></span><span class="two"><b>2</b><em></em></span></div></div>
-<section class="side one" id="side0"><p class="word"></p><div class="rise" aria-hidden="true"></div><h2><b>1</b><span></span></h2><div class="bar armour"><i></i></div><div class="bar light"><i></i></div><p class="who"></p></section>
-<section class="side two" id="side1"><p class="word"></p><div class="rise" aria-hidden="true"></div><h2><b>2</b><span></span></h2><div class="bar armour"><i></i></div><div class="bar light"><i></i></div><p class="who"></p></section>
-<div id="how"><p></p><form id="say" hidden autocomplete="off"><input id="text" maxlength="80" aria-label="Type 1 or 2, then a move" placeholder="Type 1 or 2, then a move"><button>Send</button></form></div>
-<button id="sound" hidden aria-pressed="false">Sound off</button>
+<section class="side one" id="side0"><button type="button" class="seat" id="seat0" aria-pressed="false" disabled>Play side 1</button><p class="word"></p><div class="rise" aria-hidden="true"></div><h2><b>1</b><span></span></h2><div class="bar armour"><i></i></div><div class="bar light"><i></i></div><p class="who"></p></section>
+<section class="side two" id="side1"><button type="button" class="seat" id="seat1" aria-pressed="false" disabled>Play side 2</button><p class="word"></p><div class="rise" aria-hidden="true"></div><h2><b>2</b><span></span></h2><div class="bar armour"><i></i></div><div class="bar light"><i></i></div><p class="who"></p></section>
+<div id="how"><p></p><form id="say" hidden autocomplete="off"><input id="text" maxlength="220" aria-label="Type 1 or 2, then a move" placeholder="Type 1 or 2, then a move"><button>Send</button></form></div>
+<div id="controls"><button id="sound" hidden type="button" aria-pressed="false">Sound off</button><button id="crisp" hidden type="button" aria-pressed="true">Crisp view</button><button id="rain" hidden type="button" aria-pressed="false">Storm rain</button><button id="beacon-btn" hidden type="button" aria-haspopup="dialog">Light a beacon</button><div id="beacon-hud" hidden><span id="beacon-meta"></span><button id="beacon-clear" type="button">Back to demos</button></div></div>
+<dialog id="beacon-dialog" closedby="any" aria-labelledby="beacon-title">
+  <form id="beacon-form" novalidate>
+    <h2 id="beacon-title">Light a Beacon World (Free)</h2>
+    <p class="b-note">Turn any topic or post into a local fight in this tab. It stays on your device, nothing is read from outside, no name is needed, and private info or links are blocked right here.</p>
+    <div class="b-chips" role="group" aria-label="Quick starter beacons">
+      <button type="button" class="b-chip" data-bpost="Should fighters start on the ground before going all-in across the skyline?" data-bs0="Grounded Start" data-bs1="Instant Max">Grounded vs Max</button>
+      <button type="button" class="b-chip" data-bpost="Should time rewind leave your live body open to hits in Production?" data-bs0="Time Costs Risk" data-bs1="Free Rewind">Time Costs Risk</button>
+      <button type="button" class="b-chip" data-bpost="Does a real rain fight belong across one city block or across the whole planet?" data-bs0="Whole Planet" data-bs1="One Block">Whole-Planet Rain</button>
+    </div>
+    <label class="b-field"><span>Post or topic</span><textarea id="beacon-post" rows="3" maxlength="280" required autofocus aria-describedby="beacon-err" placeholder="Type a question or post to fight over..."></textarea></label>
+    <div class="b-sides">
+      <label class="b-field"><span>Side 1</span><input id="beacon-s0" type="text" maxlength="40" placeholder="Side A"></label>
+      <label class="b-field"><span>Side 2</span><input id="beacon-s1" type="text" maxlength="40" placeholder="Side B"></label>
+    </div>
+    <label class="b-check"><input id="beacon-tag-on" type="checkbox"><span>Show my caller tag (off = Anonymous)</span></label>
+    <label class="b-field" id="beacon-caller-wrap" hidden><span>Caller tag</span><input id="beacon-caller" type="text" maxlength="40" placeholder="Your tag"></label>
+    <p id="beacon-err" role="alert" hidden></p>
+    <div class="b-actions">
+      <button type="button" id="beacon-close">Cancel</button>
+      <button type="submit" id="beacon-go">Open Beacon World</button>
+    </div>
+  </form>
+</dialog>
 <noscript>This game needs JavaScript.</noscript>
 <script type="module" src="../fight/first.mjs"></script>
 <script type="module">import {page} from './page.mjs';page()</script>

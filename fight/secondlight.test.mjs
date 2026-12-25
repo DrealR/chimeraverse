@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';import test from 'node:test'
+import {marks,makeSecondLight} from './secondlight.mjs'
+import {words,NOTES} from './clocklight.mjs'
+const s=(over={})=>({f:[{i:0,clock:1},{i:1,clock:1/3}],...over}),law=(S,walls=[],places=[])=>({all:()=>[{},{}],places:()=>places,load:{held:i=>i?0:S,walls:()=>walls}}),hands=[{hand:[0,0,0]},{hand:[9,0,0]}],at=i=>[i*9,0,0]
+const draw=(S,more={},calm=false)=>{const lines=[],dust=[],show=makeSecondLight({calm});show.draw({glow:(...a)=>lines.push(a),shell(){}},{s:s(),law:law(S,more.walls,more.places),at,puppets:hands,eye:[0,0,-8],unit:1,dt:1/60,time:1,puff:(...a)=>dust.push(a)});return {lines,dust,show}}
+test('one mark for each second, twelve to a ring, the last one only as long as it is full',()=>{assert.equal(marks(0).length,0);assert.equal(marks(4.5).length,5);assert.ok(Math.abs(marks(4.5)[4].full-.5)<1e-9);assert.equal(marks(13)[12].ring,1);assert.equal(marks(30).length,30)})
+test('an empty hand shows nothing, a full one shows a clock',()=>{assert.equal(draw(0).lines.length,0);assert.ok(draw(6).lines.length>=12);for(const l of draw(6).lines)assert.ok(l.flat().every(Number.isFinite))})
+test('lights run from who is slow to the hand that slows them',()=>{const p=[{kind:'slow',by:0,open:1,of:-1}];assert.ok(draw(0,{places:p}).lines.length>=4);assert.ok(draw(0,{places:p},true).lines.length<draw(0,{places:p}).lines.length)})
+test('an old wall is a mark with dust that fades, and whoever stands there is left out',()=>{const w={at:[8,0,0],R:9,S:12,t:.5,way:[1,0,0]},q=draw(0,{walls:[w]});assert.equal(q.show.walls.length,1);assert.equal(q.show.walls[0].who[3],1);assert.equal(draw(0,{walls:[{...w,t:41}]}).show.walls.length,0)})
+test('it says what happened, to who did it',()=>{const you={me:0,mine:true,who:['A','B']};assert.match(words({type:'slow',part:'years',by:0,years:318},you)[0],/320 years/);assert.match(words({type:'slow',part:'open',by:0},you)[0],/loads your next heavy blow/);assert.ok(NOTES.slow.years&&NOTES.slow.push)})

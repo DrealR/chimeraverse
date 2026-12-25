@@ -25,7 +25,7 @@ export function worth(e,s){const who=e?.by??-1,to=s?.f?.[e?.to],by=s?.f?.[who]
     default:return null}
 }
 // share: how much of somebody's bar is left. low: how little of it is one more blow.
-export function makeCrier({full=1,share=f=>left(f,full),low:last=LOW}={}){
+export function makeCrier({full=1,share=f=>left(f,full),low:last=LOW,tell=null}={}){
   let voice=quiet(),eyes=still(),line=null,marks=[],now=0,bars=[],owed=[],heard=[],chased=[-9,-9],leant=false,hot=[],low=new Set,both=''
   const say=(id,who=-1)=>{heard=[...heard,{id,who,at:now}].slice(-24)}
   return {
@@ -48,6 +48,7 @@ export function makeCrier({full=1,share=f=>left(f,full),low:last=LOW}={}){
         const r=watch(eyes,two.map(f=>({x:f.x,v:f.v,charge:(f.charge||0)/4e7,gather:!!(f.gather??f.gathers),thrown:!!(f.thrown||f.down>0||s.f.some(o=>o?.hold?.to===f.i))})),dt);eyes=r.m;for(const e of r.seen){if(e.id==='back')chased[e.who]=now;say(e.id,pair[e.who])}
         pair.forEach((i,k)=>{const h=heat(i)>=HEAT;if(h&&!hot[k])say('hot',i);hot[k]=heat(i)>.2&&(h||hot[k])})}
       const ends=seam?.lines?.map(l=>s.f[l?.id]?.x).filter(good);if(good(seam?.at)&&ends?.length>1){const a=apart(seam.at,ends[0]),b=apart(seam.at,ends[1]),lean=Math.abs(a-b)/(a+b||1);if(lean>LEANS&&!leant)say('lean');leant=lean>LEANS*.6&&(leant||lean>LEANS)}else leant=false
+      if(tell){const q=tell(heard.filter(h=>h.id==='hot'||h.id==='lean'),busy);heard=[];if(!q)return null;line={...q,at:now,secs:max(long(q.say),q.secs)};return line}
       const seen=busy?[]:heard;heard=[];if(!seen.length)return null
       const h=hear(voice,seen,now,id=>LONG[id]??1.2);voice=h.s;if(!h.say)return null
       line={id:h.say.id,say:h.say.say,who:h.say.who,at:now,secs:long(h.say.say)};return line

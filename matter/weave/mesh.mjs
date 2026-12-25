@@ -1,3 +1,5 @@
+import {KINDS as FOLK,cutBag} from '../../fight/flesh/look.mjs'
+import {dollVS} from '../../fight/flesh/doll.mjs'
 // People and broken things are made of triangles. This lays them into the same facts the walls are in,
 // so one light falls on everything. Shapes come from the flesh law and the shard law; nothing here moves them.
 //
@@ -7,12 +9,12 @@ import {helpers,form,lots,PARTS as P} from './shape.mjs'
 import {matter} from './matter.mjs'
 import {glsl as shardWords,makeShards} from '../shard.gl.mjs'
 import {UNITS} from '../../fight/flesh/face.mjs'
-import {fleshVS,fleshFS,paintOf,PAINT} from '../../fight/flesh/look.mjs'
+import {fleshVS,fleshFS,paintOf,PAINT,places as formPlaces} from '../../fight/flesh/look.mjs'
 import {MAT,MATS,SLOTS,slots,stand} from '../../fight/flesh/body.mjs'
 import {makeBodies} from '../../fight/flesh/draw.mjs'
 import {way} from '../../fight/clearing.mjs'
 import {joints,marks} from '../../fight/flesh/sculpt.mjs'
-export const MOST=4,ROWS=256 // people at once, bones each
+export const MOST=10,ROWS=256 // people at once, bones each
 
 const eye=`uniform mat4 uVP;uniform vec3 uOff;uniform vec2 uJit;uniform float uFlip;
 vec4 set(vec3 w){w+=uOff;if(uFlip>0.)w.y=2.*(uOff.y-.35)-w.y;vec4 q=uVP*vec4(w,1.);q.xy-=uJit*q.w;return q;}
@@ -27,17 +29,22 @@ void paint(float t,vec3 n,int kind,int tag,int id,int by,float heat,vec3 c,float
 // Rule: the flesh law says what skin, enamel, gold, cloth and hair are. This takes its words as they stand, up to where its own light begins.
 const cut=(text,from,to)=>{const a=text.indexOf(from),b=text.indexOf(to,a+1);if(a<0||b<0)throw new Error(`flesh/look.mjs no longer has "${a<0?from:to}"`);return text.slice(a,b)}
 export const folkVS=cut(fleshVS,'#version','\nout vec3 vP')+`
-uniform vec2 uJit;out vec3 vP,vL,vN,vT,vR;out vec2 vE;flat out uvec3 vI;
-void main(){vec3 p,n,t,r;body(p,n,t,r);vL=p+uAt;vP=vL+uOff;vN=n;vT=t;vR=r;vE=vec2(aPos.w/8192.,float(aTag.z)/255.);vI=aTag.xyw;
+uniform vec2 uJit;out vec3 vP,vL,vN,vT,vR,vDoll;out vec2 vE;flat out uvec3 vI;
+void main(){vec3 p,n,t,r;body(p,n,t,r);vL=p+uAt;vP=vL+uOff;vN=n;vT=t;vR=r;vE=vec2(aPos.w/8192.,float(aTag.z)/255.);vI=aTag.xyw;vDoll=aTan.xyz*.5+.5;${dollVS({lid:SLOTS.lidUA,eye:SLOTS.eyeA,head:SLOTS.head})}
+
  vec3 w=vP;if(uFlip>0.)w.y=2.*(uOff.y-.35)-w.y;gl_Position=uVP*vec4(w,1.);gl_Position.xy-=uJit*gl_Position.w;}`
 // How a lock lies is one angle about its own facing, kept where the roughness of hair would be.
 export const lie=`vec3 lieX(vec3 n){return normalize(abs(n.y)<.9?cross(n,vec3(0.,1.,0.)):cross(n,vec3(1.,0.,0.)));}
 `
 export const folkFS=(phone=false)=>{const own=fleshFS(phone?'phone':'wide');return head+helpers+oct+back+lie+`
-in vec3 vP,vL,vN,vT,vR;in vec2 vE;flat in uvec3 vI;
-uniform float uFlip,uEmit,uHot,uCharge,uWho;uniform vec3 uHeadAt,uHead,uHue,uEye_;uniform vec4 uPaint[${MATS.length*2}];uniform float uHealth[17],uFeel[${UNITS.length}];
+in vec3 vP,vL,vN,vT,vR,vDoll;in vec2 vE;flat in uvec3 vI;
+uniform vec4 uForm;uniform vec3 uAtom[12];
+float formLoose(int k){return clamp(uForm.x*12.-float(k),0.,1.);}
+void formNear(vec3 r,out int one,out int two,out float gap){float a=1e9,b=1e9;one=two=0;for(int k=0;k<12;k++){float d=distance(r,uAtom[k]);if(d<a){b=a;two=one;a=d;one=k;}else if(d<b){b=d;two=k;}}gap=b-a;}
+uniform float uFlip,uEmit,uHot,uCharge,uWho;uniform vec4 uKin;uniform vec2 uFoot;uniform vec3 uHeadAt,uHead,uHue,uEye_;uniform vec4 uPaint[${MATS.length*2}];uniform float uHealth[17],uFeel[${UNITS.length}];
 `.replace('uEye_','uIn')+cut(own,'float sat(','float sunlit(')+cut(own,'vec3 bend(','// ---- light').replaceAll('uEye','uIn').replaceAll('uGlow','uHot')+`
  float t;look(t);vec3 q=openN(packN(N)),X=lieX(q);if(m==${MAT.hair}u||m==${MAT.brow}u)rough=atan(dot(vT,cross(q,X)),dot(vT,X))/6.2831853+.5;
+ em+=uHue*formGlow*uEmit*(1.-.4*uForm.z);
  paint(t,N,5,int(m),0,uWho<.5?0:1,max(em.r,max(em.g,em.b))*20.,al,rough,metal,ao);}`}
 
 // ---- broken things
@@ -86,7 +93,7 @@ export function makeMeshes(gl,{phone=false,flesh=null}={}){
   gl.bindTexture(gl.TEXTURE_2D,bones);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,ROWS*2,MOST);for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST)
   const row=(p,i)=>{const S=stand(p.kind),n=slots(p.kind),b=p.bones;for(let s=0;s<n;s++){const o=s*8,q=(i*ROWS+s)*8,[x,y,z,w]=[b[o+4],b[o+5],b[o+6],b[o+7]],k=b[o+3],a=S[s*3]*k,c=S[s*3+1]*k,e=S[s*3+2]*k,tx=2*(y*e-z*c),ty=2*(z*a-x*e),tz=2*(x*c-y*a)
       data[q]=b[o]-(a+w*tx+y*tz-z*ty);data[q+1]=b[o+1]-(c+w*ty+z*tx-x*tz);data[q+2]=b[o+2]-(e+w*tz+x*ty-y*tx);data[q+3]=k;data[q+4]=x;data[q+5]=y;data[q+6]=z;data[q+7]=w}}
-  const about=Object.fromEntries(['aster','oro'].map(k=>{const J=joints(k).head,M=marks(k);return [k,{uHeadAt:J,uHead:M.scale,uIn:M.eye,uHue:PAINT[k].light.slice(0,3),uPaint:paintOf(k),uWho:k==='oro'?1:0,uEmit:1}]}))
+  const about=Object.fromEntries(FOLK.map(k=>{const J=joints(k).head,M=marks(k);return [k,{uHeadAt:J,uHead:M.scale,uIn:M.eye,uHue:PAINT[k].light.slice(0,3),uAtom:formPlaces(joints(k)),uPaint:paintOf(k),...cutBag(k),uEmit:1}]}))
   const shards=makeShards(gl,phone?{pieces:6000,vertices:160000,blocks:2560}:{})
   const self={shards,bones,about,get people(){return people},get grown(){return bodies.grown},ready:kind=>!!bodies.near(kind,2),ask:bodies.ask,
     begin(){people=[]},
@@ -94,7 +101,7 @@ export function makeMeshes(gl,{phone=false,flesh=null}={}){
     put(p){if(people.length>=MOST)return;row(p,people.length);people.push({kind:p.kind,i:p.index,at:[...p.at],glow:p.glow,alarm:p.alarm,charge:Math.min(1,Math.max(0,p.charge||0)),feel:Float32Array.from(p.rig.face.units),health:Float32Array.from(p.health),row:people.length})},
     ship(eye,px){gl.activeTexture(gl.TEXTURE0);if(people.length){gl.bindTexture(gl.TEXTURE_2D,bones);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,ROWS*2,people.length,gl.RGBA,gl.FLOAT,data,0)}
       for(const p of people){const d=Math.hypot(...p.at.map((v,k)=>v-eye[k])),want=(d*px<.0042&&!phone?0:d*px<.024?1:2);p.level=want;for(let l=2;l>=want;l--)bodies.ask(p.kind,l)}},
-    draw(use,prog,...bags){let tri=0;for(const p of people){const m=best(p.kind,p.level??1);if(!m)continue;use(prog,...bags,about[p.kind],{uBones:bones,uRow:p.row,uAt:p.at,uHot:Math.min(1,p.glow+p.alarm*.3),uCharge:p.charge,uFeel:p.feel,uHealth:p.health});gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.all,m.type,0);tri+=m.triangles}gl.bindVertexArray(null);return tri}}
+    draw(use,prog,...bags){let tri=0;for(const p of people){const m=best(p.kind,p.level??1);if(!m)continue;use(prog,...bags,about[p.kind],{uBones:bones,uRow:p.row,uAt:p.at,uHot:Math.min(1,p.glow+p.alarm*.3),uCharge:p.charge,uFeel:p.feel,uForm:self.form?.[p.kind]??[0,0,0,0],uHealth:p.health});gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.all,m.type,0);tri+=m.triangles}gl.bindVertexArray(null);return tri}}
   return self
 }
 void SLOTS

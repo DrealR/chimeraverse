@@ -84,7 +84,7 @@ test('whoever is losing a clash is driven back by it, the winner holds their gro
   const [win,lose]=run(1.7,.2),even=run(1,1),turned=run(.2,1.7)
   assert.ok(lose>5&&lose<40,`driven back ${lose} m`);assert.ok(Math.abs(win)<2,`winner moved ${win} m`);assert.ok(even.every(v=>Math.abs(v)<2),String(even));assert.ok(turned[0]>5&&Math.abs(turned[1])<2,String(turned))
 })
-// Reemy: the beam drives you back, and the one at the bottom loses. So being driven is losing, and never a way out.
+// The beam drives you back, and the one at the bottom loses. So being driven is losing, and never a way out.
 const clash=(gap,lean,has,more={},each=()=>{})=>{
   const a=arena({seed:5,minds:[false,false],whole:true,...more});a.s.f.forEach((f,i)=>{f.x=[i?gap/2:-gap/2,150,0];f.charge=has[i]})
   for(let i=0;i<3600;i++){a.step(i?[{...rest,lean:lean[0]},{...rest,lean:lean[1]}]:[beam,beam]);const q=a.s.seams[0];if(q?.gone)return {side:q.it.s.over.side,how:q.it.s.over.how,time:q.it.s.over.time};if(q)each(a,q)}

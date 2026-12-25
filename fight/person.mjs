@@ -7,10 +7,17 @@ import {STEP} from './arena.mjs'
 import {DRAW} from './clashes.mjs'
 import {SLOTS} from './flesh/body.mjs'
 import {BONE} from './flesh/rig.mjs'
+import {cups,dimmed} from './pour.page.mjs'
 import {marks} from './flesh/sculpt.mjs'
 import * as Beat from './beat.mjs'
 import {dress,arms} from './fallen.mjs'
 import {heft} from './things.mjs'
+import {makeFlow} from './flow.mjs'
+import {makeKneel} from './liftoff.pose.mjs'
+import {makeRun} from './run.mjs'
+import {BONES,rest} from './pose.mjs'
+import {OPEN} from './flesh/kin.mjs'
+const CLIMB=60 // Reading: m/s of wind a body feels between two worlds, where the sky travels with it and its own speed says nothing
 // Reading: how much of a master each fighter is drawn as. Nothing in the fight measures a player's skill yet, so both are drawn
 // alike, a new pose every 5 steps, 24 a second. When the fight has such a number it goes in here.
 export const MASTERY=1
@@ -32,33 +39,46 @@ export function bears(s,i){
   const hand=k=>p.map((v,n)=>v+right[n]/l*k);return {a:hand(-.85),b:hand(.85),load:Math.min(1,Math.max(.12,heft(q.mass))+.25*Math.min(1,f.hold.force/16e5))}
 }
 // grip: the free hand stays on what it holds. Off unless asked for.
-export function makePerson(i,full,{calm=false,mastery=MASTERY,grip=false}={}){
+export function makePerson(i,full,{calm=false,mastery=MASTERY,grip=false,kind,flow:flowing=true,run:running=true}={}){
   let wish=null,wished=0 // a place the free hand goes to for a moment, though it holds nothing yet
-  const p=makePuppet(i,full),off=makeLoose(full),clock=Beat.clock(),trail=Beat.ribbon(),{pose,rig}=p,head={at:[0,0,0],q:[0,0,0,1],up:marks(p.kind).eye[1],own:true},held={bone:Float64Array.from(pose.bone),hand:[0,0,0],tip:[0,0,0]},shape={}
-  let fresh=true,owed=0,bearing=false
+  const p=makePuppet(i,full,kind),off=makeLoose(full),clock=Beat.clock(),trail=Beat.ribbon(),{pose,rig}=p,head={at:[0,0,0],q:[0,0,0,1],up:marks(p.kind).eye[1],own:true},held={bone:Float64Array.from(pose.bone),hand:[0,0,0],tip:[0,0,0]},shape={},open=OPEN.includes(p.kind)
+  // One slow wave through the whole body, laid over its true pose (flow.mjs). `flow:false` leaves the pose as it is.
+  const flow=flowing?makeFlow(Object.fromEntries(Object.entries(rest(p.kind)).map(([b,r])=>[b,r.at])),{seed:i+1,name:p.kind,calm,armed:[false,!open]}):null
+  // On its feet: strides, the lean, the arms, and feet that stay where they stand (run.mjs). Laid over the wave.
+  const walks=flowing&&running?makeRun(Object.fromEntries(Object.entries(rest(p.kind)).map(([b,r])=>[b,r.at])),{kind:p.kind,calm,armed:[false,!open]}):null
+  // Knees that load, a body that goes, one knee and one hand on the ground (liftoff.pose.mjs). Laid over the run.
+  const kneels=walks?makeKneel(Object.fromEntries(Object.entries(rest(p.kind)).map(([b,r])=>[b,r.at])),{calm,armed:[false,!open]}):null
+  let fresh=true,owed=0,bearing=false,drawn=0
   const cut=()=>Object.assign(clock,Beat.clock())
-  return Object.assign(p,{clock,cut,holds:off.holds,head, // head: where the eyes are, for the light they throw (eyes.mjs)
+  return Object.assign(p,{clock,cut,holds:off.holds,steps:walks?.steps,walks,head, // head: where the eyes are, for the light they throw (eyes.mjs)
     // After each step of the law. True when the pose is new.
     reach(at,seconds=.28){wish=at;wished=seconds},
-    follow(s,i,input,foe=s.f[1-i]){
-      const f=s.f[i],dt=STEP*s.pace;const lift=bears(s,i);let at=grip&&!lift?gripOf(s,i):null;bearing=!!lift;if(wished>0){wished-=dt;at??=wish}pose.step(f,{dt,foe,glowing:mood(f).glowing,brace:bracing(f),...(at?{reach:{a:at}}:null),...(f.arms?arms(s,f):null),...(lift?{reach:{a:lift.a,b:lift.b},load:lift.load}:null)});owed+=dt;trail.put(s.tick,pose.hand,pose.tip)
-      const now=Beat.follow(clock,s,i,{mastery,input,turn:[...pose.q]});if(!now&&!calm)return false
-      held.bone.set(pose.bone);for(let k=0;k<3;k++){held.hand[k]=pose.hand[k];held.tip[k]=pose.tip[k]}fresh=true;return true
+    follow(s,i,input,foe=s.f.length>2?s.f[s.f[i].target]??null:s.f[1-i]){
+      const f=s.f[i],dt=STEP*s.pace;const lift=bears(s,i)??cups(f);let at=grip&&!lift?gripOf(s,i):null;bearing=!!lift;if(wished>0){wished-=dt;at??=wish}pose.step(f,{dt,foe,glowing:mood(f).glowing,brace:bracing(f),...(at?{reach:{a:at}}:null),...(f.arms?arms(s,f):null),...(lift?{reach:{a:lift.a,b:lift.b},load:lift.load}:null)});owed+=dt
+      let now_=pose;if(flow){const a=f.arms;flow.step(f,{tick:s.tick,dt,of:s,busy:!!at||!!lift||a?.calls>=0,stream:s.aloft?CLIMB:0});now_=flow.lay(pose.bone,pose.q,{left:!!a&&a.holds[1]>=0,...(a?{armed:[a.holds[1]>=0,a.holds[0]>=0]}:null)})}
+      if(walks){const a=f.arms,left=!!a&&a.holds[1]>=0;walks.step(f,{tick:s.tick,dt,of:s,bones:now_.bone,q:pose.q,foe,busy:!!at||!!lift,left,...(a?{armed:[a.holds[1]>=0,a.holds[0]>=0]}:null)});now_=walks.lay(now_,{left});if(!at&&!lift){kneels.step(f,{tick:s.tick,dt,of:s});now_=kneels.lay(now_,pose.q,{left,...(a?{armed:[a.holds[1]>=0,a.holds[0]>=0]}:null)})}else kneels.look.on=false}
+      trail.put(s.tick,now_.hand,now_.tip)
+      const now=Beat.follow(clock,s,i,{mastery,input,turn:[...pose.q]})
+      // Rule: a blow, a guard and a run are held between beats. Flying is not: water does not tick. The clock counts on all the same, and the answer is still whether it struck.
+      const streams=!!flow&&clock.kind==='fly'&&!f.onFoot;if(!now&&!calm&&!streams&&!walks?.look.on&&!kneels?.look.on)return false // a run neither: between two beats the ground goes on under a foot that stands
+      held.bone.set(now_.bone);for(let k=0;k<3;k++){held.hand[k]=now_.hand[k];held.tip[k]=now_.tip[k]}if(flow){held.fingers=flow.look.fingers;held.toes=flow.look.toes};held.legs=walks?.look.legs??0;if(walks?.look.on&&now_.look){held.toes=now_.look.toes;held.fingers=now_.look.fingers}
+      fresh=true;drawn=s.tick;return now||calm
     },
     // Once a picture, at the place the picture has for the body.
     draw(view,f,x,{dt=0,time=0,foe=null}={}){
       Object.assign(shape,f);shape.x=x;const m=mood(f),pieces=off.step(shape)
+      if(walks?.look.on){walks.fit(held.bone,x);kneels.fit(held.bone)}
       if(fresh)rig.step(held,shape,{dt:owed,time,foe,full,pieces,...(bearing?{stow:1}:null)});else rig.wear(held.bone,shape,{time,full,pieces})
       if(fresh){fresh=false;owed=0}
       if(f.arms)p.wields=dress(rig,f)
       for(let k=0;k<3;k++){p.hand[k]=x[k]+held.hand[k];p.tip[k]=x[k]+held.tip[k];p.at[k]=x[k]}
       const h=SLOTS.head*BONE,g=SLOTS.knuckleA*BONE;for(let k=0;k<3;k++)p.palm[k]=rig.bones[g+k];for(let k=0;k<3;k++)head.at[k]=x[k]+rig.bones[h+k];for(let k=0;k<4;k++)head.q[k]=rig.bones[h+4+k]
-      p.fill(f,dt);p.glow=m.glowing;p.alarm=m.alarm;view?.flesh?.put?.(p)
+      p.fill(dimmed(f),dt);p.glow=m.glowing;p.alarm=m.alarm;view?.flesh?.put?.(p)
     },
     // The light a blade leaves between two drawn poses, along the way it truly went. Places are from the body. `k` is how bright, 0 to 1.
     smear(){
       if(clock.tick<0)return [];const l=Beat.look(clock,calm);if(!l.smear)return []
-      const way=trail.along(l.smear.from,l.smear.to),out=[],lay=(points,wide,short,sort)=>{const all=[...Beat.stitch(points,wide,short)];all.forEach((s,i)=>{const t=(i+1)/all.length // 1 where the blade is now, and thinner and fainter the longer ago it was there
+      const way=trail.along(l.smear.from,flow&&clock.kind==='fly'&&drawn>l.smear.to+1?drawn:l.smear.to),out=[],lay=(points,wide,short,sort)=>{const all=[...Beat.stitch(points,wide,short)];all.forEach((s,i)=>{const t=(i+1)/all.length // 1 where the blade is now, and thinner and fainter the longer ago it was there
         out.push({a:s.a,b:s.b,wide:wide*(.22+.78*t),sort,k:s.k*l.smear.ink*t*t})})}
       lay(way.map(w=>w.tip),.24,.7,4);lay(way.map(w=>w.hand.map((v,k)=>v+(w.tip[k]-v)*.55)),.6,.3,0);return out
     }})

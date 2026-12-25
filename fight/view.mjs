@@ -1,9 +1,15 @@
+import {heartTurned,sky as sky_} from './turnback.mjs'
+import {paint as dragonPaint} from './dragon/draw.mjs'
 // Draws the state it is given and decides nothing. If a block moves on screen,
 // it moved in the law first.
+import {planetOf,alongWith,litSea} from './planet/planet.glsl.mjs'
 import {quadVS,skyFS,layFS,faceVS,cubeVS,cellFS,airVS,airFS,shellVS,shellFS,sheetVS,sheetFS,downFS,longFS,passFS,upFS,lastFS,airAlong} from './light.mjs'
+import {look as clearLook,through as clearThrough} from './clear.mjs'
 import {makePassing} from './passing.mjs'
 import {X,Y,Z,paints,coats,wears,PAINTS} from './city.mjs'
 import {worlds,heart,height,shadow4,cell24} from './voyage.mjs'
+import {seen as layerSeen} from './layers.mjs'
+import {gate} from './layers.gate.mjs'
 import {dice} from './build.mjs'
 import {makePaint,openEdges} from './paint.mjs'
 import {growOutdoors,dawn,touch,feed,settle} from './outdoors.mjs'
@@ -20,7 +26,15 @@ export const look=(()=>{
   add(P.cedarDark,[.15,.080,.045],.12,[0,0,0],2);add(P.cedarRed,[.46,.085,.045],.35,[0,0,0],2);add(P.paperDim,[.60,.52,.40],.05,[.12,.075,.035],3);add(P.paperLit,[.62,.5,.34],.05,[1.75,1.02,.42],3);add(P.lantern,[.7,.2,.06],.1,[5.2,1.7,.42],0)
   add(P.bronze,[.52,.30,.12],.85,[0,0,0],4);add(P.patina,[.17,.40,.33],.55,[0,0,0],4);add(P.bell,[.85,.58,.22],.95,[0,0,0],4);add(P.stone,[.40,.37,.34],.08,[0,0,0],5);add(P.sand,[.60,.49,.36],.06,[0,0,0],5);add(P.slot,[.3,.2,.12],.1,[1.8,.95,.36],3);add(P.pier,[.17,.18,.20],.30,[0,0,0],5)
   add(P.steel,[.33,.36,.41],.85,[0,0,0],4);add(P.slab,[.15,.17,.21],.45,[0,0,0],4);add(P.screen,[.03,.03,.05],.8,[.55,1.5,2.4],6);add(P.beacon,[.4,.05,.03],.3,[9,.8,.4],7);add(P.strip,[.25,.3,.35],.5,[.85,1.35,1.9],1)
-  add(coats.eyes.plate,[.009,.011,.014],.2) // the plate the eyes sit on: soot
+  // Reserved local form materials. Body flag 8 keeps the city wall
+    // shader from reinterpreting their material indices as harbour blocks.
+    add(72,[.39,.076,.015],.07,[.15,.017,.001])
+    add(73,[.93,.34,.048],.08,[.46,.093,.007])
+    add(74,[.84,.012,.008],.12,[.58,.004,.001])
+    add(75,[.018,.34,.026],.08,[.01,.12,.002])
+    add(76,[.98,.55,.064],.15,[.62,.28,.014])
+    add(77,[1,.69,.17],.12,[.72,.41,.048])
+    add(coats.eyes.plate,[.009,.011,.014],.2) // the plate the eyes sit on: soot
   add(aster.main,[.10,.42,.46],.8);add(aster.trim,[.86,.62,.22],.9);add(aster.light,[.02,.10,.12],.3,[.55,2.6,2.9]);add(aster.pale,[.92,.90,.84],.5) // Aster: teal, gold, light, white
   add(oro.main,[.46,.045,.075],.8);add(oro.trim,[.90,.58,.20],.9);add(oro.light,[.14,.03,.02],.3,[3.4,.95,.35]);add(oro.dark,[.16,.12,.14],.6) // Oro: crimson, gold, light, dark
   add(chai.main,[.23,.13,.40],.55);add(chai.trim,[.80,.72,.86],.85);add(chai.light,[.08,.03,.14],.3,[1.9,.75,3.3]);add(chai.deep,[.17,.16,.20],.25,[0,0,0],5) // Chai: violet, silver, light, stone
@@ -51,7 +65,7 @@ export function facesOf(cells,cx,cy,cz,out,edges=false){ // the faces of one chu
 // Each piece says what comes next; `pending` means the card is still busy and there is nothing to do but wait.
 export function makeView(canvas,options={}){const made=setUp(canvas,options);return options.sliced?made:whole(made)}
 function* setUp(canvas,{phone=false,scale=1,sliced=false,paint:tier=phone?'phone':'full',dials={}}){
-  const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});if(!gl)throw new Error('This picture needs WebGL2.')
+  const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});if(!gl)throw new Error('This picture needs WebGL2.');const world_=gate(gl)
   if(!gl.getExtension('EXT_color_buffer_float')&&!gl.getExtension('EXT_color_buffer_half_float'))throw new Error('This device cannot hold bright light (no float colour).')
   gl.getExtension('OES_texture_float_linear');if(sliced)yield 'context'
   const programs=[],make=(vs,fs,name)=>{const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);gl.attachShader(p,h)}gl.linkProgram(p);const o={p,name,u:null};programs.push(o);return o}
@@ -78,7 +92,7 @@ function* setUp(canvas,{phone=false,scale=1,sliced=false,paint:tier=phone?'phone
   let W=0,H=0,T=null
   let spread=0;for(let k=0;k<(phone?5:6);k++)spread+=Math.pow(.78,k);spread=1/spread // the blur is several sizes added up. This makes it as bright as what went in
   function size(){
-    const dpr=min(globalThis.devicePixelRatio||1,phone?1.6:2),cap=phone?1.15e6:2.5e6;let w=canvas.clientWidth*dpr*scale,h=canvas.clientHeight*dpr*scale;const k=min(1,sqrt(cap/max(1,w*h)));w=max(2,floor(w*k));h=max(2,floor(h*k));if(T&&w===W&&h===H&&canvas.width===w&&canvas.height===h)return
+    const dpr=min(globalThis.devicePixelRatio||1,phone?1.6:2),cap=(phone?1.15e6:2.5e6)*part;let w=canvas.clientWidth*dpr*scale,h=canvas.clientHeight*dpr*scale;const k=min(1,sqrt(cap/max(1,w*h)));w=max(2,floor(w*k));h=max(2,floor(h*k));if(T&&w===W&&h===H&&canvas.width===w&&canvas.height===h)return
     if(T){for(const t of T.all)gl.deleteTexture(t);for(const f of T.frames)gl.deleteFramebuffer(f);for(const b of T.boxes)gl.deleteRenderbuffer(b)}
     W=canvas.width=w;H=canvas.height=h;const all=[],frames=[],boxes=[],T2=(w,h,d)=>{const t=d?tex(w,h,gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null,gl.NEAREST):tex(w,h,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT);all.push(t);return t},F=(a,b)=>{const f=frameOf(a,b);frames.push(f);return f}
     const sky=T2(w,h),flat=T2(w,h),deep=T2(w,h,1),mw=w>>1,mh=h>>1,mir=T2(mw,mh),mirD=T2(mw,mh,1),bloom=[];for(let i=0,a=w>>1,b=h>>1;i<(phone?5:6);i++,a>>=1,b>>=1){const t=T2(max(1,a),max(1,b));bloom.push({t,f:F(t),w:max(1,a),h:max(1,b)})}
@@ -105,17 +119,23 @@ function* setUp(canvas,{phone=false,scale=1,sliced=false,paint:tier=phone?'phone
   function glow(a,b,w,kind,r,g,l,o=0){if(airs>=AIRS)return;const j=airs++*12;af[j]=a[0];af[j+1]=a[1];af[j+2]=a[2];af[j+3]=w;af[j+4]=b[0];af[j+5]=b[1];af[j+6]=b[2];af[j+7]=kind;af[j+8]=r;af[j+9]=g;af[j+10]=l;af[j+11]=o}
   const shells=[],sheets_=[],perspective=(fov,asp)=>{const b=1/tan(fov/2),a=b/asp;return {a,b,m:[a,0,0,0,0,b,0,0,0,0,-1,-1,0,0,-2*N,0]}},mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o}
   let was=null,wasEye=null,wasAt=null,over=null
+  // Two pictures of one moment (two.page.mjs): each has its own frames and its own last look. part: how much of the usual number of dots one of them may have.
+  const twins=[null,null];let twin=0,part=1
+  function lose(){const k=twins[1-twin];twins[1-twin]=null;if(!k)return;k.looks.drop();if(k.over&&k.over.f!==k.T?.flatF)gl.deleteFramebuffer(k.over.f);if(k.T){for(const t of k.T.all)gl.deleteTexture(t);for(const f of k.T.frames)gl.deleteFramebuffer(f);for(const b of k.T.boxes)gl.deleteRenderbuffer(b)}}
+  function picture(n){if(n===twin)return;twins[twin]={W,H,T,was,wasEye,wasAt,over,looks,project:view.project,light:view.light};const k=twins[twin=n];twins[n]=null
+    if(k){({W,H,T,was,wasEye,wasAt,over,looks}=k);view.project=k.project;view.light=k.light}else{W=H=0;T=was=wasEye=wasAt=over=null;looks=makePassing(gl,{long:S.long,pass:S.pass,tex,frameOf,use,quad})}}
+  function share(k){part=k;if(k===1){picture(0);lose()}}
   // The walls that rush past. One long look for both pictures too.
-  const looks=makePassing(gl,{long:S.long,pass:S.pass,tex,frameOf,use,quad}),passing=o=>{now=null;looks.draw(o);now=null}
+  let looks=makePassing(gl,{long:S.long,pass:S.pass,tex,frameOf,use,quad}),passing=o=>{now=null;looks.draw(o);now=null}
   const view={gl,paint,outdoors:out,passing,lens:W_.lastFS,look,glow,cube,mark,work,dawn,feed,settle:grid=>settle(grid,out.step),get size(){return [W,H]},get faces(){return sheets},project:null,light:null,stats:{},
     shell(at,size,color,strength,cone=0,axis=[0,1,0]){if(shells.length<14)shells.push({at,size,color,strength,cone,axis})},
     sheet(q){if(sheets_.length<6)sheets_.push(q)}, // where two beams meet: {at,axis,lean,wide,open,fold,light,one,two}, one and two the light of the two sides
-    begin(){cubes=0;airs=0;shells.length=sheets_.length=0;view.flesh?.begin()},setScale(s){scale=s},get scale(){return scale},
+    begin(){cubes=0;airs=0;shells.length=sheets_.length=0;view.flesh?.begin()},setScale(s){scale=s},picture,share,get scale(){return scale},
     // eye: metres in the universe. city: which world's blocks to draw, or -1. folk: where bodies are, from `base`. air: the clock the smoke and the waves keep.
-    draw({eye,f,r,door=null,roll=0,fov,time,city=-1,grid=null,base=null,lamps=[],waves=[],wells=[],dust=[],go=[0,0,1],beta=0,blur=1,kick=0,dim=1,expo=1,cut=false,see=[],tints=hues,folk=see.map(v=>v.at),air:clock=time,rain=0,calm=false}){
-      size();const asp=W/H,P=perspective(fov,asp),u0=cross(r,f),c=cos(roll),s=sin(roll),R=r.map((x,k)=>x*c+u0[k]*s),U=u0.map((x,k)=>x*c-r[k]*s)
+    draw({eye,f,r,door=null,roll=0,fov,time,city=-1,grid=null,base=null,lamps=[],waves=[],wells=[],dust=[],go=[0,0,1],beta=0,blur=1,kick=0,dim=1,expo=1,cut=false,see=[],tints=hues,folk=see.map(v=>v.at),air:clock=time,rain=0,calm=false,crisp=false,inside=false}){
+      size();const level_=inside&&city>=0&&worlds[city]?layerSeen(worlds[city],eye):null,eyeT=alongWith(level_?level_.eye:eye,worlds);world_.set(level_?level_.bend:0,level_?.mid);now=null;const asp=W/H,P=perspective(fov,asp),u0=cross(r,f),c=cos(roll),s=sin(roll),R=r.map((x,k)=>x*c+u0[k]*s),U=u0.map((x,k)=>x*c-r[k]*s)
       const V=[R[0],U[0],-f[0],0,R[1],U[1],-f[1],0,R[2],U[2],-f[2],0,0,0,0,1],VP=mul(P.m,V),pix=2/P.b/H
-      const order=[0,1,2].sort((a,b)=>height(worlds[b],eye)-height(worlds[a],eye)),near=worlds[order[2]],hn=max(.6,height(near,eye)),hv=sub(heart.at,eye),sun=unit(hv),air=exp(-hn/(near.air*.2)),upn=unit(sub(eye,near.at))
+      const order=[0,1,2,3].sort((a,b)=>height(worlds[b],eyeT)-height(worlds[a],eyeT)),near=worlds[order[3]],hn=max(.6,height(near,eyeT)),heartT=sky_.heart=heartTurned(heart,eyeT,near.at,sky_.turn),hv=sub(heartT.at,eyeT),home_=v=>level_?level_.home(v):v,out_=v=>level_?level_.out(v):v,sun=home_(unit(hv)),air=exp(-hn/(near.air*.2)),upn=home_(unit(sub(eyeT,near.at)))
       // turn the light into the near world's own up, then ask its air
       const tilt=d=>{const y=dot(d,upn),h=sqrt(max(0,1-y*y));return [h,y,0]},sm=dot(sun,upn),sl=[sqrt(max(0,1-sm*sm)),sm,0],ask=d=>airAlong(near,hn,d,sl),low=.05
       const zen=ask([0,1,0]),horA=ask([sqrt(1-low*low),low,0]),horB=ask([-sqrt(1-low*low),low,0]),gnd=near.sea.map((x,k)=>(x*1.4+zen[k]*.12)*max(.05,min(1,sm*2+.4))),lit=max(0,min(1,(sm+.1)/.32)),warm=max(0,min(1,(sm-.05)/.7)),sunCol=mix(near.glow,[1,.94,.84],warm*warm*(3-2*warm)).map(x=>x*3.3*lit)
@@ -125,55 +145,61 @@ function* setUp(canvas,{phone=false,scale=1,sliced=false,paint:tier=phone?'phone
       ;[...lamps].sort((a,b)=>b.power-a.power).slice(0,8).forEach((l,i)=>{lampA.set([...l.at,l.power],i*4);lampF.set([l.at[0]+by[0],l.at[1]+by[1],l.at[2]+by[2],l.power],i*4);lampC.set(l.color,i*3)})
       // What the camera lets in, measured in the light that really falls there.
       const local=off.map(v=>-v),sky={sun,sunColor:sunCol,zenith:zen,toward:horA,away:horB,ground:gnd};apart_=apart
-      const gain=expo*out.begin({grid,world:city,show,apart,eye:local,f,r,fov,aspect:asp,folk,cut,time,sky}),airy=show&&near===Ww&&out.airy;now=null // airy: the air will be drawn, and it needs to know which pixels are the drawn sea
+      const gain=expo*out.begin({grid,world:city,show,apart,eye:local,f,r,fov,aspect:asp,folk,cut,time,sky}),airy=show&&near===Ww&&out.airy&&(inside||off[1]<=0);now=null // airy: the air will be drawn, and it needs to know which pixels are the drawn sea
       const SKIN={uEmit:1,day:(program,flip)=>out.bind(program,{apart,flip})} // a person's skin takes the light the walls take
       const list=show?sheet(grid).chunks.filter(c=>c.n):[]
-      const seen=(m,flip)=>list.filter(k=>{const x=(k.x*CH+8-72)*2+off[0],y0=(k.y*CH+8)*2+off[1],z=(k.z*CH+8-72)*2+off[2],y=flip?2*(off[1]-.35)-y0:y0,w=m[3]*x+m[7]*y+m[11]*z+m[15],a=m[0]*x+m[4]*y+m[8]*z+m[12],b=m[1]*x+m[5]*y+m[9]*z+m[13],e=29;return w>-e&&abs(a)<max(w,0)+e*(P.a+1)*1.05&&abs(b)<max(w,0)+e*(P.b+1)*1.05})
+      const seen=(m,flip)=>list.filter(k=>{const x=(k.x*CH+8-72)*2+off[0],y0=(k.y*CH+8)*2+off[1],z=(k.z*CH+8-72)*2+off[2],y=(flip?2*(off[1]-.35)-y0:y0)-world_.drop(x,z),w=m[3]*x+m[7]*y+m[11]*z+m[15],a=m[0]*x+m[4]*y+m[8]*z+m[12],b=m[1]*x+m[5]*y+m[9]*z+m[13],e=29;return w>-e&&abs(a)<max(w,0)+e*(P.a+1)*1.05&&abs(b)<max(w,0)+e*(P.b+1)*1.05})
       gl.bindBuffer(gl.ARRAY_BUFFER,cubeBuf);if(cubes)gl.bufferSubData(gl.ARRAY_BUFFER,0,cf,0,cubes*9);gl.bindBuffer(gl.ARRAY_BUFFER,airBuf);if(airs)gl.bufferSubData(gl.ARRAY_BUFFER,0,af,0,airs*12)
       const faces=ls=>{for(const k of ls){gl.bindVertexArray(k.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,k.n)}},boxes=()=>{if(cubes){gl.bindVertexArray(cubeVao);gl.drawArraysInstanced(gl.TRIANGLES,0,36,cubes)}}
       gl.disable(gl.BLEND);gl.depthFunc(gl.LEQUAL);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);if(view.flesh){view.flesh.shade(E);now=null} // the people (flesh.mjs), when a page has them
       const seeA=new Float32Array(8),seeC=new Float32Array(6);see.slice(0,2).forEach((v,i)=>{seeA.set([v.at[0]+offB[0],v.at[1]+offB[1],v.at[2]+offB[2],v.r],i*4);seeC.set(v.color,i*3)})
       const C={...E,...paint.cell(pix),uMat:matTex,uNoise:noiseTex,uLamp:lampF,uLampC:lampC,uT:time,uSee:seeA,uSeeC:seeC}
-      const skin=view.smooth?{grid:show?grid:null,world:city,eye:local,VP,off,a:P.a,b:P.b,bag:C,from:offB,mat:matTex,tint:D.uTint,apart,day:(program,flip,apart)=>out.bind(program,{apart,flip})}:null;if(skin){view.smooth.prepare(skin);now=null} // ?city=smooth: the walls have a skin (../city/join)
+      const skin=view.smooth?{grid:show?grid:null,world:city,eye:local,VP,off,a:P.a,b:P.b,bag:C,from:offB,mat:matTex,tint:D.uTint,apart,pic:T.sky,size:[W,H],day:(program,flip,apart)=>out.bind(program,{apart,flip})}:null;if(skin){view.smooth.prepare(skin);now=null} // ?city=smooth: the walls have a skin (../city/join)
       // the city, upside down, for the water
       const refl=show&&far<900&&off[1]<0?max(0,1-(-off[1]-300)/500):0
-      if(refl>0){gl.bindFramebuffer(gl.FRAMEBUFFER,T.mirF);gl.viewport(0,0,T.mw,T.mh);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.frontFace(gl.CW);flat_=true;const worn=skin&&view.smooth.draw('mirror',skin);if(skin)now=null;if(!worn){use(S.face,C,D,{uFlip:1});faces(seen(VP,true))}if(!apart){use(S.cube,C,D,{uFlip:1});boxes();view.flesh?.draw('mirror',C,D,SKIN);now=null}flat_=false;gl.frontFace(gl.CCW)}
+      if(refl>0){gl.bindFramebuffer(gl.FRAMEBUFFER,T.mirF);gl.viewport(0,0,T.mw,T.mh);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.frontFace(gl.CW);flat_=true;const worn=skin&&view.smooth.draw('mirror',skin);if(skin)now=null;if(!worn){use(S.face,C,D,{uFlip:1});faces(seen(VP,true))}if(!apart){use(S.cube,C,D,{uFlip:1});boxes();view.flesh?.draw('mirror',C,D,SKIN);now=null;dragonPaint(gl,'mirror',{VP,off:offB,sky:E,pix});now=null}flat_=false;gl.frontFace(gl.CCW)}
       // the universe
       gl.bindFramebuffer(gl.FRAMEBUFFER,T.skyF);gl.viewport(0,0,W,H);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE)
-      const ws=order.map(i=>worlds[i]),cs=ws.map(w=>sub(w.at,eye));gl.activeTexture(gl.TEXTURE0)
+      const ws=order.map(i=>worlds[i]),cs=ws.map(w=>sub(w.at,eyeT));gl.activeTexture(gl.TEXTURE0)
       const ring=[.36,.90,.24],rl=hypot(...ring),wv=new Float32Array(16),wa=new Float32Array(4);waves.slice(-4).forEach((v,i)=>{wv.set([...v.at,v.r],i*4);wa[i]=v.a})
-      use(S.sky,E,{uF:f,uR:R.map(x=>x/P.a),uU:U.map(x=>x/P.b),uC:cs.flat(),uW:ws.flatMap(w=>[w.R,max(.6,height(w,eye)),w.air,w.cloud]),uSky:ws.flatMap(w=>w.sky),uGl:ws.flatMap(w=>w.glow),uSea:ws.flatMap(w=>w.sea),uLand:ws.flatMap(w=>w.land),uSunAt:ws.flatMap(w=>unit(sub(heart.at,hypot(...sub(eye,w.top))<w.R?eye:w.top))),uHeart:hv,uRingN:ring.map(x=>x/rl),uPole:new Array(9).fill(0),uRingOn:ws.map(w=>w.ring?1:0),uFar:ws.map(w=>w===Ww&&show?max(0,min(1,(far-7000)/7000)):1),uT:time,uPix:pix,uRefl:refl,uStar:1,uNear:2,uRes:[W,H],uNoise:noiseTex,uMirror:T.mir,uWave:wv,uWaveA:wa});quad()
+      use(S.sky,E,{uSun:unit(hv),uF:out_(f),uR:out_(R).map(x=>x/P.a),uU:out_(U).map(x=>x/P.b),uC:cs.flat(),uW:ws.flatMap(w=>[w.R,max(.6,height(w,eyeT)),w.air,w.cloud]),uSky:ws.flatMap(w=>w.sky),uGl:ws.flatMap(w=>w.glow),uSea:ws.flatMap(w=>w.sea),uLand:ws.flatMap(w=>w.land),uSunAt:ws.flatMap(w=>unit(sub(heartT.at,hypot(...sub(eyeT,w.top))<w.R||level_&&w===Ww?eyeT:w.top))),uHeart:hv,uRingN:ring.map(x=>x/rl),uPole:new Array(12).fill(0),...planetOf(order,worlds,eye),uRingOn:ws.map(w=>w.ring?1:0),uFar:ws.map(w=>w===Ww&&show?max(0,min(1,(far-7000)/7000)):1),uT:time,uPix:pix,uRefl:refl,uStar:1,uNear:3,uRes:[W,H],uNoise:noiseTex,uMirror:T.mir,uWave:wv,uWaveA:wa});quad()
       // everything together
-      gl.bindFramebuffer(gl.FRAMEBUFFER,T.mf);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.ALWAYS);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);use(S.lay,{uTex:T.sky,uN:N,uSeaMark:airy?1:0});quad();gl.depthFunc(gl.LEQUAL);gl.enable(gl.CULL_FACE)
-      const worn=skin&&view.smooth.draw('main',skin);if(skin){view.smooth.moving(skin);now=null}if(!worn)use(S.face,C,D);const vis=seen(VP,false);if(show&&!worn){paint.outline(true);faces(vis);paint.outline(false)}{const B={uOff:offB,uLamp:lampA};use(S.cube,C,D,B);boxes();view.flesh?.draw('main',C,D,B,SKIN);now=null}
+      gl.bindFramebuffer(gl.FRAMEBUFFER,T.mf);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.ALWAYS);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);use(S.lay,{uTex:T.sky,uN:airy&&off[1]>0?0:N,uSeaMark:airy?1:0});quad();gl.depthFunc(gl.LEQUAL);gl.enable(gl.CULL_FACE)
+      const worn=skin&&view.smooth.draw('main',skin);if(skin){view.smooth.moving(skin);now=null}if(!worn)use(S.face,C,D);const vis=seen(VP,false);if(show&&!worn){paint.outline(true);faces(vis);paint.outline(false)}{const B={uOff:offB,uLamp:lampA};use(S.cube,C,D,B);boxes();view.flesh?.draw('main',C,D,B,SKIN);now=null;dragonPaint(gl,'main',{VP,off:offB,sky:E,pix,own:true});now=null}
       gl.disable(gl.CULL_FACE)
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER,T.mf);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,T.flatF);gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)
       // the air between things, and the sea
-      const step_=wasAt===null?0:time-wasAt,seen_=airy?out.breathe({T,W,H,near:N,cam:{f,r:R.map(x=>x/P.a),u:U.map(x=>x/P.b)},eye:local,pix,city:refl>0?T.mir:null,rain,moving:cut||!was||!(step_>0)?[0,0,0]:sub(eye,wasEye).map(v=>v/step_),now:clock,light:{...sky,sea:near.sea.map(v=>v*.7)}}):T.flat,pic=T.sky
+      const step_=wasAt===null?0:time-wasAt,seen_=airy?out.breathe({mid:level_?.mid,T,W,H,near:N,cam:{f,r:R.map(x=>x/P.a),u:U.map(x=>x/P.b)},eye:local,pix,city:refl>0?T.mir:null,rain,moving:cut||!was||!(step_>0)?[0,0,0]:sub(eye,wasEye).map(v=>v/step_),now:clock,light:{...sky,sea:litSea(near.sea.map(v=>v*.7),order.at(-1),-off[1],zen.map((v,k)=>v+sunCol[k]*Math.max(0,sm)))}}):T.flat,pic=T.sky
       // A wall that rushes past is seen as an eye would see it (passing.mjs). It goes on the sheet the sky was on: nobody needs that any more.
-      passing({pic:seen_,depth:T.deep,into:T.skyF,w:W,h:H,near:N,eye,f,r:R.map(x=>x/P.a),u:U.map(x=>x/P.b),time,gain,cut,folk:folk.slice(0,2).map(v=>v.map((x,k)=>x+offB[k]))})
+      passing({pic:seen_,depth:T.deep,into:T.skyF,w:W,h:H,near:N,eye,f,r:R.map(x=>x/P.a),u:U.map(x=>x/P.b),time,gain,cut,folk:folk.slice(0,2).map(v=>v.map((x,k)=>x+offB[k])),crisp:crisp&&!calm,sight:clearLook({crisp,calm})})
       // What glows goes over the water and the air: the sea pass paints water where only the sky was drawn, and a beam over open sea has nothing solid behind it.
       if(over?.t!==pic||over.d!==T.deep){if(over&&over.f!==T.flatF)gl.deleteFramebuffer(over.f);over={t:pic,d:T.deep,f:pic===T.flat?T.flatF:frameOf(pic,T.deep)}}gl.bindFramebuffer(gl.FRAMEBUFFER,over.f);gl.viewport(0,0,W,H);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
       gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE)
       use(S.air,{uVP:VP,uOff:offB,uF:f,uPix:pix,uNoise:noiseTex,uT:time},E);gl.bindVertexArray(airVao);if(airs)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,airs)
       if(shells.length){for(const h of shells){use(S.shell,{uVP:VP,uOff:offB,uAt:h.at,uAxis:h.axis,uSize:h.size,uCone:h.cone,uCol:[...h.color,h.strength]});gl.bindVertexArray(nothing);gl.drawArrays(gl.TRIANGLES,0,36*18*6)}}
       for(const q of sheets_){use(S.sheet,{uVP:VP,uOff:offB,uAt:q.at,uAxis:q.axis,uSheet:[q.lean,q.wide,q.open,q.light],uFold:q.fold,uOne:q.one,uTwo:q.two,uT:time,uNoise:noiseTex});gl.bindVertexArray(nothing);gl.drawArrays(gl.TRIANGLES,0,72*24*6)}
+      if(view.words){view.words({VP,off:offB,gain});now=null} // the words of a post (posts/signs.mjs): a drawing place of their own, for the beams are set anew in every picture
       if(view.beams){view.beams({gl,into:over.f,flat:T.skyF,pic,depth:T.deep,noise:noiseTex,W,H,near:N,VP,off:offB,f,r:R.map(x=>x/P.a),u:U.map(x=>x/P.b),pix,gain,sea:off[1],sky:E});now=null} // another light for the beams, when a page asked for one
+      if(view.skin){view.skin({gl,into:over.f,W,H,VP,off:offB,f,r:R.map(x=>x/P.a),u:U.map(x=>x/P.b),gain,sky:E});now=null} // light close to a body (charge.look.mjs), when a page asked for some
+      if(view.water){view.water({into:over.f,seen:seen_,depth:T.deep,noise:noiseTex,W,H,VP,off:offB,pix,sea:off[1],sky:E});now=null} // water that stands up (crest.mjs), when a page asked for some
+      if(view.air){view.air({gl,into:over.f,seen:seen_,noise:noiseTex,W,H,VP,off:offB,r:R.map(x=>x/P.a),u:U.map(x=>x/P.b),foc:P.b,sky:E});now=null} // air that bends the picture (will.show.mjs), when a page asked for some
+      if(view.verge){view.verge({gl,into:over.f,W,H,VP,off:offB,gain});now=null} // black lightning (verge.look.mjs), when a page asked for some
+      if(view.clock){view.clock({gl,into:over.f,pic,depth:T.deep,noise:noiseTex,W,H,near:N,VP,off:offB,f,r:R.map(x=>x/P.a),u:U.map(x=>x/P.b),foc:P.b,gain,time});now=null} // a place where time is slow (clocklight.mjs), when a page asked for one
       gl.disable(gl.BLEND);gl.depthMask(true)
       // glare
       gl.disable(gl.DEPTH_TEST);let src=pic,sw=W,sh=H;T.bloom.forEach((b,i)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,b.f);gl.viewport(0,0,b.w,b.h);use(S.down,{uTex:src,uPx:[1/sw,1/sh],uCut:i?0:gain});quad();src=b.t;sw=b.w;sh=b.h})
       gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);for(let i=T.bloom.length-1;i>0;i--){const a=T.bloom[i],b=T.bloom[i-1];gl.bindFramebuffer(gl.FRAMEBUFFER,b.f);gl.viewport(0,0,b.w,b.h);use(S.up,{uTex:a.t,uPx:[1/a.w,1/a.h],uAmt:.78});quad()}gl.disable(gl.BLEND)
       // the lens
-      const project=p=>{const x=p[0]+offB[0],y=p[1]+offB[1],z=p[2]+offB[2],w=VP[3]*x+VP[7]*y+VP[11]*z+VP[15];return {x:(VP[0]*x+VP[4]*y+VP[8]*z+VP[12])/w,y:(VP[1]*x+VP[5]*y+VP[9]*z+VP[13])/w,w}}
-      view.project=project;const wl=new Float32Array(8),wr=new Float32Array(2),wh=new Float32Array(2);const front=fronts(wells.slice(0,2).map(v=>({far:project(v.at).w,size:v.size,own:v.own})));wells.slice(0,2).forEach((v,i)=>{const p=project(v.at);if(p.w>1){wl.set([p.x,p.y,v.a,front[i]],i*4);wr[i]=min(.8,v.size*P.b/p.w);if(v.own)wh[i]=P.b/p.w}})
+      const project=p=>{const x=p[0]+offB[0],z=p[2]+offB[2],y=p[1]+offB[1]-world_.drop(x,z),w=VP[3]*x+VP[7]*y+VP[11]*z+VP[15];return {x:(VP[0]*x+VP[4]*y+VP[8]*z+VP[12])/w,y:(VP[1]*x+VP[5]*y+VP[9]*z+VP[13])/w,w}}
+      view.project=project;const wl=new Float32Array(8),wr=new Float32Array(2),wh=new Float32Array(2),wd=new Float32Array(2),wn=new Float32Array(4);const front=fronts(wells.slice(0,2).map(v=>({far:project(v.at).w,size:v.size,own:v.own})));wells.slice(0,2).forEach((v,i)=>{const p=project(v.at);if(p.w>1){wl.set([p.x,p.y,v.a,front[i]],i*4);wr[i]=min(.8,v.size*P.b/p.w);if(v.own)wh[i]=P.b/p.w;wd[i]=v.dark??0;wn.set([p.w,v.lean??0],i*2)}})
       const first=!was||cut
-      const lens={...paint.ink(see.slice(0,2).map(v=>hypot(v.at[0]+offB[0],v.at[1]+offB[1],v.at[2]+offB[2]))),uTex:pic,uSpread:spread,uDepth:T.deep,uBloom:T.bloom[0].t,uNoise:noiseTex,uWas:first?VP:was,uF:f,uR:R.map(x=>x/P.a),uU:U.map(x=>x/P.b),uMove:first?[0,0,0]:sub(eye,wasEye),uGo:go,uRes:[W,H],uScale:[1,1],uN:N,uBeta:beta,uBlur:first?0:blur,uT:time,uKick:kick,uDim:dim,uExpo:gain,uWell:wl,uWellR:wr,uHold:wh,...inAir(dust,offB,sunCol,zen),uSun:sun,uDoor:door?[door.front,door.draw,door.calm?door.veil:0,1+(door.ring??0)]:[0,0,0,0],uAir:[near.R,near.air,max(.6,height(near,eye))]}
-      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);use(S.last,lens);quad()
+      const lens={...paint.ink(see.slice(0,2).map(v=>hypot(v.at[0]+offB[0],v.at[1]+offB[1],v.at[2]+offB[2]))),uTex:pic,uSpread:crisp?spread*.72:spread,uDepth:T.deep,uBloom:T.bloom[0].t,uNoise:noiseTex,uWas:first?VP:was,uF:f,uR:R.map(x=>x/P.a),uU:U.map(x=>x/P.b),uMove:first?[0,0,0]:sub(eye,wasEye),uGo:go,uRes:[W,H],uScale:[1,1],uN:N,uBeta:beta,uBlur:first||crisp?0:blur,uT:time,uKick:kick,uDim:dim,uExpo:gain,uWell:wl,uWellR:wr,uHold:wh,uDark:wd,uLean:wn,...inAir(dust,offB,sunCol,zen),uSun:sun,uDoor:door?[door.front,door.draw,door.calm?door.veil:0,1+(door.ring??0)]:[0,0,0,0],uAir:[near.R,near.air,max(.6,height(near,eyeT))]}
+      const inked=view.brush?{gl,W,H,project,deep:T.deep,brush:noiseTex,who:pic,b:P.b}:null;gl.bindFramebuffer(gl.FRAMEBUFFER,inked?view.brush.begin(inked):null);gl.viewport(0,0,W,H);use(S.last,clearThrough(lens,clearLook({crisp,calm}),{first,aired:seen_,dots:W/max(1,canvas.clientWidth||W)}));quad();if(inked){view.brush.end(inked);now=null} // the greatest hit, in ink (greatest.look.mjs), when a page asked for it
       was=VP;wasEye=[...eye];wasAt=time;view.light={sun,color:sunCol,zenith:zen,horizon:horA,gain};view.stats={W,H,chunks:vis.length,faces:show?sheet(grid).faces:0,cubes,airs,wait:show?sheet(grid).wait.size:0}
     },
     // The structure around the star, one dimension further out than ours.
-    crown(eye,origin,time){
-      const p=shadow4(time),k=heart.size/1.62,at=p.map(v=>[0,1,2].map(i=>heart.at[i]-origin[i]+v[i]*k)),far=hypot(...sub(heart.at,eye))
+    crown(eye,origin,time,level_=null){
+      const p=shadow4(time),k=heart.size/1.62,at=p.map(v=>level_?level_.home([0,1,2].map(i=>(sky_.heart??heart).at[i]+v[i]*k-level_.eye[i])).map((x,i)=>x+eye[i]-origin[i]):[0,1,2].map(i=>(sky_.heart??heart).at[i]-origin[i]+v[i]*k)),far=hypot(...sub(heart.at,eye))
       for(const [i,j] of cell24.edges){const w=(p[i][3]+p[j][3])*.5,t=(w+1)/2,near=1.1+.9*t,g=[1.5*t+.35,.62*t+.42,.30*t+1.35*(1-t)].map(x=>x*(.38+.75*t));glow(at[i],at[j],58*near,4,...g)}
       for(let i=0;i<24;i++){const t=(p[i][3]+1)/2;glow(at[i],at[i],210+190*t,0,2.6*t+.5,1.3*t+.6,.7*t+1.6*(1-t))}
       return far

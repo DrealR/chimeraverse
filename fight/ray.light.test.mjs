@@ -1,0 +1,15 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {SIGHTS,shapeOf,weaveOf,drawSparks,makeRays,boxOf,sources} from './ray.light.mjs'
+const Q={b:60,w:.5,hue:[.3,1.65,1.75]},finite=v=>typeof v==='number'?Number.isFinite(v):v&&typeof v==='object'?Object.values(v).every(finite):true
+test('the four sights are four: no two share how they stream, how white they are, how rough or how they are wound',()=>{for(const k of ['stream','white','rough','haze','world'])assert.equal(new Set(Object.values(SIGHTS).map(s=>s[k])).size,4,k)})
+test('every number the card gets is a number, for every sight, at the very start and a week later',()=>{for(const kind of Object.keys(SIGHTS))for(const b of [.06,3,400])for(const time of [0,.01,6e5])assert.ok(finite(shapeOf({...Q,kind,b,time})),kind)})
+test('its grain does not jump while its width changes',()=>{const a=shapeOf({...Q,w:.4,time:5000}),b=shapeOf({...Q,w:.41,time:5000});assert.deepEqual(a.run,b.run);assert.equal(a.base,b.base);assert.equal(a.lump,b.lump)})
+test('with less motion it stands still',()=>assert.deepEqual(shapeOf({...Q,calm:true,time:1}).run,shapeOf({...Q,calm:true,time:9}).run))
+test('the same colour is always wound the same way, and the first three fighters are wound differently',()=>{const h=[[.30,1.65,1.75],[2.2,.62,.22],[1.5,.55,2.6]].map(weaveOf);assert.deepEqual(h[0],weaveOf([.30,1.65,1.75]));assert.equal(new Set(h.map(v=>v.tight.toFixed(3))).size,3)})
+test('the body comes after the head, and a beam that landed has no head',()=>{assert.ok(shapeOf({...Q,kind:'full'}).span[2]>10);const s=shapeOf({...Q,kind:'full',head:false});assert.equal(s.span[2],0);assert.equal(s.more[1],0)})
+test('sparks are the same for the same moment, fall behind, and are few',()=>{const draw=()=>{const got=[];drawSparks({glow:(...v)=>got.push(v)},{from:[0,2,0],dir:[0,0,1],b:40,w:.5,hue:[1,2,1],eye:[5,3,-6],time:3.3,n:16});return got};const a=draw();assert.deepEqual(a,draw());assert.equal(a.length,16);assert.ok(a.every(finite))})
+test('nothing that is not a number gets in, and the list is empty again after it was shown',()=>{const r=makeRays(),view={};assert.equal(r.add({from:[0,0,NaN],dir:[0,0,1],a:0,b:9,w:1,hue:[1,1,1],k:1}),false);assert.equal(r.add({from:[0,0,0],dir:[0,0,1],a:0,b:9,w:1,hue:[1,1,1],k:1}),true);r.show(view,{});assert.equal(typeof view.beams,'function');r.show(view,{});assert.equal(view.beams,null)})
+test('the finer picture gets it through the first one',()=>{const r=makeRays(),old={},view={old};r.add({from:[0,0,0],dir:[0,0,1],a:0,b:9,w:1,hue:[1,1,1],k:1});r.show(view,{});assert.equal(typeof old.beams,'function')})
+test('a beam behind you takes no room on the glass',()=>{const VP=[1,0,0,0, 0,1,0,0, 0,0,0,1, 0,0,-.1,0];assert.equal(boxOf({from:[0,0,-9],dir:[0,0,-1],a:0,b:50,round:1},{VP,W:100,H:100,u:[0,1,0]}),null);assert.ok(boxOf({from:[0,0,9],dir:[0,0,1],a:0,b:50,round:1},{VP,W:100,H:100,u:[0,1,0]}))})
+test('no word on the card but what it needs',()=>{for(const [v,f] of Object.values(sources)){assert.ok(v.startsWith('#version 300 es'));assert.ok(f.length<9000)}})

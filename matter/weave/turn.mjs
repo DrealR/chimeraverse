@@ -1,4 +1,4 @@
-// The hand on the dial: a slider from blocks to real, and rain. The live page fetches it when the address says ?dial.
+// The hand on the dial: a slider from blocks to real, and rain. The page fetches it when the address says ?dial.
 import {TOP,nameAt} from './dial.mjs'
 const style=`#dial{position:absolute;left:14px;top:86px;width:min(210px,46vw);display:grid;gap:2px;text-shadow:0 1px 6px #000c;transition:opacity 1.6s .7s}.outside #dial{opacity:0;transition:none}
 #dial label{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px}#dial output{font:400 19px/1.1 var(--place)}#dial input{width:100%;height:44px;margin:0;accent-color:var(--aster);cursor:ew-resize;touch-action:none}#dial .wet{justify-content:start;min-height:44px;width:max-content;cursor:pointer}#dial .wet input{width:20px;height:20px;cursor:pointer}`

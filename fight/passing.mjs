@@ -14,6 +14,7 @@
 // And the picture is calm around them. A hundred bright and dark splinters right beside somebody small are what hides them, not the wall behind.
 // Rule: beside a person every spot goes half of the way to what lies around it, as a lens does that is held on them. It fades out with the distance,
 //       counted in how tall they stand in the picture, and somebody who fills a good part of it does not need it.
+import {wallGLSL,walls} from './clear.mjs'
 const {min,max,exp,abs,hypot,sqrt}=Math,f=v=>Number.isInteger(v)?v+'.':String(v)
 export const CALM=1.5,RUSH=2.5 // things a second past one spot
 export const LONG=.15,LET=.2 // seconds. The long look is a look at a look, each of them this long: one alone still sways with a street of white stone and black glass. And how fast a spot that has come to rest is itself again.
@@ -69,10 +70,10 @@ void main(){vec2 uv=vN*.5+.5;vec4 c=texture(uTex,uv);vec3 now=onFilm(c.rgb);floa
   if(t>0.)fast=smoothstep(${f(CALM)},${f(RUSH)},length(p+uMove-d*t)/uDt/max(${f(BLOCK)},${f(EYE)}*far*uCell/face));}
  first+=(now-first)*k;oFirst=vec4(first,1.);oC=vec4(old.rgb+(first-old.rgb)*k,max(fast*open,old.a*exp(-uDt/${f(LET)})));}`
 // And the picture with it. What covers the picture as a person does stays as it is, but for its outline.
-export const passFS=lens=>lens+`in vec2 vN;out vec4 oC;uniform sampler2D uTex,uLong,uDepth;uniform float uExpo,uN;uniform vec4 uWho[2];`+film+`
-void main(){ivec2 at=ivec2(gl_FragCoord.xy),top=textureSize(uTex,0)-1;vec4 c=texelFetch(uTex,at,0),s=texture(uLong,vN*.5+.5);float k=smoothstep(0.,.3,s.a)*clamp(c.a,0.,1.);
+export const passFS=lens=>lens+`in vec2 vN;out vec4 oC;uniform sampler2D uTex,uLong,uDepth;uniform float uExpo,uN,uCalmHalo,uPassSmear;uniform vec4 uWho[2];`+wallGLSL+film+`
+void main(){ivec2 at=ivec2(gl_FragCoord.xy),top=textureSize(uTex,0)-1;vec4 c=texelFetch(uTex,at,0),s=texture(uLong,vN*.5+.5);float k=uPassSmear*smoothstep(0.,.3,s.a)*clearNear(uN/max(1.-texelFetch(uDepth,at,0).r,1e-7))*clamp(c.a,0.,1.);
  if(k>0.){vec3 o=pow(max(s.rgb,vec3(0.)),vec3(2.2)),d=pow(max(onFilm(c.rgb),vec3(0.)),vec3(2.2))-o,y=o+d*inversesqrt(1.+d*d/${f(+(TINT*TINT).toFixed(8))});c.rgb=mix(c.rgb,vec3(offFilm(y.r),offFilm(y.g),offFilm(y.b)),k);}
- if(c.a>0.)for(int i=0;i<2;i++){vec4 w=uWho[i];vec2 one=vec2(textureSize(uTex,0));float way=length((vN-w.xy)*vec2(one.x/one.y,1.))*w.z,e=w.w*(1.-smoothstep(${f(AROUND[0])},${f(AROUND[1])},way))*clamp(c.a,0.,1.);
+ if(c.a>0.)for(int i=0;i<2;i++){vec4 w=uWho[i];vec2 one=vec2(textureSize(uTex,0));float way=length((vN-w.xy)*vec2(one.x/one.y,1.))*w.z,e=uCalmHalo*w.w*(1.-smoothstep(${f(AROUND[0])},${f(AROUND[1])},way))*clamp(c.a,0.,1.);
   if(e>.003){vec3 sum=vec3(0.);for(int j=0;j<8;j++){float a=float(j)*.7853982+.39,r=(j%2==0?.22:.55)/w.z;sum+=texture(uLong,clamp((vN+vec2(cos(a)*one.y/one.x,sin(a))*r)*.5+.5,.001,.999)).rgb;}
    vec3 y=pow(max(mix(onFilm(c.rgb),sum/8.,e),vec3(0.)),vec3(2.2));c.rgb=vec3(offFilm(y.r),offFilm(y.g),offFilm(y.b));}}
  if(c.a<.5){float r=max(1.,float(top.y)/${f(OUTLINE)}),n=0.;for(int i=0;i<8;i++){float a=float(i)*.7853982;n+=clamp(texelFetch(uTex,clamp(at+ivec2(round(vec2(cos(a),sin(a))*r)),ivec2(0),top),0).a,0.,1.);}
@@ -86,11 +87,11 @@ export function makePassing(gl,{long,pass,tex,frameOf,use,quad}){
   const drop=()=>{for(const q of two??[]){gl.deleteTexture(q.t);gl.deleteTexture(q.first);gl.deleteFramebuffer(q.f)}two=null}
   const pair=(a,b)=>{const t=tex(a,b,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT),first=tex(a,b,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT),f=frameOf(t);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,first,0);gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);return {t,first,f,a,b}}
   // folk: the two of them, from the lens, or nobody. pic: the picture with its cover in the fourth number. depth: how far everything in it is. into: where the new one goes, never pic itself. eye, f, r, u: the lens, r and u as wide and as high as the glass is one metre out.
-  return {draw({pic,depth,into,w,h,near,eye,f,r,u,time,gain,cut=false,folk=[]}){
+  return {draw({pic,depth,into,w,h,near,eye,f,r,u,time,gain,cut=false,folk=[],crisp=false,sight=null}){
     if(size!==w+'x'+h){drop();size=w+'x'+h;const a=max(1,w>>1),b=max(1,h>>1);two=[pair(a,b),pair(a,b)];was=null}
     const fresh=cut||!was,old=two[turn],now=two[turn^=1],from=fresh?{eye,f,r,u,time}:was
     gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE)
     gl.bindFramebuffer(gl.FRAMEBUFFER,now.f);gl.viewport(0,0,now.a,now.b);use(long,{uTex:pic,uDepth:depth,uOld:old.t,uFirst:old.first,uF:f,uR:r,uU:u,uF0:from.f,uR0:from.r,uU0:from.u,uMove:eye.map((v,k)=>v-from.eye[k]),uN:near,uExpo:gain,uDt:max(0,time-from.time),uCell:2*SPOT*max(hypot(...r),hypot(...u)),uFresh:fresh?1:0});quad()
-    gl.bindFramebuffer(gl.FRAMEBUFFER,into);gl.viewport(0,0,w,h);use(pass,{uTex:pic,uLong:now.t,uDepth:depth,uN:near,uExpo:gain,uWho:new Float32Array([0,1].flatMap(i=>folk[i]?placed(folk[i],{f,r,u}):[0,0,0,0]))});quad()
+    gl.bindFramebuffer(gl.FRAMEBUFFER,into);gl.viewport(0,0,w,h);use(pass,{uTex:pic,uLong:now.t,uDepth:depth,uN:near,uExpo:gain,uCalmHalo:crisp?0:1,uPassSmear:crisp?0:1,...walls(sight),uWho:new Float32Array([0,1].flatMap(i=>folk[i]?placed(folk[i],{f,r,u}):[0,0,0,0]))});quad()
     was={eye:[...eye],f:[...f],r:[...r],u:[...u],time}},drop}
 }

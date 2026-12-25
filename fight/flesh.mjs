@@ -1,3 +1,5 @@
+import {NAMES as KIN_NAMES} from './flesh/kin.mjs'
+import {coats as coatsOf} from './city.mjs'
 // Aster and Oro as people. Same joints, same reach, same weight as the puppet they replace (makePuppet in figure.mjs).
 import {makePose} from './pose.mjs'
 import {MASS,FULL} from './arena.mjs'
@@ -10,7 +12,7 @@ import {body,boots,head,shells,hem,joints} from './flesh/sculpt.mjs'
 import {PAINT} from './flesh/look.mjs'
 import {level,cost,makeFlesh} from './flesh/draw.mjs'
 export {PAINT,level,cost,makeFlesh}
-const kinds=['aster','oro'],kindAt=(i,kind)=>kinds.includes(kind)?kind:kinds[i===1?1:0]
+const kinds=['aster','oro',...KIN_NAMES],chipsOf=k=>{const c=coatsOf[k];return c?[c.main,c.trim,c.light,c.deep]:wears[0]},kindAt=(i,kind)=>kinds.includes(kind)?kind:kinds[i===1?1:0]
 // Law: what the fight says a fighter weighs is shared out by size and by how heavy each stuff is. The sum never moves.
 const HEAVY={flesh:1050,cloth:1400*.002,hair:1300} // kg/m3, and a square metre of 2 mm cloth
 export function weigh(kind){const s=space(kindAt(0,kind)),raw={flesh:s.body*HEAVY.flesh,cloth:s.sheet*HEAVY.cloth,hair:s.hair*HEAVY.hair},sum=raw.flesh+raw.cloth+raw.hair,left=MASS-SHELL_MASS;return {parts:{armour:SHELL_MASS,flesh:raw.flesh/sum*left,cloth:raw.cloth/sum*left,hair:raw.hair/sum*left},space:s,density:left/s.body}}
@@ -18,7 +20,7 @@ export function weigh(kind){const s=space(kindAt(0,kind)),raw={flesh:s.body*HEAV
 // The third word is a name, or the look a cast gives (`{paint}`). `paint` is four look ids, for the chips that fly off. `bare` is one who is inside another's body.
 // Rule: the numbers belong to whoever paints, and there is one table of them, in city.mjs.
 export function makePuppet(i,full,kind){
-  const who=kindAt(i,kind),paint=Array.isArray(kind?.paint)?kind.paint:wears[kinds.indexOf(who)],pose=makePose(who),rig=makeRig(who,i+1),hand=[0,0,0],tip=[0,0,0],g={},ring=calm(0)
+  const who=kindAt(i,kind),paint=Array.isArray(kind?.paint)?kind.paint:wears[kinds.indexOf(who)]??chipsOf(who),pose=makePose(who),rig=makeRig(who,i+1),hand=[0,0,0],tip=[0,0,0],g={},ring=calm(0)
   const puppet={hand,tip,palm:[0,0,0]/* the open hand, from the middle of the body */,paint,pose,rig,bones:rig.bones,health:rig.health,kind:who,index:i,at:[0,0,0],glow:0,alarm:0,charge:0,bare:false,get steel(){return rig.steel}, // how much of the saber is out, 0 to 1
     
     // The ring at his back shows the share of a full charge he holds, a moment late, and never flashes.

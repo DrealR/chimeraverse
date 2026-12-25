@@ -1,0 +1,36 @@
+// How close somebody is to waking. Three small rules, whole numbers only.
+//
+// deeds(poured, rises): what they did, 0 to 125. poured: light they gave away, in hundredths of what a body holds, 75 at the most.
+//   rises: how often they stood up again after a blow that laid them down. Each counts for 10, five at the most.
+#[total]
+pub fn deeds(poured: u8, rises: u8) -> u8
+    ensures light_alone { rises ≡ 0 → result ≤ 75 }
+    ensures rising_alone { poured ≡ 0 → result ≤ 50 }
+    ensures bound { result ≤ 125 }
+{
+    let p = if poured > 75 { 75 } else { poured };
+    let r = if rises > 5 { 5 } else { rises };
+    p + r * 10
+}
+
+// near(done, lost): how close, 0 to 254. lost: how much of the body is gone, 127 when it can not stand any more.
+// Half comes from what they did and half from what it cost, so neither half can pass the mark of 150 alone.
+#[total]
+pub fn near(done: u8, lost: u8) -> u8
+    ensures no_gift { lost ≡ 0 → result < 150 }
+    ensures no_pity { done ≡ 0 → result < 150 }
+{
+    let d = if done > 127 { 127 } else { done };
+    let l = if lost > 127 { 127 } else { lost };
+    d + l
+}
+
+// mark(close, was): does it show? 1 from 150 on. Once it shows it stays until it falls under 120, so it never flickers.
+#[total]
+pub fn mark(close: u8, was: u8) -> u8
+    ensures yes_or_no { result ≤ 1 }
+    ensures shows { close ≥ 150 → result ≡ 1 }
+    ensures ends { close < 120 → result ≡ 0 }
+{
+    if close >= 150 { 1 } else if was > 0 && close >= 120 { 1 } else { 0 }
+}

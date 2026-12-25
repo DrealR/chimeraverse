@@ -1,8 +1,9 @@
+import {keep as keep_} from './kept.mjs'
 // Shapes in metres, poured into a grid of blocks. y=0 is the water.
 import {makeGrid} from './law.mjs'
 import {bricks} from './trace.mjs'
 const {floor,max,min,abs,sqrt,cos,sin,PI,hypot,atan2,cosh}=Math
-export function dice(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+export function dice(seed){let a=seed>>>0;return keep_(()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},()=>({set:[seed,a],held:[]}),v_=>{[seed,a]=v_})}
 export function hash(x,z,s=0){let h=Math.imul(x|0,374761393)+Math.imul(z|0,668265263)+Math.imul(s,1442695041)|0;h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296}
 const fade=t=>t*t*(3-2*t)
 export function noise(x,z,s=0){const i=floor(x),j=floor(z),u=fade(x-i),v=fade(z-j),a=hash(i,j,s),b=hash(i+1,j,s),c=hash(i,j+1,s),d=hash(i+1,j+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}

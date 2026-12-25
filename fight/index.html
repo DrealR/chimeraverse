@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="../title/icon.svg"><title>Fight above Spark City</title>
+<html lang="en" data-you="reemy"><head><meta charset="utf-8"><link rel="icon" href="../title/icon.svg"><title>Fight above Spark City</title>
 <meta name="description" content="A playable sky fight through a city that really breaks. Drag to strike, fly with W A S D, fire a beam or open a gravity well, and fly to another world without a cut.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -17,7 +17,7 @@ body:is(.outside,.coming) #sky{inset:50% auto auto 50%;width:100vw;height:100dvh
 .who b{display:block;font:400 20px/1.1 var(--place)}.who:last-child{text-align:right}
 .bar{height:9px;margin-top:7px;background:#0006;border-radius:2px;overflow:hidden}.bar i{display:block;height:100%;transform-origin:0 0;transition:transform .16s}.bar+.bar{height:4px;margin-top:4px}
 .who:last-child i{transform-origin:100% 0}.a i{background:var(--aster)}.o i{background:var(--oro)}.bar+.bar i{background:var(--ink)}
-#mid{text-align:center}#score{font:400 25px/1 var(--place);font-variant-numeric:tabular-nums}#where{font-size:14px;margin-top:6px}
+#mid{text-align:center}#score{font:400 25px/1 var(--place);font-variant-numeric:tabular-nums}#where{font-size:14px;margin-top:6px}#effort[hidden]{display:none!important}#effort{display:inline-block;font-size:12px;margin-top:4px;padding:2px 9px;border-radius:999px;background:rgba(4,12,24,.74);border:1px solid rgba(255,255,255,.16);color:#f3e8de;text-shadow:0 1px 3px #000d;letter-spacing:.02em;font-variant-numeric:tabular-nums;max-width:88vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-inline:auto}#effort[data-fracture="1"]{color:#ffe6ba;border-color:rgba(255,230,186,.35)}#effort[data-fracture="2"]{color:#ffbc80;border-color:rgba(255,188,128,.45)}#effort[data-fracture="3"]{color:#ff9478;border-color:rgba(255,148,120,.55)}#util button:disabled{opacity:.5;cursor:not-allowed}
 /* Words over the fight stand at the left, under the bar, where they cover nobody for long. Only who took the round stands large in the picture: then nobody moves. */
 #caption{position:absolute;left:18px;right:200px;top:calc(max(14px,env(safe-area-inset-top)) + 80px);font:400 clamp(21px,2.6vw,28px)/1.12 var(--place);text-shadow:0 1px 4px #000c,0 2px 18px #000a;opacity:0;transition:opacity .5s;pointer-events:none}#caption.on{opacity:1}
 #caption.great{left:0;right:0;top:26%;text-align:center;font-size:clamp(32px,6vw,52px);line-height:1.05;padding:0 16px;text-shadow:0 2px 24px #000a}
@@ -28,7 +28,7 @@ body:is(.outside,.coming) #sky{inset:50% auto auto 50%;width:100vw;height:100dvh
 #acts button{position:relative;min-width:62px;min-height:46px;padding:5px 12px;border:0;border-radius:10px;background:#241b1fc9;line-height:1.15;overflow:hidden;touch-action:none;opacity:.72}
 #acts button::before{content:'';position:absolute;inset:auto 0 0;height:3px;background:var(--aster);transform-origin:0 0;transform:scaleX(var(--full,1))}
 #acts button.ready{opacity:1}#acts .finger{display:none}@media(any-pointer:coarse){#acts .finger{display:block}}#acts button:active{background:var(--bubble)}#acts small{display:block;font-size:13px;color:var(--soft)}
-#util{position:absolute;right:14px;top:86px;display:grid;gap:6px;justify-items:end}#util button{border:0;border-radius:9px;background:#241b1fb0;padding:0 12px;min-height:44px;font-size:14px}
+#util{position:absolute;right:14px;top:106px;display:grid;gap:6px;justify-items:end}#util button{border:0;border-radius:9px;background:#241b1fb0;padding:0 12px;min-height:44px;font-size:14px}
 #door{position:absolute;inset:0;z-index:3;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;touch-action:none;cursor:pointer;opacity:0;visibility:hidden;transition:opacity .9s,visibility 0s .9s;background:linear-gradient(#241b1f8c,#241b1f00 18%,#241b1f00 54%,#241b1fb4)}
 .outside #door{opacity:1;visibility:visible;transition:none}#place{grid-row:1;align-self:start;margin:max(6vh,env(safe-area-inset-top)) 10px 0;text-align:center;font:400 clamp(17px,2.6vw,27px)/1.2 var(--place);text-shadow:0 1px 10px var(--ground),0 0 3px var(--ground);pointer-events:none}#pinbox{grid-row:2;display:grid;justify-items:center;padding-bottom:max(4vh,env(safe-area-inset-bottom));transition:transform .9s cubic-bezier(.2,.7,.2,1)}body:not(.outside) #pinbox{transform:translateY(-30px) scale(.8)}
 #pin{width:clamp(150px,27vh,216px);aspect-ratio:1;display:block;transition:transform .5s cubic-bezier(.2,.7,.2,1)}.held #pin{transform:scale(1.08)}#pinsay{margin:0;font:400 clamp(25px,3.4vw,32px)/1.1 var(--place);text-shadow:0 1px 10px var(--ground),0 0 3px var(--ground)}
@@ -53,7 +53,7 @@ body:is(.outside,.coming) #sky{inset:50% auto auto 50%;width:100vw;height:100dvh
  body.alone #whisper{display:block;font-size:14px;max-width:34em;text-align:center;text-shadow:0 1px 6px #000c}}
 @media(max-width:759px) and (max-height:700px){#tries{display:none}#chat{grid-template-rows:auto minmax(0,1fr) auto}}
 /* A phone on its side: every button in one row, and the two moves stand at the left under the place, so the middle of the picture is free. */
-@media(max-height:519px),(max-width:759px) and (max-height:700px){#acts{gap:5px}#acts button{min-width:44px;padding:5px 8px;font-size:14px}body.lesson #whisper{position:fixed;left:18px;top:calc(max(14px,env(safe-area-inset-top)) + 116px);margin:0;max-width:230px;font-size:15px;text-align:left}#util{grid-auto-flow:column;top:66px}#caption{right:350px}#caption.great{top:118px;right:0}}
+@media(max-height:519px),(max-width:759px) and (max-height:700px){#acts{gap:5px}#acts button{min-width:44px;padding:5px 8px;font-size:14px}body.lesson #whisper{position:fixed;left:18px;top:calc(max(14px,env(safe-area-inset-top)) + 116px);margin:0;max-width:230px;font-size:15px;text-align:left}#util{display:flex;flex-wrap:wrap;justify-content:flex-end;max-width:72vw;top:102px}#caption{right:350px}#caption.great{top:118px;right:0}}
 @media(forced-colors:active){.bar,.bar i,#acts button::before{forced-color-adjust:none}}
 @media(pointer:coarse){#acts small{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -67,7 +67,7 @@ body:is(.outside,.coming) #sky{inset:50% auto auto 50%;width:100vw;height:100dvh
   body:is(.alone,.glass) #acts{
     grid-column:1/-1;grid-row:1/5;align-self:end;justify-self:stretch;pointer-events:none;display:grid;gap:6px;
     grid-template-columns:repeat(2,var(--key)) 1fr repeat(2,var(--key));
-    grid-template-areas:"give tag . . join" "rise fall . guard beam" "gather bear . well hurl" "ask mend . step leave"
+    grid-template-areas:"give tag . pull push" "rise fall . guard beam" "gather bear . well hurl" "ask mend . step leave" "join . . . ."
   }
   body:is(.alone,.glass) #acts button{min-width:0;min-height:44px;padding:4px 2px;font-size:14px;pointer-events:auto}
   body:is(.alone,.glass) #acts small{display:none}
@@ -84,6 +84,8 @@ body:is(.outside,.coming) #sky{inset:50% auto auto 50%;width:100vw;height:100dvh
   body:is(.alone,.glass) #acts [data-do=beam]{grid-area:beam}
   body:is(.alone,.glass) #acts [data-do=well]{grid-area:well}
   body:is(.alone,.glass) #acts [data-do=hurl]{grid-area:hurl}
+  body:is(.alone,.glass) #acts [data-do=pull]{grid-area:pull}
+  body:is(.alone,.glass) #acts [data-do=push]{grid-area:push}
   body:is(.alone,.glass) #acts [data-do=step]{grid-area:step}
   body:is(.alone,.glass) #acts [data-do=leave]{grid-area:leave}
   body:is(.alone,.glass) #whisper,body:is(.alone,.glass) #mode,body:is(.alone,.glass) #gauge{grid-column:2;font-size:13px;max-width:100%}
@@ -111,28 +113,71 @@ body.glass:not(.alone):not(.outside) :is(#mid,#mode):not(.fresh){opacity:0}body.
 body.glass:not(.alone):is(.still):not(.hands) #acts,body.glass:not(.alone):is(.still) #util button:not(#talkto){opacity:0;pointer-events:none}body.glass:not(.alone):is(.still):not(.hands) #acts button{pointer-events:none}
 body.glass:not(.alone):is(.still) #talkto{opacity:.5}
 body.glass:not(.alone) #whisper{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;width:fit-content;max-width:min(34em,88%);margin-inline:auto;padding:6px 14px;border-radius:14px;background:#0b0d12a6;font-size:16px;line-height:1.35;text-align:center;opacity:0;transition:opacity .5s}
-body.glass:not(.alone) #whisper.fresh,body.glass:not(.alone):is(.lesson) #whisper{opacity:1}body.glass:not(.alone):is(.talk) #whisper{opacity:0}
+body.glass:not(.alone) #whisper.fresh,body.glass:not(.alone):is(.lesson) #whisper{opacity:1}body.glass:not(.alone):is(.talk) #whisper{opacity:0}#whisper:empty{visibility:hidden}
 /* In a wide window it hangs beside whoever you fly, and can be pulled out by its name (panel.mjs). */
 #grip{display:flex;align-items:center;gap:6px;padding-right:8px}#grip h1{flex:1}#grip button{border:0;border-radius:9px;background:#0000;color:inherit;min-width:44px;min-height:44px;font-size:14px;opacity:.75}#grip button:hover{opacity:1;background:#f7efe61f}#grip button[hidden]{display:none}
 body.glass:not(.alone):is(.float) #chat{inset:0 auto auto 0;width:330px;height:min(440px,58vh);border-radius:18px;background:#241b1fa8;box-shadow:inset 0 0 0 1px #f7efe633,0 10px 34px #0006;transform:translate(var(--x,0px),var(--y,0px));transition:opacity .16s,visibility 0s .16s}
 body.glass:not(.alone):is(.float):is(.talk) #chat{transition:opacity .16s}body.glass:not(.alone):is(.float):is(.talk) #util{right:14px}
 body.glass:not(.alone):is(.float) #grip{cursor:grab;touch-action:none}body.glass:not(.alone):is(.float) #grip h1{font-size:17px;padding:10px 0 8px 16px}body.glass:not(.alone):is(.float) #log{padding:4px 16px 10px;gap:12px}body.glass:not(.alone):is(.float) #tries{padding-inline:14px}body.glass:not(.alone):is(.float) #talk{margin:0 10px 10px}
 @media(max-width:759px){body.glass:not(.alone) #chat{inset:auto 0 0;width:auto;height:min(52dvh,420px);box-shadow:inset 0 1px #f7efe633;transform:translateY(18px)}body.glass:not(.alone):is(.talk) #util{right:14px}}
+/* going back: one round button, and a breath of dusk over the picture while it happens */
+#util button#backfive{order:-1;box-sizing:border-box;width:48px;height:48px;min-width:48px;min-height:48px;padding:0;border-radius:50%;display:grid;place-items:center;touch-action:manipulation}#backfive svg{width:34px;height:34px;display:block}
+#backfive{position:relative;touch-action:none;-webkit-user-select:none;user-select:none}#backfive.on{outline:2px solid #f2c078}#backfive[data-speed]:not([data-speed=""])::after{content:attr(data-speed);position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);font-size:14px;color:#f7efe6;text-shadow:0 1px 4px #000c}
+body.glass:not(.alone):is(.still) #util button#backfive{opacity:.55;pointer-events:auto}
+#backbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 92px);z-index:6;width:min(620px,calc(100% - 28px));box-sizing:border-box;padding:12px 14px;border-radius:16px;background:#1d1518e0;color:#f7efe6;display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center;pointer-events:auto}#backbar[hidden]{display:none}
+#backbar button{border:0;border-radius:10px;background:#3a2c31;color:inherit;font:inherit;font-size:16px;min-height:44px;min-width:44px;padding:0 14px;touch-action:manipulation}#backbar #momentback,#backbar #momenton{font-size:21px;padding:0}#backbar #playon{background:#f2c078;color:#241b1f;font-weight:650}#backbar input{width:100%;min-height:44px;accent-color:#f2c078;margin:0}#backrow{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}#backsays{min-width:92px;font-variant-numeric:tabular-nums;font-size:18px}#backrow #playon{margin-left:auto}#backhint{grid-column:1/-1;font-size:14px;line-height:1.35;color:#e6d8ca}#backhint:empty{display:none}
+body.stilled :is(#acts,#crier,#whisper,#padbar){visibility:hidden}
+#backveil{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;color:#f7efe6;background:radial-gradient(ellipse at center,#1a121699,#120c10e0);opacity:0;transition:opacity .3s .06s}#backveil.on{opacity:1;transition:opacity .09s}#backveil svg{width:min(26vmin,190px);height:auto;filter:drop-shadow(0 2px 14px #000a)}
+.outside #backveil{display:none}
+</style><style>/* Seen from above, the city is alone in the picture. What belongs to the fight comes when you stand. */
+html.arriving body :is(#top,#mid,#mark,#stray,#hurts,#faint,#caption,#util,#free,#mode,#backbar,#whisper,#chat,#padbars,#padcall,#low,#door,#placeline,.reins){visibility:hidden!important;opacity:0!important;pointer-events:none!important}
+#stillcity{position:absolute;inset:0;z-index:4;width:100%;height:100%;pointer-events:none;transition:opacity .45s linear}
+</style><script>if(/[?&]enter\b/.test(location.search)){const d=document.documentElement;d.classList.add('arriving');}</script><style>/* A clear picture. Nothing is taken away: it is only not seen, so Tab and a screen reader still find it, and it comes back when they stand on it. */
+body.clear :is(#top,#top2,#free,#util,#acts,#gauge,#mode,#mark,#stray,.seebar,#padbars,#hints2,#padcall,#giftcard,.reins-row,.reins-dot,.beam-dot,#golive){transition:opacity .22s!important}
+body.clear :is(#free,#util):not(:focus-within),body.clear:not(.clear-powers) .reins-row:not(:focus-within),body.clear:not(.clear-powers,.clear-thumbs) #acts:not(:focus-within),
+body.clear:not(.clear-bars) :is(#top,#top2,#mark,#stray),body.clear:not(.clear-bars,.clear-powers) :is(.reins-dot,.beam-dot),
+body.clear:not(.clear-powers) :is(#padbars,#hints2,#giftcard),body.clear.pad #acts:not(:focus-within),body.clear :is(#gauge,#mode,#padcall,#mid),body.clear:not(.clear-page) #golive:not(:focus-visible,[data-how=sending],[data-how=trying]){opacity:0!important;pointer-events:none!important}
+body.clear :is(#free,#util):not(:focus-within) *,body.clear:not(.clear-powers) .reins-row:not(:focus-within) *,body.clear:not(.clear-powers,.clear-thumbs) #acts:not(:focus-within) *{pointer-events:none!important}
+body.clear .reins:has(.reins-sheet:not([hidden])) .reins-row{opacity:1!important}body.clear .reins:has(.reins-sheet:not([hidden])) .reins-row *{pointer-events:auto!important} /* its page is open: the way to close it is there too */
+/* The moves beside a controller: only the one that just went out, for as long as it is lit, and the way out when somebody has you. With L2 held the whole row is there instead. */
+body.clear .seebar>:not(.lit,.now){display:none}
+body.clear.clear-powers .seebar{display:none}
+body.clear.clear-powers:not(.pad) #acts{opacity:1!important}
+body.clear.clear-powers:not(.two,.alone) .reins-row{display:grid!important;opacity:1!important}
+body.clear.clear-powers.seerow #padbars{display:block!important}body.clear.clear-powers.seerow #padbars.more{display:flex!important}body.clear.clear-powers.seerow .padbar{display:flex!important}body.clear.clear-powers.seerow #hints2{display:block!important}
+/* In a fight: thin lines at the top, no longer than they have to be. */
+body.clear :is(#top,#top2){padding-top:max(10px,env(safe-area-inset-top))}
+body.clear :is(#top,#top2) .who{width:min(210px,36vw)}body.clear :is(#top,#top2) .who:last-child{justify-self:end}
+body.clear :is(#top,#top2) .who b{font-size:14px;opacity:.92}body.clear :is(#top,#top2) .bar{height:3px;margin-top:4px;background:#0005}body.clear :is(#top,#top2) .bar+.bar{height:2px;margin-top:2px}
+/* Words stand low in the middle, small, and go. */
+body.clear.roam #caption:not(.great){left:50%;right:auto;top:auto;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 34px);transform:translateX(-50%);width:max-content;max-width:min(620px,88vw);text-align:center;font-size:19px;line-height:1.25}
+body.clear.clear-powers.roam #caption:not(.great),body.clear.clear-thumbs.roam #caption:not(.great){bottom:calc(max(20px,env(safe-area-inset-bottom)) + 150px)}
+#clearline{position:absolute;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:min(560px,88vw);z-index:1;text-align:center;font-size:16px;line-height:1.35;color:#f7efe6;text-shadow:0 1px 3px #000e,0 0 12px #000b;opacity:0;transition:opacity .4s;pointer-events:none}
+#clearline.on{opacity:.94}body:is(.outside,.stilled,.alone) #clearline,body:not(.clear) #clearline,html.arriving #clearline{opacity:0}body.clear-thumbs #clearline{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 120px)}
+/* A mouse at the upper right corner finds the way into Options. A finger without the other buttons keeps it. */
+body.clear:is(.clear-corner,.clear-thumbs) #util{opacity:1!important}body.clear:is(.clear-corner,.clear-thumbs) #util:not(:focus-within)>:not(#pausebutton){opacity:0!important}
+body.clear:is(.clear-corner,.clear-thumbs) #util>#pausebutton{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));opacity:.9!important;visibility:visible!important;pointer-events:auto!important}
+.clearmore{margin-top:14px;display:grid;gap:8px;justify-items:start}.clearmore h3{margin:6px 0 0;font:400 19px/1.1 var(--place)}.clearmore p{margin:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:15px;line-height:26px}.clearmore p b{font-weight:600;margin-right:6px;color:#ffd98f}.clearmore div{display:flex;flex-wrap:wrap;gap:8px}
+.clearmore button{border:0;border-radius:10px;background:#3a2c31;color:inherit;font:inherit;min-height:44px;padding:0 14px}
+@media(prefers-reduced-motion:reduce){body.clear *,#clearline{transition:none!important}}
+/* A long list begins at its beginning. */
+body.roam .padpage{align-content:safe center}
 </style></head><body class="outside glass">
-<main id="stage"><canvas id="sky" aria-label="The fight"></canvas><svg id="ink" aria-hidden="true"><polyline id="trace"/></svg>
+<main id="stage"><canvas id="sky" aria-label="The fight"></canvas><div id="faint" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse 62% 58% at 50% 50%,#0000 30%,#05070ccc 88%,#05070cf2 100%)"></div><svg id="ink" aria-hidden="true"><polyline id="trace"/></svg>
 <div id="top"><div class="who a"><b id="name0">Aster</b><div class="bar" role="meter" aria-label="Aster's armour" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="life0"></i></div><div class="bar"><i id="gas0"></i></div></div>
-<div id="mid"><div id="score">0 – 0</div><div id="where">Spark City</div></div>
+<div id="mid"><div id="score">0 – 0</div><div id="where">Spark City</div><div id="effort" data-fracture="0" hidden></div></div>
 <div class="who o"><b id="name1">Oro</b><div class="bar" role="meter" aria-label="Oro's armour" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="life1"></i></div><div class="bar"><i id="gas1"></i></div></div></div>
 <div id="mark" aria-hidden="true"><b>Oro</b><span></span></div><div id="stray" aria-hidden="true"></div><div id="hurts" aria-hidden="true"></div>
-<div id="caption" role="status"></div><div id="stick" aria-hidden="true"><div id="knob"></div></div>
+<div id="backveil" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.6 11.2A17 17 0 1 1 7 24.6"/><path d="M14.6 3.6 12.6 12l8.4 2.2"/></svg></div><div id="backbar" role="group" aria-label="The fight stands still" hidden><button id="momentback" type="button" aria-label="One moment back">←</button><input id="backslide" type="range" min="0" max="60" step="0.01" value="60" aria-label="Where in the last minute"><button id="momenton" type="button" aria-label="One moment on">→</button><div id="backrow"><output id="backsays">Now</output><button id="backspeed" type="button">Full speed</button><button id="playon" type="button">Play on from here</button></div><div id="backhint"></div></div><div id="caption" role="status"></div><div id="stick" aria-hidden="true"><div id="knob"></div></div>
 <div id="door"><p id="place">A sky fight over a city you can break</p><div id="pinbox"><canvas id="pin" width="432" height="432" aria-hidden="true"></canvas><p id="pinsay">Opening</p><button id="skip" hidden>Skip</button></div></div>
-<div id="util"><button id="talkto" aria-expanded="false" title="T">Chat</button><button id="sound" aria-pressed="false">Sound off</button><button id="rules" aria-pressed="false" title="P">Chalk view</button><button id="broad" title="Y">Camera: shoulder</button><button id="fold" aria-expanded="true">Hide chat</button></div>
+<div id="util"><button id="placesgo" type="button">Places</button><button id="backfive" type="button" title="Tap: five seconds back. Hold: the last minute runs backwards, let go and play on from there (Backspace, or Create on a controller)" aria-label="Five seconds back"><svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.6 11.2A17 17 0 1 1 7 24.6"/><path d="M14.6 3.6 12.6 12l8.4 2.2"/><text x="24.4" y="31.2" text-anchor="middle" fill="currentColor" stroke="none" font-size="19" font-weight="700" font-family="system-ui,sans-serif">5</text></svg></button><button id="talkto" aria-expanded="false" title="T">Chat</button><button id="sound" aria-pressed="false">Sound off</button><button id="rules" aria-pressed="false" title="P">Chalk view</button><button id="broad" title="Y">Camera: shoulder</button><button id="crisp" type="button" aria-pressed="true" title="Toggle Crisp view">Crisp view</button><button id="rain" type="button" aria-pressed="true" title="Toggle storm rain">Storm rain</button><button id="nextworld" type="button" disabled title="Fly to next world (O)">Next world</button><button id="fold" aria-expanded="true">Hide chat</button></div>
 <div id="low"><div id="crier" aria-hidden="true"></div><div id="whisper"></div><div id="gauge"></div><div id="acts">
-<button data-do="rise" class="ready finger">Rise</button><button data-do="fall" class="ready finger">Fall</button><button data-do="gather" class="ready">Gather<small>G</small></button><button data-do="grab" class="ready">Grab<small>J</small></button><button data-do="bear" class="ready">Bear<small>Z</small></button><button data-do="ask" class="ready">Call<small>R</small></button><button data-do="mend" class="ready">Mend<small>X</small></button><button data-do="give" class="ready">Give<small>V</small></button><button data-do="tag" class="ready">Tag<small>B</small></button><button data-do="join" class="ready">Join<small>N</small></button><button data-do="guard" class="ready">Guard<small>F</small></button><button data-do="beam" data-cost="beam">Beam<small>1</small></button><button data-do="well" data-cost="well">Well<small>2</small></button><button data-do="hurl" data-cost="hurl">Hurl<small>3</small></button><button data-do="step" data-cost="step">Step<small>4</small></button><button data-do="leave" class="ready">Fly out<small>O</small></button></div><div id="mode"></div></div>
+<button data-do="rise" class="ready finger">Rise</button><button data-do="fall" class="ready finger">Fall</button><button data-do="gather" class="ready">Gather<small>G</small></button><button data-do="grab" class="ready">Grab<small>J</small></button><button data-do="bear" class="ready">Bear<small>Z</small></button><button data-do="ask" class="ready">Call<small>R</small></button><button data-do="mend" class="ready">Mend<small>X</small></button><button data-do="give" class="ready">Give<small>V</small></button><button data-do="tag" class="ready">Tag<small>B</small></button><button data-do="join" class="ready">Join<small>N</small></button><button data-do="guard" class="ready">Guard<small>F</small></button><button data-do="beam" data-cost="beam">Beam<small>1</small></button><button data-do="well" data-cost="well">Well<small>2</small></button><button data-do="hurl" data-cost="hurl">Hurl<small>3</small></button><button data-do="step" data-cost="step">Step<small>4</small></button><button data-do="pull" class="ready">Pull<small>5</small></button><button data-do="push" class="ready">Push<small>6</small></button><button data-do="leave" class="ready">Fly out<small>O</small></button></div><div id="mode"></div></div>
 <div id="err" hidden></div></main>
 <aside id="chat" aria-label="Chat"><header id="grip"><h1>Chimera</h1><button id="back" hidden>Beside me</button><button id="shut" aria-label="Close the chat">✕</button></header><div id="log" aria-live="polite"></div>
 <div id="tries"><button data-say="Slam down">Slam down</button><button data-say="Charge up">Charge up</button><button data-say="Lend me your light">Lend me your light</button><button data-say="Beam">Beam</button><button data-say="Why?">Why?</button><button data-say="Take us to Lantern Reach">Lantern Reach</button><button data-say="Take us to Bell Deep">Bell Deep</button><button data-say="Take us to Spark City">Spark City</button></div>
 <form id="talk"><input id="line" autocomplete="off" maxlength="400" placeholder="Say a move, a place, or /oro beam" aria-label="Message"><button>Send</button></form></aside>
 <script>{let n=0;const e=document.getElementById('err'),say=m=>{e.hidden=false;e.textContent=/WebGL2|float colour/.test(m)?m:(globalThis.chimera?'The fight stopped. Reload the page to go on. ':'The fight could not start here. ')+m};addEventListener('error',x=>{if((x.target===window||x.target.tagName==='SCRIPT')&&(!globalThis.chimera||++n>30))say(x.error?.message||x.message||'Part of it did not arrive. Reload the page to try again.')},true);addEventListener('unhandledrejection',x=>{if(!globalThis.chimera)say(String(x.reason?.message||x.reason))})}</script>
 <script type="module" src="./first.mjs"></script>
-<script type="module" src="./play.mjs"></script></body></html>
+<script type="module" src="./play.mjs"></script>
+</body></html>

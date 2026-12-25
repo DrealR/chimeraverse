@@ -107,7 +107,7 @@ test('where two push against each other there is a flower, and never a black hol
   assert.equal(pen.n.sheet,1);assert.ok(!pen.n.bend,`${pen.n.bend}`)
   const alone=recorder();drawSeam(alone,{at:[0,0,0],lines:[line(1,40)],kelvin:9000,glow:1,width:3,breath:1,warning:0,together:false,warp:1,vent:0,sparks:20,age:2},{tint:()=>[1,1,1]});assert.equal(alone.n.bend,0,'nor when only one is left')
 })
-// Reemy, looking at two beams that met: the light began behind her back. A beam begins at the palm that makes it.
+// Seen once with two beams that met: the light began behind her back. A beam begins at the palm that makes it.
 const PALMS={0:[-38.6,50.5,.35],1:[38.6,50.5,-.35]},solid=g=>g.k>7.5&&g.k<8.5,ends=g=>[[g.a,g.w*(g.k<8?1-2*(8-g.k):1)],[g.b,g.w*(g.k>8?1-2*(g.k-8):1)]] // either end of a piece can be the narrow one
 const behind=(g,palm,dir)=>Math.min(...ends(g).map(([e,w])=>e.reduce((s,v,i)=>s+(v-palm[i])*dir[i],0)-w))
 const clashing=(o={})=>({at:[0,50,0],lines:[0,1].map(id=>{const x=id?40:-40;return {id,side:id,points:[[x,50,0],[x*.97,50,0],[x/2,50,0],[0,50,0]],width:1,power:1.4e7,heat:0,cue:.5}}),kelvin:9000,glow:1,width:1.4,breath:1,warning:0,together:false,warp:0,vent:0,sparks:20,...o})

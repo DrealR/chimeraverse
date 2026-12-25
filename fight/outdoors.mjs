@@ -47,6 +47,7 @@ function told(c,n){ // the next blocks that changed
 function work(c,ms){if(c.idle)return;const end=clock()+ms;while(c.queue.size){told(c,HAND);if(clock()>=end)return}do if(c.day.work(300)<=0){c.idle=true;return}while(clock()<end)}
 
 export const dawn=(grid,world)=>send(of(grid,world)) // start on a city before anybody looks at it
+export function forget(grid){const c=cities.get(grid);if(!c)return;for(const [id,q] of asked)if(q===c)asked.delete(id);cities.delete(grid)} // another town stands on it: its light starts from nothing
 export function touch(grid,dirty){const c=cities.get(grid);if(c?.day){for(const i of dirty)c.queue.add(i);c.idle=false}} // no light yet: whoever makes it sees what is missing
 export function feed(grid,events,now){cities.get(grid)?.air?.feed(events,now)}
 export async function settle(grid,step){const c=cities.get(grid);if(!c)return;while(c.out&&!c.done)await new Promise(f=>c.wait.push(f));take(c,step);while(c.queue.size)told(c,4096);while(c.day.work(1e6)>0);c.idle=true}
@@ -81,9 +82,9 @@ export function* growOutdoors(gl,{phone=false,busy=()=>false}={}){
     // For another picture of the same place (../matter/weave.mjs): the light, the camera's gain and the two pictures the light is kept in. So a wall is lit once, and by one law. Null until there is light.
     lit,get light(){return near()?{gain,uniforms:card.uniforms({step:STEP}),city:card.textures.uDaylightCity.texture,kept:card.textures.uDaylightKept.texture}:null},
     // The space between things, over the finished picture. Gives the picture to go on with.
-    breathe({T,W,H,near:N,cam,eye,pix,city,light,rain=0,moving=[0,0,0],now}){
+    breathe({T,W,H,near:N,cam,eye,pix,city,light,rain=0,moving=[0,0,0],now,mid}){
       if(!pass||!near())return T.flat
-      c.air.relight({...light,sun:c.sun});const shade=c.air.shade(),world=c.air.frame({now,eye,moving,rain,pix});if(mapOf!==shade)pass.sunMap(shade);else if(c.rows)pass.sunMap(shade,c.rows);mapOf=shade;c.rows=null
+      c.air.relight({...light,sun:c.sun});const shade=c.air.shade(),world=c.air.frame({now,eye,moving,rain,pix,mid});if(mapOf!==shade)pass.sunMap(shade);else if(c.rows)pass.sunMap(shade,c.rows);mapOf=shade;c.rows=null
       if(out?.w!==W||out.h!==H){if(out){gl.deleteTexture(out.t);gl.deleteFramebuffer(out.f)}const t=gl.createTexture(),f=gl.createFramebuffer();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,W,H,0,gl.RGBA,gl.HALF_FLOAT,null);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);out={t,f,w:W,h:H}}
       pass.draw({world,cam,near:N,color:T.flat,depth:T.deep,city,w:W,h:H,into:out.f});return out.t
     }

@@ -1,4 +1,4 @@
-// The awakening beside a fight somebody else already runs: the live page's own arena, with a person in it.
+// The awakening beside a fight somebody else already runs: the page's own arena, with a person in it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {arena} from './arena.mjs'

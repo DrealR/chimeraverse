@@ -14,6 +14,7 @@ import {dice,hash,noise} from './build.mjs'
 import {worlds} from './voyage.mjs'
 import {CELL,X,Y,Z,paints} from './city.mjs'
 const {floor,abs,max,min,sqrt,round}=Math,P=paints
+import {lively} from './people/on.mjs'
 export const DAY=480,EYE=4,REACH=232 // seconds in a day, metres to the eye of someone on a boat, metres no fighter gets past
 const toward=(x,z)=>{const l=sqrt(x*x+z*z);return Object.freeze([x/l,z/l])}
 
@@ -339,11 +340,11 @@ export function skyline(town,{phone=false,calm=false}={}){
   function draw(view,o={}){
     const {eye,f=null,wide=1.1,time=0,grid=town.grid,bodies=[]}=o
     if(!finite(eye,3)||f!==null&&!finite(f,3,2)||!Number.isFinite(wide)||!(wide>0)||!Number.isFinite(time)||abs(time)>1e9||!Array.isArray(bodies)||bodies.length>64||!bodies.every(b=>finite(b,3)))throw new RangeError('skyline.draw was given a number it cannot use')
-    let cubes=0,glows=0;const [ex,ey,ez]=eye,I=[0,0,0,1]
-    const cube=(x,y,z,s,q,id,hash_=128,heat=0)=>{if(cubes>=B.cubes)return;cubes++;view.cube(x,y,z,s,q[0],q[1],q[2],q[3],id,heat,hash_,0)}
-    const glow=(a,b,w,kind,c,k,opaque=0)=>{if(glows>=B.glows)return;glows++;view.glow(a,b,w,kind,c[0]*k,c[1]*k,c[2]*k,opaque)}
+    let cubes=0,glows=0,rise=o.level?1/(2*R):0;const [ex,ey,ez]=eye,I=[0,0,0,1]
+    const cube=(x,y,z,s,q,id,hash_=128,heat=0)=>{if(cubes>=B.cubes)return;cubes++;view.cube(x,y+rise*(x*x+z*z),z,s,q[0],q[1],q[2],q[3],id,heat,hash_,0)}
+    const glow=(a,b,w,kind,c,k,opaque=0)=>{if(glows>=B.glows)return;glows++;if(rise){a=[a[0],a[1]+rise*(a[0]*a[0]+a[2]*a[2]),a[2]];b=[b[0],b[1]+rise*(b[0]*b[0]+b[2]*b[2]),b[2]]}view.glow(a,b,w,kind,c[0]*k,c[1]*k,c[2]*k,opaque)}
     // Rule: past the curve of the world there is nothing to draw. The horizon is root(2 R h + h h) away, theirs and yours together.
-    const lift=max(0,sqrt(ex*ex+(ey+R)*(ey+R)+ez*ez)-R),mine=sqrt(lift*(2*R+lift)),over=h=>mine+sqrt(h*(2*R+h))
+    const lift=o.level?max(0,ey):max(0,sqrt(ex*ex+(ey+R)*(ey+R)+ez*ez)-R),mine=sqrt(lift*(2*R+lift)),over=h=>mine+sqrt(h*(2*R+h))
     const turns=min(.5,wide/TAU),cw=swing(turns+.25),sw=swing(turns),fl=f?sqrt(f[0]*f[0]+f[1]*f[1]+f[2]*f[2])||1:1
     const cone=(x,y,z,r)=>{if(!f)return true;const d=x*x+y*y+z*z;if(d<=r*r)return true;const a=(x*f[0]+y*f[1]+z*f[2])/fl;return sqrt(max(0,d-a*a))*cw-a*sw<=r}
     const seen=(p,r)=>cone(p[0]-ex,p[1]-ey,p[2]-ez,r)||ey<260&&cone(p[0]-ex,-p[1]-ey,p[2]-ez,r) // or its reflection is
@@ -358,7 +359,7 @@ export function skyline(town,{phone=false,calm=false}={}){
       if(A.turn.length){const by_=motion(key,i,time,calm)/TAU,co=swing(by_+.25),si=swing(by_),l=sqrt(co*co+si*si),C=co/l,Si=si/l,h2=sqrt(max(0,(1+C)/2)),half_=h2>1e-6?Si/(2*h2):1,q=both(F.q,[0,0,half_,h2]);for(const [k,c] of A.turn.entries()){const u=c.u-c.at[0],v=c.v-c.at[1],p=carry(F.q,c.at[0]+u*C-v*Si,c.at[1]+u*Si+v*C,c.z);cube(F.foot[0]+p[0],F.foot[1]+p[1],F.foot[2]+p[2],c.s,q,c.id,A.mark[still+k])}}}
 
     // The streets where you are.
-    const life=o.life===false?0:streets(cube,glow,eye,time,grid,bodies,I,seen)
+    const rose=rise;rise=0;const life=o.life===false?0:streets(cube,glow,eye,time,grid,bodies,I,seen);rise=rose
 
     // Then the town, nearest first. Rule: a cube is about as wide as the smallest thing worth looking at from here.
     // How fine depends on where you stand and never on which way you look, so nothing changes when you turn your head.
@@ -394,7 +395,7 @@ export function skyline(town,{phone=false,calm=false}={}){
     for(const h of who){const b=town.jobs[h.job],e=(x,y,z)=>{const u=x-eye[0],v=y-eye[1],w=z-eye[2];return sqrt(u*u+v*v+w*w)};let p=h.at;const k=safe(p);if(k<=0)continue
       if(k<1){const run=(1-k)*9;p=[p[0]-b.over[0]*run*.35,p[1],p[2]-b.over[1]*run*.35]}
       if(!at(p,0)||at(p,1))continue;const d=e(...p);if(d>far||!seen(p,3))continue
-      here[h.job]=1;shown++;const [fx,fz]=h.face,q=facing(-fx,-fz),c=hash(h.home,1,seed),c2=hash(h.home,2,seed),body=c<.36?coat:c<.72?coat2:sail,face=c2<.34?skin:c2<.67?skin2:skin3,hat=c2*7%1<.55?hood:P.cedarRed,st=h.step?swing(h.step):0,y=p[1],m=floor(c*200)
+      here[h.job]=1;shown++;if(lively.on)continue;const [fx,fz]=h.face,q=facing(-fx,-fz),c=hash(h.home,1,seed),c2=hash(h.home,2,seed),body=c<.36?coat:c<.72?coat2:sail,face=c2<.34?skin:c2<.67?skin2:skin3,hat=c2*7%1<.55?hood:P.cedarRed,st=h.step?swing(h.step):0,y=p[1],m=floor(c*200)
       const S=(u,v,s,id,l=0)=>cube(p[0]+fx*u-fz*l,y+v,p[2]+fz*u+fx*l,s,q,id,m),busy=calm?.5:.5+.5*swing(t*.31+c),out=h.load?.5:h.step?0:.34,reach=h.load?.98:h.step?.86:h.kind==='sweep'?.95:.95+.32*busy
       // Mass: boots, a long coat, sleeves, a face, a hat. One leg goes out as the other comes back, and the arms go the other way.
       if(d<70)for(const l of [-1,1]){S(.24*st*l,.14,.27,P.cedarDark,l*.17);S(.12*st*l,.43,.31,P.cedarDark,l*.17);S(.05+out*.4-.1*st*l,1.24,.23,body,l*.36);S(out-.24*st*l,reach,.21,face,l*(h.step&&!h.load?.36:.27))}

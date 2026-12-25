@@ -1,4 +1,6 @@
-// Gathering. You stand still, open a door, and the Super Atom lends you light. What you
+import {keep as keep_} from './kept.mjs'
+// Gathering. You open a door, and the Super Atom lends you light. Stand still and it opens all the way. On the move
+// it opens half way, so it fills you half as fast, and you are as quick as ever. What you
 // keep is a thread. What stands behind the door is the whole of it, and the world can tell:
 // air glows, stones rise, bolts look for the roofs, light bends, the music draws a breath.
 // How the world answers is aura.mjs. This file opens the door, pays the bills and says when.
@@ -10,6 +12,7 @@ const {hypot,min,max,floor}=Math
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],len=a=>hypot(a[0],a[1],a[2]),unit=a=>{const l=len(a);return l>1e-9?a.map(v=>v/l):[0,0,1]}
 export const INTAKE=1.2e7 // J a body can take in each second
 export const OPEN=600     // Reading: how many times your own light stands behind a door that is fully open
+export const MOVING=.5     // share: how far the door opens for somebody who goes as fast as they can
 export const WAKE=.8,SHUT=.35 // s for the door to open, s for it to close
 const HELD=.5             // s at full before the world has stopped breathing
 
@@ -26,13 +29,13 @@ export function charges(w){
     for(const f of s.f){
       const x=u[f.i],on=x.gather===true&&s.phase==='fight'&&f.down<=0&&!f.out&&!f.seam&&!f.draw&&!f.act&&!f.step&&!f.hold&&!held(f)&&!(f.within>=0)&&!f.call&&!x.power&&!x.stroke&&!x.guard
       if(on&&!f.gather&&f.door<.2)say('gather',f.x,{by:f.i});f.gather=on
-      if(on)u[f.i]={...x,move:x.move.map(v=>v*.12),boost:false,grab:null,throw:null}
+      if(on){f.wide=1-(1-MOVING)*min(1,len(x.move));u[f.i]={...x,grab:null,throw:null}}
     }
     return u
   }
   function step(dt){
     for(const f of s.f){
-      f.door=f.gather?min(1,f.door+dt/WAKE):max(0,f.door-dt/SHUT)
+      f.door=f.gather?f.door>f.wide?max(f.wide,f.door-dt/SHUT):min(f.wide,f.door+dt/WAKE):max(0,f.door-dt/SHUT)
       const cap=f.cap??FULL,got=f.gather?max(0,min(cap-f.charge,INTAKE*f.door*dt)):0;f.charge+=got;s.atom.lent+=got
       const was=f.brink,full=f.gather&&f.charge>=cap*.999;f.brink=f.draw?min(1,f.draw.age/DRAW):full?min(1,was+dt/HELD):max(0,was-dt/.2)
       if(full&&was<.7&&f.brink>=.7)say('brink',f.x,{by:f.i,energy:f.charge})
@@ -68,5 +71,5 @@ export function charges(w){
   const clear=()=>{for(const f of s.f){f.gather=false;f.door=0;f.brink=0}}
   // The fight has moved to another world, or come back to this one: no glow and no lightning from last time. Their light is paid for already. Cracks and stones belong to the ground and stay.
   const forget=()=>{for(const k of ['bodies','pairs','push','events'])look[k]=[];look.bolts.length=0}
-  return {hands,step,mind,clear,forget,look:()=>look}
+  return  keep_({hands,step,mind,clear,forget,look:()=>look},()=>({set:[w,wait,crackled,shook,look],held:[s,price,FULL,DRAW,say,grid,seed,felt,every,most]}),v_=>{[w,wait,crackled,shook,look]=v_})
 }

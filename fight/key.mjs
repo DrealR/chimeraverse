@@ -23,7 +23,7 @@ const painted={
 }
 // The fight's own names for its worlds. Bell Deep was never painted, so it borrows the
 // nearest painting that no other fight world uses (0.23 away by eye, summed over sky, sea and glow).
-const called={spark:'spark-city',lantern:'lantern-reach',bell:'super-atom-orbit'}
+const called={spark:'spark-city',lantern:'lantern-reach',bell:'super-atom-orbit',post:'spark-city'}
 const own=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k)
 // A lamp's colour is the paint's own colour at full strength. How strong it burns is said elsewhere.
 export function lamp(hex){

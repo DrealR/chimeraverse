@@ -1,3 +1,4 @@
+import {keep as keep_} from './kept.mjs'
 // The laws of the fight. Each one is a single line, because the player can open
 // the glass and read the very line that just decided a blow.
 //
@@ -65,11 +66,11 @@ export function collide(a,b,line,spring,run=(name,...args)=>laws[name](...args))
 // It keeps the function's own text, so what you read is what ran.
 export function glass(size=24){
   const rows=[]
-  return {rows,run(tick,name,...args){
+  return  keep_({rows,run(tick,name,...args){
     if(!Object.hasOwn(laws,name))throw new RangeError('no such law')
     const out=laws[name](...args)
     rows.push({tick,name,in:args,out,code:wording(name),says:says[name]})
     if(rows.length>size)rows.shift()
     return out
-  }}
+  }},()=>({set:[size],held:[rows]}),v_=>{[size]=v_})
 }

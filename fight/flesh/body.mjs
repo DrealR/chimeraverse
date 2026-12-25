@@ -1,3 +1,5 @@
+import {KIN} from './kin.mjs'
+import {dress} from './doll.mjs'
 // Turns the sculpt into triangles that hang on bones: one buffer for each person at each of three levels.
 // Rule: every point keeps where it was at rest, so detail stays on the skin while the body moves.
 // Mass: the face gets the finest net, then hands, then plates; cloth and hair are laid piece by piece.
@@ -17,6 +19,7 @@ const kept=new Map(),once=f=>{const m=new Map();return k=>{if(!m.has(k))m.set(k,
 export const threads=once(kind=>{
   const J=joints(kind),H=J.head,P=J.pelvis,B=build[kind],[hx,,hz]=B.hip,out=[];let slot=SLOTS.threads
   const t=(name,bone,at,n,seg,o={})=>{out.push({name,bone,at,n,seg,slot,hair:false,r:.05,...o});slot+=n}
+  if(KIN[kind])KIN[kind].threads({t,J,H,P,B,hx,hz});else
   if(kind==='aster'){t('tail','head',[0,H[1]+.40,H[2]-.315],9,.135,{hair:true,r:.045});for(const s of [-1,1])t('lock'+(s<0?'A':'B'),'head',[s*.172,H[1]+.27,H[2]+.085],5,.085,{hair:true,r:.02})
     for(const x of [-.15,0,.15])t('front'+x,'pelvis',[x,P[1]+.05,hz+.062-abs(x)*.12],6,.200);for(const x of [-.20,0,.20])t('back'+x,'pelvis',[x,P[1]+.06,-hz-.058+abs(x)*.14],7,.215);for(const s of [-1,1])t('scarf'+(s<0?'A':'B'),'chest',[s*.075,J.chest[1]+.90,-.205],8,.185,{r:.04})}
   else{for(const x of [-.17,-.085,0,.085,.17])t('mane'+x,'head',[x,H[1]+.13,H[2]-.245+abs(x)*.28],6,.125,{hair:true,r:.05})
@@ -41,7 +44,7 @@ export const plateBone=(kind,p)=>p.startsWith('wing')?'back':shells(kind)[p].bon
 function hold(kind){
   const J=joints(kind),s=J.shoulderB,e=J.elbowB,w=J.wristB,h=J.hipB,k=J.kneeB,a=J.ankleB,c=J.chest,H=J.head,oro=kind==='oro',side=s[0]-(oro?.24:.16),out=oro?.10:.02,below=parted(kind)
   return (x,y,z)=>{const q=abs(x),S=x<0?'A':'B',o=[],put=(b,v)=>{if(v>.004)o.push([SLOTS[b],v])}
-    const low=smooth(s[1]-.32,s[1]-.12,y),wide=.022+low*(oro?.15:.10),edge=side+out*below(y),arm=y>w[1]-.2?smooth(edge-wide,edge+wide,q):0
+    const low=smooth(s[1]-.32,s[1]-.12,y),wide=.022+low*(oro?.15:.10),edge=side+out*below(y)+(w[0]-s[0]+.16-(build[kind].gap??.16))*max(0,min(1,(s[1]-y)/(s[1]-w[1]))),arm=y>w[1]-.2?smooth(edge-wide,edge+wide,q):0
     if(arm>0){const el=smooth(e[1]+.09,e[1]-.09,y);put('shoulder'+S,arm*(1-el));put('elbow'+S,arm*el)}
     const rest_=1-arm;if(rest_>0){const leg=smooth(h[1]+.13,h[1]-.15,y),t=smooth(c[1]-.17,c[1]+.17,y),n=smooth(H[1]-.24,H[1]-.02,y);if(leg>0){const kn=smooth(k[1]+.10,k[1]-.10,y),an=smooth(a[1]+.10,a[1]-.03,y);put('hip'+S,rest_*leg*(1-kn));put('knee'+S,rest_*leg*kn*(1-an));put('foot'+S,rest_*leg*an)}
       put('pelvis',rest_*(1-leg)*(1-t));put('chest',rest_*(1-leg)*t*(1-n));put('head',rest_*(1-leg)*t*n)}
@@ -78,6 +81,7 @@ function comb(M,kind,level){
   const chest=anatomy(kind),skin=(dir,off)=>{const l=hypot(...dir);return onto(H,dir.map((v,k)=>sk[k]+v/l*.24),off)},lay=(path,w,thin,who,mat=MAT.hair,ends=[.55,1.4],st=steps,sd=sides)=>M.add('hair',sweep({steps:st,sides:sd,at:t=>{const p=path(t);return [p[0]+h[0],p[1]+h[1],p[2]+h[2]]},rim:(t,u)=>{const s=(ends[0]+(1-ends[0])*smooth(0,.18,t))*max(.04,1-Math.pow(t,ends[1])*.97),q=u*2*PI;return [w*s*cos(q),thin*s*(.35+.65*s)*sin(q)]},up:[0,0,-1],cap:false}),{mat,who,seed:floor(r()*255),edge:null,ao:v=>.55+.45*(sin(PI*min(1,v/((sd+1)*(st+1)))))}),root=(q,lift)=>lift*smooth(-.04,.34,q)-.005*(1-smooth(0,.16,q))
   // where a lock is held: by the head until it leaves the head, then by the knots it passes
   const along=(t,x,y)=>{const v=max(0,(t.at[1]-y)/t.seg),k=min(t.n-1,floor(v)),f=min(1,v-k);return k>=t.n-1?[[t.slot+t.n-1,1]]:[[t.slot+k,1-f],[t.slot+k+1,f]]}
+  if(KIN[kind])KIN[kind].hair({M,J,K,H,h,r,T,HEAD,sk,level,skin,along,sweep,shift,globe,onto,MAT,SLOTS});else
   if(kind==='aster'){
     const tail=T[0],G=[tail.at[0]-h[0],tail.at[1]-h[1],tail.at[2]-h[2]],many=floor(138*n)
     for(let i=0;i<many;i++){ // from the hairline back over the skull, through the ring, and down
@@ -107,12 +111,14 @@ function drape(M,kind,level){
     for(let k=0;k<index.length;k+=3){const [a,b,c]=[index[k],index[k+1],index[k+2]].map(v=>v*3),u=[0,1,2].map(q=>pos[b+q]-pos[a+q]),v=[0,1,2].map(q=>pos[c+q]-pos[a+q]),w=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];for(const p of [a,b,c])for(let q=0;q<3;q++)nor[p+q]+=w[q]}
     for(let v=0;v<nor.length;v+=3){const l=hypot(nor[v],nor[v+1],nor[v+2])||1;nor[v]/=l;nor[v+1]/=l;nor[v+2]/=l}
     M.add('sheet',{pos,nor,uv,index,count:pos.length/3},{mat:MAT.sheet,sheet:true,who:(x,y,z,v)=>where[v].map(q=>[...q]),edge:(x,y,z,v)=>{const j=v%n,i=floor(v/n);return min(min(j,C-j)/C*(one?wide*2:.2*W),(1-i/rows)*list[0].seg*(list[0].n-1))},ao:v=>.62+.38*(floor(v/n)/rows),seed:floor(40+seed*30)})}
+  if(KIN[kind])KIN[kind].cloth({T,by,sheet});else
   if(oro){sheet(by('front'),{pleat:.020,wide:.04,cut:.10,seed:.4});sheet(by('back'),{pleat:.030,wide:.10,cut:.12,seed:1.1});for(const s of [-1,1])sheet(T.filter(t=>t.name.startsWith('side'+s)),{pleat:.020,cut:.08,seed:2+s})}
   else{sheet(by('front'),{pleat:.014,wide:-.03,cut:-.0,fork:.0,seed:.2});sheet(by('back'),{pleat:.020,wide:.05,cut:.34,seed:1.2});for(const t of by('scarf'))sheet([t],{pleat:.014,wide:.075,taper:.45,seed:t.at[0]<0?.3:2.1})}
 }
 // ------------------------------------------------------------- horns, feathers, rays, blades
 function forge(M,kind,level){
   const J=joints(kind),oro=kind==='oro',c=J.chest[1],h=J.head,at=n=>plates.indexOf(n),q=[1,.5,.28][level],S_=(v,least)=>max(least,round(v*q)),piece=(plate,g,mat,ao=null)=>M.add('plate '+plate,g,{mat,plate:at(plate),who:SLOTS.plates+at(plate),shell:true,ao})
+  if(KIN[kind])KIN[kind].gear({J,B:build[kind],level,S_,piece,sweep,shift,flip,globe,MAT,front:(x,y)=>{const d=body(kind);let z=.8;while(z>-.2&&d(x,y,z)>0)z-=.006;return z}});else
   if(!oro){
     for(const s of [-1,1]){const horn=sweep({steps:S_(80,9),sides:S_(14,4),at:t=>{const R=.158*Math.pow((1-t),.75)+.040,a=-.55+t*2*PI*1.28,w=smooth(0,.15,t);return [.278*(.30+.70*w)+.150*Math.pow(t,1.2),.300+R*cos(a)-.085*(1-w),-.085-R*sin(a)-.05*(1-w)]},rim:(t,u)=>{const R=(.060*Math.pow((1-t),.72)+.005)*(.7+.3*smooth(0,.12,t))*(1+.032*sin(Math.pow(t,.8)*100)*(level?0:1)),k=u*2*PI;return [R*cos(k)*.92,R*sin(k)*(1+.16*cos(k))]},up:[1,0,0]});piece('head',shift(s<0?flip(horn):horn,...h),MAT.gold)
       const boss=sweep({steps:S_(6,2),sides:S_(18,5),at:t=>[.200+.062*t,.372,-.015],rim:(t,u)=>{const R=max(.006,.070*sqrt(1-Math.pow(t,2.4)));return [R*cos(u*2*PI),R*sin(u*2*PI)]},up:[0,1,0]});piece('head',shift(s<0?flip(boss):boss,...h),MAT.gold)}
@@ -125,6 +131,7 @@ function forge(M,kind,level){
     for(let j=-3;j<=3;j++){const a=j*.36,Z=h[2],y=h[1]+.365,z0=cos(a)*.265+Z-.02,x0=sin(a)*.262,L=.20-.030*abs(j),g=sweep({steps:S_(13,3),sides:S_(8,4),at:t=>[x0*(1+.20*t),y-.01+L*t,z0+.030*t-.05*t*t],rim:(t,u)=>{const W=.027*Math.pow((1-t),.75)+.0015,k=u*2*PI;return [W*cos(k),.011*(1-.6*t)*sin(k)]},up:[sin(a),0,cos(a)]});piece('head',g,MAT.gold,.95)}
   }
   // the saber: a handle that fills the fist, and the mouth of it
+  if(KIN[kind]?.open)return // her hand is open: she carries light, and no blade
   const w=J.wristB,o=[w[0]+PALM[0],w[1]+PALM[1],w[2]+PALM[2]],who=SLOTS.hilt,put=(g,mat,edge=null)=>M.add('blade',shift(g,...o),{mat,who:mat===MAT.blade?SLOTS.blade:who,ao:1,edge})
   put(sweep({steps:S_(20,3),sides:S_(10,4),at:t=>[0,0,-.24+.47*t],rim:(t,u)=>{const R=(oro?.034:.027)*(1+(level?0:.07)*sin(t*70)),k=u*2*PI;return [R*.9*cos(k),R*1.08*sin(k)]},up:[0,1,0]}),MAT.grip)
   put(sweep({steps:S_(10,3),sides:S_(12,4),at:t=>[0,0,-.32+.10*t],rim:(t,u)=>{const R=(oro?.060:.046)*sin(PI*(.12+.76*t)),k=u*2*PI;return [R*cos(k),R*sin(k)]},up:[0,1,0]}),MAT.gold)
@@ -141,6 +148,7 @@ const shin=kind=>{const d=body(kind),end=joints(kind).ankleB[1]-.02;return (x,y,
 // ------------------------------------------------------------- everything, at one level
 const FINE=[1,2.05,4.75]
 function make(kind,level){
+  if(KIN[kind]?.doll){const M=mould(kind,level);forge(M,kind,level);dress(M,kind,level,{J:joints(kind),SLOTS});return M.done()} // a finished doll: nothing is sculpted
   const J=joints(kind),K=marks(kind),B=build[kind],f=FINE[level],M=mould(kind,level),H=J.head,far=J.shoulderB[0],oro=kind==='oro',g=B.hand,edge=hem(kind)
   const side=far+.26*(oro?1.35:1),deep=oro?.66:.44,low=J.ankleB[1]+.02,top=J.shoulderB[1]+(oro?.42:.34),s=.0340*f*(oro?1.26:1)
   {const n=above(anatomy(kind),net(shin(kind),through(lines(-side,side,s),{rows:level===2?[J.wristB[0],J.ankleB[0]].flatMap(v=>[-v,v]):[],ramps:[]},s*.36),lines(J.ankleB[1]-.06,top,s),lines(-deep,max(deep,.56),s),{steep:4}),.0065,(x,y,z)=>edge(x,y,z)>.02);M.add('body',n,{mat:MAT.body,edge:along(edge,body(kind)),who:hold(kind)})}
@@ -151,7 +159,7 @@ function make(kind,level){
     M.add('hand'+s2,n,{mat:MAT.skin,who:s2==='B'?(x,y)=>{const t=smooth(w[1]+.08,w[1]+.0,y);return [[SLOTS.elbowB,1-t],[SLOTS.wristB,t]]}:(x,y,z)=>{const u=(x-w[0])/g,v=(y-w[1])/g,q=z/g,th=smooth(.072,.098,q+max(0,v+.10)*.4)*(v>-.235?1:0)*smooth(-.02,-.07,v),kn=smooth(-.170,-.222,v)*(1-th),ti=smooth(-.272,-.318,v)*(1-th),wr=smooth(.08/g,0,v);return [[SLOTS.elbowA,(1-wr)],[SLOTS.wristA,wr*(1-kn-th>0?1-kn-th:0)],[SLOTS.thumbA,wr*th],[SLOTS.knuckleA,wr*max(0,kn-ti)],[SLOTS.tipsA,wr*ti]]}})}
   {const b=boots(kind),a=J.ankleB,e=.027*f*(level===2?.85:1),R=.19*B.leg,n=net(b,lines(a[0]-R,a[0]+R,e),lines(a[1]-.24,a[1]+.36,e),lines(-R,.52,e));for(const k of [-1,1])M.add('boot',k<0?flip(n):n,{mat:MAT.boot,edge:b.edge,who:foot(kind)})}
   // armour
-  for(const [name,p] of Object.entries(shells(kind))){const i=plates.indexOf(name),mirror=name.endsWith('A'),e=.0258*f*(oro?1.36:1)*(name==='heart'||name==='head'?.62:name==='belly'?.80:1),[x0,y0,z0,x1,y1,z1]=mirror?[-p.box[3],p.box[1],p.box[2],-p.box[0],p.box[4],p.box[5]]:p.box
+  for(const [name,p] of Object.entries(shells(kind))){if(KIN[kind]?.bare.includes(name))continue;const i=plates.indexOf(name),mirror=name.endsWith('A'),e=.0258*f*(oro?1.36:1)*(name==='heart'||name==='head'?.62:name==='belly'?.80:1),[x0,y0,z0,x1,y1,z1]=mirror?[-p.box[3],p.box[1],p.box[2],-p.box[0],p.box[4],p.box[5]]:p.box
     const crest=(a,b,k,o=NONE)=>level<2?through(lines(a,b,e),{rows:[...o.rows,...k],ramps:o.ramps},e*.45):lines(a,b,e),air=clothing(kind),n=plate(p.top,p.edge,crest(x0,x1,p.keel.x),crest(y0,y1,p.keel.y,p),crest(z0,z1,p.keel.z),{steep:p.steep,deep:p.deep-.004,ramps:level<2?p.ramps:[],rows:[3,2,1][level],weld:e*.08,lift:(q,room)=>air(...q)<room-.0005?onto(air,q,room):q});M.add('plate '+name,n,{mat:name==='heart'?MAT.light:MAT.plate,plate:i,edge:(x,y,z,v)=>n.hem[v],who:SLOTS.plates+i,shell:true})}
   // eyes, lids, teeth
   const eye=(s,n)=>[H[0]+s*K.eye[0],H[1]+K.eye[1],H[2]+K.eye[2]]

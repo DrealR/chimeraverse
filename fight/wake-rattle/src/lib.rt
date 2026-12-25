@@ -1,0 +1,50 @@
+// What becomes of somebody who is down. One rule for every way of being down.
+// was: 0 on their feet, 1 limp, 2 on the floor, 3 getting up, 4 winding up the blast away.
+// facts: 1 this part has had its time, 2 the guard is held, 4 there is light enough to pay for the blast,
+// 8 they met the ground hard, 16 they have been out of your hands long enough, 32 the round is over, 64 something carries them.
+// 0 is always up, so what the rule does not know ends with control in your hands.
+#[total]
+pub fn next(was: u8, facts: u8) -> u8
+    ensures over { 31 < facts → facts < 64 → result ≡ 0 }
+    ensures unknown { 127 < facts → result ≡ 0 }
+    ensures stranger { 4 < was → result ≡ 0 }
+    ensures up { was ≡ 0 → result ≡ 0 }
+    ensures bound { result ≤ 4 }
+{
+    if facts > 127 || was == 0 || was > 4 { 0 } else {
+        if (facts / 32) % 2 == 1 { 0 } else {
+            let time = facts % 2 == 1;
+            let wish = (facts / 2) % 4 == 3;
+            let hard = (facts / 8) % 2 == 1;
+            let long = (facts / 16) % 2 == 1;
+            let lies = (facts / 64) % 2 == 1;
+            if was == 4 {
+                if time || (facts / 2) % 2 == 0 { 0 } else { 4 }
+            } else {
+                if was == 3 {
+                    if time { 0 } else { 3 }
+                } else {
+                    if was == 1 && hard && !long { 2 } else {
+                        if time || long {
+                            if !lies { 0 } else { if wish { 4 } else { 3 } }
+                        } else { was }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// How long a blow puts somebody out, in hundredths of a second. 0: it does not.
+// reached: what reached the body, in tenths of a million joules. left: the coherence it still had, 0 to 255.
+#[total]
+pub fn out(reached: u8, left: u8) -> u8
+    ensures whole { left ≡ 255 → reached < 53 → result ≡ 0 }
+    ensures light { reached < 22 → result ≡ 0 }
+    ensures bound { result ≤ 170 }
+{
+    let need = 22 + left / 8;
+    if reached < need { 0 } else {
+        if reached - need < 30 { 80 + (reached - need) * 3 } else { 170 }
+    }
+}

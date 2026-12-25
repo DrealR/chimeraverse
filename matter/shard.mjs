@@ -261,7 +261,7 @@ export function rubble({most=12000,quick=400,stout=true}={}){
   // One block may take a twenty-fourth of the room that is left, so the count of pieces closes in on its cap and stays under it.
   const fits=(level,sides,held)=>{while(level&&ABOUT[level]*max(1,sides)>(most-held)/24)level--;return level}
   const gone=(h,e)=>{list.delete(h);const i=e.shut?h:e.rest?.cell;if(lying.get(i)===h)lying.delete(i);count-=e.b.pieces.length}
-  function step(s,{eye=[0,0,0],perRadian=1000}={}){
+  function step(s,{eye=[0,0,0],perRadian=1000}={}){if(time!==null&&s.time<time){list.clear();lying.clear();blows.length=0;late=[];count=0;time=null}
     const {loose:L,grid:g}=s,{X,Y,Z,cells}=g,CELL=2,dt=time===null?0:max(0,min(.1,s.time-time)),XZ=X*Z;time=s.time;turn++;cut=0
     const mid=h=>[(h%X+.5-X/2)*CELL,(floor(h/XZ)+.5)*CELL,(floor(h/X)%Z+.5-Z/2)*CELL],cell=(x,y,z)=>{const a=floor(x/CELL+X/2),b=floor(y/CELL),c=floor(z/CELL+Z/2);return a<0||b<0||c<0||a>=X||b>=Y||c>=Z?-1:a+X*(c+Z*b)}
     while(blows.length&&time-blows[0].born>.4)blows.shift()

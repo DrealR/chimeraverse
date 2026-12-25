@@ -1,7 +1,8 @@
+import {NAMES as KIN_NAMES} from './kin.mjs'
 // Growing a body takes seconds, and a fight cannot stop for it. This file is both the helper that grows one off to the side and the way to ask it.
 // Rule: the picture never waits. If the helper cannot start or dies, the body is grown here instead, once.
 import {grow} from './body.mjs'
-const kinds=['aster','oro'],fits=(kind,level)=>kinds.includes(kind)&&(level===0||level===1||level===2)
+const kinds=['aster','oro',...KIN_NAMES],fits=(kind,level)=>kinds.includes(kind)&&(level===0||level===1||level===2)
 export const answer=({n,kind,level})=>{const {bones,count,pos,nor,tan,bone,weight,tag,index,parts}=grow(kind,level);return {n,body:{kind,level,bones,count,pos,nor,tan,bone,weight,tag,index,parts}}}
 export function baker({Worker:Helper=globalThis.Worker}={}){
   if(typeof Helper!=='function')return null

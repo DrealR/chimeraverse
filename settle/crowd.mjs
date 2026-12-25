@@ -61,8 +61,23 @@ export function makeCrowd({sides,read=defaultRead}={}){
     if(p.move!==null)voters[p.side].delete(p)
   }
 
+  let local
+  function selectLocal(next){
+    const id=idOf('here'),p=people.get(id)
+    if(p){
+      const old=p.side
+      drop(id,p)
+      if(!sideCount[old]){
+        lastSpoke[old]=-Infinity
+        orders[old]=null;seated[old]=null;holdSince[old]=-1
+        handState[old].open()
+      }
+    }
+    local=next
+  }
   function pruneOld(at){
     for(const [id,p] of people){
+      if(local!=null&&id===idOf('here'))continue
       if(at-p.seen<=HERE)break
       drop(id,p)
     }
@@ -208,7 +223,7 @@ export function makeCrowd({sides,read=defaultRead}={}){
     const mNow=match.now
     for(let side=0;side<2;side++){
       const hs=handState[side],h=hs.h
-      if(now-lastSpoke[side]>=QUIET){
+      if(side!==local&&now-lastSpoke[side]>=QUIET){
         if(seated[side]!==false){match.leave(side);seated[side]=false;orders[side]=null;holdSince[side]=-1;hs.open()}
         continue
       }
@@ -243,15 +258,15 @@ export function makeCrowd({sides,read=defaultRead}={}){
 
   function board(now){
     const playing=[0,0]
-    for(const p of people.values())if(now-p.seen<=HERE)playing[p.side]++
+    for(const p of people.values())if(now-p.seen<=HERE||p.side===local)playing[p.side]++
     const t0=tally(0,now),t1=tally(1,now)
     return {
       playing,
       word:[t0.word,t1.word],
       agree:[playing[0]?t0.best/playing[0]:0,playing[1]?t1.best/playing[1]:0],
-      house:[now-lastSpoke[0]>=QUIET,now-lastSpoke[1]>=QUIET]
+      house:[local!==0&&now-lastSpoke[0]>=QUIET,local!==1&&now-lastSpoke[1]>=QUIET]
     }
   }
 
-  return {say,step,board,hands}
+  return {say,step,board,hands,selectLocal}
 }

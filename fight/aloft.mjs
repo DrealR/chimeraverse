@@ -45,6 +45,7 @@ export function carry(from,to,{by=[0,0,0],frame=[0,0,0]}={}){
     // What stays behind is an empty place, not a second fighter.
     Object.assign(f,{x:[...f.home],p:[0,0,0],v:[0,0,0],charge:0,door:0,brink:0,gather:false,guard:-1,down:0,act:null,draw:null,step:null,flung:null,chips:[],trail:[],was:null,out:false});delete f.braced})
   if(from.arms()&&to.arms())from.arms().hand(to.arms(),{put,frame,late})
+  from.climb?.()?.hand(to.climb?.());from.more?.()?.hand(to.more?.(),{put});from.clock?.()?.hand(to.clock?.())
   b.wins.splice(0,b.wins.length,...a.wins);b.round=a.round;b.easy=a.easy;b.phase=a.phase;b.phaseAt=a.phaseAt+late;b.winner=a.winner;b.hold=a.hold;b.pace=a.pace;if(a.linger)b.linger=a.linger;b.minds=[...a.minds];b.lift=false;b.shocks=[];b.events=[]
   if(b.aloft)b.aloft.reach=max(BOUND,...b.f.map(g=>len(add(g.x,b.aloft.at,-1)))) // whoever is far out is brought in, not yanked in
   b.beams=a.beams.map(q=>({...q,from:put(q.from),born:q.born+late}));b.wells=a.wells.map(w=>({...w,at:put(w.at),born:w.born+late}))

@@ -1,3 +1,4 @@
+import {BUILDS as KIN_BUILDS} from './kin.mjs'
 // Two people, muscle by muscle, hung on the joints of fight/pose.mjs. Nothing here moves a joint.
 // Rule: bones first, then the muscles that cross them, then cloth a finger above the skin, then plates a finger above the cloth.
 // Mass: the face, the hands and the hems, where an eye goes first.
@@ -9,7 +10,8 @@ export const joints=once(kind=>{const r=rest(kind),J={};for(const b of BONES){co
 // Measured on the drawn figure: Aster is lean, Oro is a barrel. `limb` thickens every limb muscle.
 export const build=Object.freeze({
   aster:{ribs:[.385,.47,.235],waist:[.245,.32,.165],hip:[.315,.24,.205],neck:.112,limb:1,leg:1,pec:.082,trap:.075,hand:1,cloth:.020,head:[1,1,1],heart:.50},
-  oro:{ribs:[.60,.54,.385],waist:[.49,.42,.36],hip:[.47,.29,.32],neck:.175,limb:1.52,leg:1.42,pec:.135,trap:.13,hand:1.42,cloth:.026,head:[1.13,1,1.06],heart:.46}})
+  oro:{ribs:[.60,.54,.385],waist:[.49,.42,.36],hip:[.47,.29,.32],neck:.175,limb:1.52,leg:1.42,pec:.135,trap:.13,hand:1.42,cloth:.026,head:[1.13,1,1.06],heart:.46},
+  ...KIN_BUILDS})
 // ------------------------------------------------------------- under the cloth
 const trunk=once(kind=>{
   const J=joints(kind),B=build[kind],c=J.chest,s=J.shoulderB,e=J.elbowB,w=J.wristB,h=J.hipB,k=J.kneeB,a=J.ankleB,g=B.limb,q=B.leg,C=(x,y,z)=>[x,c[1]+y,z],[rx,,rz]=B.ribs,[wx,,wz]=B.waist,[hx,,hz]=B.hip,far=s[0],up=s[1]-c[1]-.84 // the muscles were laid for a shoulder .84 m over the chest; they go with it
@@ -19,7 +21,8 @@ const trunk=once(kind=>{
     m(C(.05,.50,rz*.80),C(far*.80,.72+up,.05),B.pec,B.pec*.62,.03*g,.05,[1,1,1.15]),              // the chest muscle, breastbone to arm
     m(C(wx*.62,.02,-wz*.65),C(far*.80,.66+up,-.07),B.pec*.9,B.pec*.75,.04*g,.07,[1,1,1.2]),          // the wide one under the arm
     m(C(.03,.96,-.06),C(far*.88,.90+up,-.02),B.trap,B.trap*.78,.02*g,.08),                            // neck to shoulder
-    ...(kind==='aster'?[m(C(.16,.70+up,-.02),add(s,-.05,-.06,-.01),.115,.080,0,.07,[1,1,.80])]:[]),     // the upper ribs and what lies deep in a shoulder: a lean chest is hollow there without it, and an arm that lifts would open it
+    ...(B.bust?[o(C(B.ribs[0]*.43,.40,rz*.72),[B.bust*1.18,B.bust*1.12,B.bust],.10)]:[]),
+    ...(kind!=='oro'?[m(C(.16,.70+up,-.02),add(s,-.05,-.06,-.01),.115,.080,0,.07,[1,1,.80])]:[]),     // the upper ribs and what lies deep in a shoulder: a lean chest is hollow there without it, and an arm that lifts would open it
     m(C(.04,.79,rz*.62),C(far*.86,.90+up,.06),.030,.034,0,.035),                                     // collarbone
     ...(kind==='oro'?[m(C(.05,.70,rz*.72),C(far*.80,.80+up,.08),.085,.075,.01,.09)]:[]),                 // where the chest meets the collarbone, on a heavy man
     m(C(.06,.30,-rz*.88),C(far*.52,.72,-.16*g),.07*g,.06*g,.02,.07),                               // shoulder blade
@@ -45,16 +48,16 @@ const trunk=once(kind=>{
 // ------------------------------------------------------------- the head. Its own joint is the origin, and the numbers are shared with the face that moves.
 export const marks=once(kind=>{const [a,b,c]=build[kind].head,p=(x,y,z)=>[x*a,y*b,z*c];return {scale:[a,b,c],eye:p(.079,.214,.150),ball:.0365*(kind==='oro'?.98:1),brow:p(.078,.268,.172),mouth:p(0,.068,.205),corner:p(.057,.070,.170),chin:p(0,-.035,.155),hinge:p(.13,.11,-.02),nose:p(0,.138,.250),cheek:p(.108,.158,.142),skull:p(0,.315,-.035)}})
 export const head=once(kind=>{
-  const [a,b,c]=marks(kind).scale,p=(x,y,z)=>[x*a,y*b,z*c],r=(x,y,z)=>[x*a,y*b,z*c],heavy=kind==='oro'?1:0,n=build[kind].neck,E=marks(kind).eye
+  const [a,b,c]=marks(kind).scale,p=(x,y,z)=>[x*a,y*b,z*c],r=(x,y,z)=>[x*a,y*b,z*c],heavy=kind==='oro'?1:0,soft=build[kind].soft??0,n=build[kind].neck,E=marks(kind).eye
   const list=[
     o(p(0,.315,-.035),r(.196,.222,.238),.05),o(p(0,.300,.060),r(.160,.160,.140),.05),o(p(0,.140,.070),r(.128,.180,.128),.05),
-    m(p(.070,.152,.158),p(.158,.176,.050),.032+.006*heavy,.028,.004,.035),m(p(.142,.055,-.015),p(.036,-.030,.128),.034+.012*heavy,.032+.008*heavy,.004,.05),o(p(0,-.036,.148),r(.046+.012*heavy,.036,.038),.035),
-    m(p(.024,.264+.0*heavy,.180),p(.132,.266,.126),.021+.007*heavy,.018+.004*heavy,.004,.03),
+    m(p(.070,.152,.158),p(.158,.176,.050),.032+.006*heavy,.028,.004,.035),...(soft?[o(p(.080,.086,.108),r(.054,.066,.066*soft+.030),.05)]:[]),m(p(.142-.016*soft,.055+.006*soft,-.015),p(.036-.006*soft,-.030+.004*soft,.128),.034+.012*heavy,.032+.008*heavy,.004,.05),o(p(0,-.036,.148),r(.046+.012*heavy,.036,.038),.035),
+    m(p(.024,.264+.0*heavy,.180),p(.132,.266,.126),.021+.007*heavy-.0065*soft,.018+.004*heavy-.004*soft,.004,.03),
     m(p(0,.250,.176),p(0,.156,.236),.0150+.004*heavy,.0215+.004*heavy,0,.022),o(p(0,.140,.243),r(.027+.006*heavy,.022,.026),.018),o(p(.029+.005*heavy,.130,.216),r(.0185+.004*heavy,.0165,.022),.014),
-    o(p(0,.078,.128),r(.088,.068,.076),.04),m(p(.012,.0835,.2065),p(.054,.0715,.1700),.0125,.0065,0,.012),m(p(0,.0505,.2010),p(.048,.0635,.1690),.0165+.002*heavy,.0065,0,.012),
+    o(p(0,.078,.128),r(.088,.068,.076),.04),m(p(.012,.0835,.2065),p(.054,.0715,.1700),.0125+.0022*soft,.0065+.001*soft,0,.012),m(p(0,.0505,.2010),p(.048,.0635,.1690),.0165+.002*heavy+.0022*soft,.0065+.001*soft,0,.012),
     o(p(.2005,.190,-.030),r(.017,.066,.043),.012),m(p(.190,.150,.0),p(.198,.135,-.012),.013,.015,0,.012),
     m([0,-.30,-.05],p(0,.05,-.03),n,n*.96,0,.05),m(p(.104,.050,-.035),[.026,-.25,n*.66],.019+.006*heavy,.017,.004,.055),o([0,-.085,n*.93],[.022,.030,.022],.03),
-    o([E[0],E[1]+.001,E[2]+.045],r(.047,.0265,.052),.020,true),o([E[0],E[1],E[2]],marks(kind).ball*1.13,.004,true),
+    o([E[0],E[1]+.001,E[2]+.045],r(.047-.004*soft,.0265-.0045*soft,.052),.020,true),o([E[0],E[1],E[2]],marks(kind).ball*(1.13-.08*soft),.004,true),
     o(p(.216,.196,-.020),r(.013,.043,.024),.010,true),o(p(.0145,.1235,.232),r(.0085,.007,.013),.006,true),
     m(p(0,.104,.225),p(0,.092,.222),.004,.005,0,.012,null,true),o(p(0,.067,.140),r(.054,.0062,.090),.005,true),o(p(0,.066,.110),r(.050,.026,.055),.006,true)]
   const d=clay(list);return (x,y,z)=>meet(d(abs(x),y,z),-.225-y,.012)
@@ -77,8 +80,8 @@ export const anatomy=once(kind=>{const J=joints(kind),t=trunk(kind),h=head(kind)
 export const parted=once(kind=>{const {shoulderB:[,s],elbowB:[,e]}=joints(kind);return y=>(1-smooth(s-.36,s-.16,y))*smooth(e,e+.2,y)})
 // How far inside a hem a point is: above zero there is cloth, below it there is skin.
 // Law: cut cloth turns a corner round, and an armhole runs over the shoulder and down through the pit, so below the pit its line moves out into the gap.
-export const hem=once(kind=>{const J=joints(kind),s=J.shoulderB,e=J.elbowB,c=J.chest,oro=kind==='oro',side=oro?.22:.12,out=oro?.02:0,round=oro?.12:.06,below=parted(kind)
-  return (x,y,z)=>{const a=abs(x),hole=s[0]-side+out*below(y)-a,fore=e[1]-(oro?.16:.10)-y+.10*z,arm=a>s[0]-(oro?.30:.2)?max(hole,fore):.3
+export const hem=once(kind=>{const J=joints(kind),s=J.shoulderB,e=J.elbowB,c=J.chest,oro=kind==='oro',side=oro?.22:.12,out=oro?.02:0,round=oro?.12:.06,below=parted(kind),sleeve=build[kind].sleeve
+  return (x,y,z)=>{const a=abs(x),hole=s[0]-side+out*below(y)-a,fore=e[1]-(oro?.16:.10)-y+.10*z,arm=a>s[0]-(oro?.30:.2)?sleeve==='long'?.3:sleeve==='none'?hole:max(hole,fore):.3
     const neck=(J.head[1]-(oro?.17:.085))-y-.25*z,open=oro&&z>0?a*1.05-(y-(c[1]+.16))*.42:.3;return max(-.3,min(.3,join(join(neck,open,round),arm,round)))}
 })
 // Law: at its hem cloth is only as thick as it is, a few millimetres; its folds and its air come in over the next hand's width.
@@ -88,7 +91,7 @@ function gather(kind,creased=true){const J=joints(kind),oro=kind==='oro',k=J.kne
   return (x,y,z)=>{const q=abs(x),leg=y<h[1]+.02,u=atan2(q-(leg?h[0]:0),z);let f=0
     if(creased){f+=.0060*bell(y-c[1]+.02,.16)*sin(y*64+2.2*sin(u*2+.6)+q*9);f+=.0050*bell(y-k[1]-.02,.17)*sin(y*58+1.8*sin(u*2)+1.3);f+=.0045*bell(y-h[1]+.10,.12)*sin(y*46-u*2.4);f+=.0040*bell(y-a[1]-.34,.12)*sin(y*70+1.2*sin(u*3));f+=.0040*bell(y-e[1]+.16,.10)*smooth(e[0]-.36,e[0]-.24,q)*sin(y*66+sin(u*2)*2)}
     if(creased&&!leg&&y>c[1]+.1)f+=.0035*sin(q*30-y*26+z*8)*smooth(c[1]+.1,c[1]+.3,y)
-    if(oro&&leg){const full=smooth(h[1]+.02,h[1]-.2,y)*smooth(a[1]+.36,a[1]+.56,y);f+=full*(.060+.018*sin(u*8+.8*sin(y*7)))}
+    if((oro||build[kind].bag)&&leg){const full=(build[kind].bag??1)*smooth(h[1]+.02,h[1]-.2,y)*smooth(a[1]+.36,a[1]+.56,y);f+=full*(.060+.018*sin(u*8+.8*sin(y*7)))}
     return f}}
 export const clothing=once(kind=>{const t=trunk(kind),h=head(kind),J=joints(kind),H=hem(kind),G=gather(kind),T=build[kind].cloth,[x0,y0,z0]=J.head
   return (x,y,z)=>{let d=t(x,y,z);if(d<.25){const w=H(x,y,z),on=smooth(-.004,.008,w);if(on>0)d-=on*laid(T,w,G(x,y,z))}return y<y0-.35?d:min(d,h(x-x0,y-y0,z-z0))}
@@ -112,7 +115,7 @@ export const shells=once(kind=>{
   plate('hips',(x,y,z)=>{const q2=abs(x),belt=max(y-(P+.120),(P+.02)-y,q2-(far-(oro?.24:.17))),tas=all(y-(P+.03),q2-(far-(oro?.24:.17)),(h[1]-(oro?.34:.25)+.9*abs(z-.02)*.35)-y,(oro?.36:.20)-q2,abs(z-.02)-(oro?.23:.155)+.25*max(0,(P-.05)-y)*.4),buckle=max(hypot(x,y-(P+.065))-(oro?.12:.085),-z);return min(belt,tas,buckle)},{bone:'pelvis',thick:.018,step:(x,y,z)=>z>0?.020*exp(-(x*x+Math.pow((y-P-.065),2))/.004):0,box:[-(far-(oro?.22:.15)),h[1]-.48,-.6,far-(oro?.22:.15),P+.25,.6]})
   plate('back',(x,y,z)=>all(y-(c+.80),(c+.12+.30*abs(x))-y,abs(x)-(far-(oro?.29:.21))-.2*max(0,c+.5-y),z+.02),{bone:'chest',thick:.022,step:x=>.014*exp(-x*x/.0012),keel:{x:[0]},box:[-far,c,-.65,far,c+.95,.05]})
   // a cap over the joint, then three bands that follow the arm down
-  {const r=oro?[.310,.235,.290]:[.212,.176,.196],mid=[far+(oro?.022:.004),s[1]+(oro?.025:.020),0],dome=clay([o(mid,r,.06),m([far+.004,s[1]-.06,0],[far+.016,s[1]-.46,0],oro?.278:.176,oro?.236:.152,0,.09)]),ends=oro?.33:.262,H=oro?.115:.095,lips=[1,2,3].map(i=>s[1]+.075-i*H);plate('shoulder',(x,y,z)=>all((s[1]-ends+.45*abs(z)*.5)-y,(far-(oro?.205:.165))-x+.35*(s[1]+.12-y)),{bone:S=>S<0?'shoulderA':'shoulderB',base:dome,off:0,thick:.022,step:(x,y,z)=>{const t=(s[1]+.075-y)/H;if(t<0)return .018*exp(-(Math.pow((x-far),2)+z*z)/.004);const f=t-floor(t),r=smooth(.80,1,f);return -.011*(floor(t)+r)+.016*f*(1-r)},lips,ramp:.20*H,both:true,box:[far-.36,s[1]-.40,-.42,far+.42,s[1]+.40,.42]})}
+  {const cap_=B.cap??1,r=(oro?[.310,.235,.290]:[.212,.176,.196]).map(v=>v*cap_),mid=[far+(oro?.022:.004),s[1]+(oro?.025:.020),0],dome=clay([o(mid,r,.06),m([far+.004,s[1]-.06,0],[far+.016,s[1]-.46,0],(oro?.278:.176)*cap_,(oro?.236:.152)*cap_,0,.09)]),ends=oro?.33:.262,H=oro?.115:.095,lips=[1,2,3].map(i=>s[1]+.075-i*H);plate('shoulder',(x,y,z)=>all((s[1]-ends+.45*abs(z)*.5)-y,(far-(oro?.205:.165))-x+.35*(s[1]+.12-y)),{bone:S=>S<0?'shoulderA':'shoulderB',base:dome,off:0,thick:.022,step:(x,y,z)=>{const t=(s[1]+.075-y)/H;if(t<0)return .018*exp(-(Math.pow((x-far),2)+z*z)/.004);const f=t-floor(t),r=smooth(.80,1,f);return -.011*(floor(t)+r)+.016*f*(1-r)},lips,ramp:.20*H,both:true,box:[far-.36,s[1]-.40,-.42,far+.42,s[1]+.40,.42]})}
   plate('fore',(x,y,z)=>all(y-(e[1]-(oro?.14:.115)-.35*max(0,z)*.6),(w[1]+.055)-y,min(e[0],w[0])-(oro?.235:.160)-x),{bone:S=>S<0?'elbowA':'elbowB',thick:.016,step:(x,y,z)=>.020*exp(-(z*z)/.0009)*smooth(far-.02,far+.04,x)+.012*exp(-(Math.pow((y-w[1]-.12),2))/2e-4),keel:{y:[w[1]+.12],z:[0]},both:true,box:[far-.28,w[1]-.05,-.3,far+.32,e[1]+.05,.3]})
   plate('thigh',(x,y,z)=>all(x-(far-(oro?.24:.17)),(h[0]-(oro?.30:.22))-x,y-(h[1]-(oro?.13:.15)),(k[1]+(oro?.13:.145)+.30*abs(x-h[0]))-y,-(z*.86+(x-h[0])*.5)-.015),{bone:S=>S<0?'hipA':'hipB',thick:.018,step:(x,y,z)=>.016*exp(-(Math.pow((x-h[0]-.03),2))/.0008),keel:{x:[h[0]+.03]},both:true,box:[.0,k[1],-.34,far-(oro?.22:.15),h[1]+.05,.46]})
   {const cap=[h[0],k[1]+.005,.085*q+(oro?.045:0)],kneecap=(x,y,z)=>hypot((x-cap[0])/1.0,(y-cap[1])/1.25,(z-cap[2])*.8);plate('shin',(x,y,z)=>min(all(y-(k[1]-.075-.4*max(0,-z)),(a[1]+.13)-y,-z-.030),max(kneecap(x,y,z)-.105*q,-(z-.03))),{bone:S=>S<0?'kneeA':'kneeB',off:.030,thick:.018,step:(x,y,z)=>.018*exp(-(Math.pow((x-h[0]),2))/.0007)*(z>0?1:0)+.026*exp(-(Math.pow(kneecap(x,y,z),2))/.004),keel:{x:[h[0]]},both:true,box:[.0,a[1]+.05,-.3,h[0]+.42,k[1]+.22,.46]})}

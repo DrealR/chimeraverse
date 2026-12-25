@@ -1,3 +1,4 @@
+import {keep as keep_} from './kept.mjs'
 // The beam clash. A beam is a body: a stream of light with power, momentum and a
 // note. Where beams meet they make a seam, a real place with a weight and a speed.
 //
@@ -155,7 +156,7 @@ export function beats(hz,root){if(!(hz>0&&root>0&&hz/root<Infinity&&hz/root>0))r
 const named=id=>Number.isSafeInteger(id)&&id>=0||typeof id==='string'&&!/^\d+$/.test(id)&&/^[\p{L}\p{N}][\p{L}\p{N}_.-]{0,39}$/u.test(id)
 export function seam({at=[0,60,0],sides=2}={}){
   need(spot(at),'a seam is somewhere');need(Number.isSafeInteger(sides)&&sides>=2&&sides<=4,'two to four sides')
-  const s={time:0,at:[...at],p:[0,0,0],v:[0,0,0],energy:0,air:0,size:L.size(0),phase:0,swell:.3,hum:0,beat:0,strain:0,holds:HELD,squeeze:0,flux:0,mean:0,shine:0,sparks:0,rain:0,led:0,peak:0,vent:0,way:[0,1,0],over:null,events:[],
+  const s={time:0,at:[...at],p:[0,0,0],v:[0,0,0],energy:0,air:0,size:L.size(0),phase:0,swell:.3,hum:0,beat:0,strain:0,holds:HELD,squeeze:0,flux:0,mean:0,shine:0,keeps:false,sparks:0,rain:0,led:0,peak:0,vent:0,way:[0,1,0],over:null,events:[],
     side:Array.from({length:sides},(_,i)=>({i,push:[0,0,0],spill:0,r:1,gain:1,phase:0,sum:0})),lean:[]}
   s.air=RHO*4/3*PI*Math.pow(s.size,3);s.hum=L.hum(s.size,0);s.beat=L.beat(s.hum)
   const book={drawn:0,wells:0,light:0,warm:0,burst:0};let gave=[0,0,0],gone=[0,0,0],glint=0
@@ -195,6 +196,7 @@ export function seam({at=[0,60,0],sides=2}={}){
   const shove=J=>{const work=dot(J,add(s.v,J,.5/L.heavy(s.air,s.energy,C)));s.p=add(s.p,J);s.energy+=work;weigh();return work}
 
   function hand(l,h,dt,ends){
+    l.fed=0
     l.spent=0;l.recoil=[0,0,0]
     const cooled=l.heat*(1-exp(-COOL*dt));l.heat-=cooled;book.warm+=cooled
     if(l.burnt&&l.heat<.15*HANDS){l.burnt=false;say('cool',{by:l.id})}
@@ -211,8 +213,9 @@ export function seam({at=[0,60,0],sides=2}={}){
     const ahead=add(add(s.at,s.v,far/C+1/QUICK),l.trim),want=h&&spot(h.aim)&&len(h.aim)>1e-9?h.aim:sub(ahead,l.from)
     l.body=steer({...l.body,power:RATED*push},len(want)>1e-9?want:n,dt,min(far,400));l.body.from=l.from
     const pay=min(RATED*push*dt,h?.charge===undefined?Infinity:num(h.charge,0,1e12,0));l.push=push
-    if(!(pay>0))return
-    const waste=pay*L.waste(push),e=pay-waste;l.heat+=waste;l.spent=pay;book.drawn+=pay
+    const more=l.on&&l.placed&&h?.more>0?min(num(h.more,0,1e9,0)*dt,max(0,num(h.charge,0,1e12,0)-pay)):0;l.fed=more
+    if(!(pay+more>0))return
+    const waste=pay*L.waste(push),e=pay-waste+more;l.heat+=waste;l.spent=pay+more;book.drawn+=pay+more
     const last=l.flight.at(-1);let q=last
     if(last&&last.gone<STRIDE){last.e+=e;last.t+=dt}else l.flight.push(q={x:[...l.from],d:l.body.aim,e,t:dt,gone:0}) // t is how long this piece took to leave, so C*t is its length
     l.recoil=mul(q.d,-e/C);gave=add(gave,q.d,e/C)
@@ -234,6 +237,7 @@ export function seam({at=[0,60,0],sides=2}={}){
   }
   // Light arrives. Some misses the throat, some soaks in and some is thrown back.
   function land(l,q,miss,breath){
+    if(s.keeps&&!(s.led>0)){const a=s.side[l.side];s.energy+=q.e;s.p=add(s.p,q.d,q.e/C);l.lit=q.e/q.t;a.push=add(a.push,q.d,q.e/.25);s.flux+=q.e;glint+=.5*q.e;return} // two who fight over it: all of it goes in, and it stays in (clash/)
     const a=s.side[l.side],width=L.spread(l.body.width,max(0,q.gone-l.slack)),open=THROAT*exp(1.3*breath)/Math.pow(width,2)
     const caught=q.e*L.caught(a.gain,open)*exp(-2*dot(miss,miss)/Math.pow(width,2)),past=q.e-caught;shed(past,q.d)
     // A tilted face is grazed, so it throws nearly all of it, and throws it aside instead of back.
@@ -284,7 +288,7 @@ export function seam({at=[0,60,0],sides=2}={}){
     s.mean+=(s.flux/dt-s.mean)*(1-exp(-dt/.6));s.swell=clip(s.swell+1.1*s.flux/max(1e6,s.mean)*cos(s.phase)+.8*(.3-s.swell)*dt,0,1)
     // It grows by what it holds, and the air it swallows was standing still.
     s.size=max(s.size*exp(-dt*.5),L.size(s.energy));s.air=max(s.air,RHO*4/3*PI*Math.pow(s.size,3));weigh()
-    const leak=loose()*(1-exp(-LEAK*dt));glint+=leak;book.light+=leak;s.energy-=leak;s.p=add(s.p,s.v,-leak/Math.pow(C,2));gone=add(gone,s.v,leak/Math.pow(C,2));weigh()
+    const leak=s.keeps?0:loose()*(1-exp(-LEAK*dt));glint+=leak;book.light+=leak;s.energy-=leak;s.p=add(s.p,s.v,-leak/Math.pow(C,2));gone=add(gone,s.v,leak/Math.pow(C,2));weigh()
     // Two sides that tip it the same way open it on the far side. The light that leaves pushes back a little.
     const both=agreed();s.vent=0
     if(both.share>0){const e=loose()*(1-exp(-L.vents(both.share)*dt));s.energy-=e;s.p=add(s.p,both.way,-e/C);shed(e,both.way);glint+=e;s.vent=e/dt;s.way=both.way;weigh()}
@@ -298,7 +302,7 @@ export function seam({at=[0,60,0],sides=2}={}){
     s.hum=L.hum(s.size,s.energy);s.beat=L.beat(s.hum);s.phase=(s.phase+TAU*s.beat*dt)%TAU
     s.shine+=(glint/dt-s.shine)*(1-exp(-dt/.08))
     let sum=0,net=[0,0,0];for(const a of s.side){sum+=len(a.push);net=add(net,a.push)}
-    s.squeeze=max(0,sum-len(net));s.holds=L.holds(s.squeeze);const before=s.strain;s.strain=clip(s.strain+L.strain(s.energy,s.holds)*dt,0,1)
+    s.squeeze=max(0,sum-len(net));s.holds=L.holds(s.squeeze);const before=s.strain;s.strain=s.keeps?0:clip(s.strain+L.strain(s.energy,s.holds)*dt,0,1)
     if(before<.3&&s.strain>=.3)say('warning')
     s.rain+=(14+180*Math.pow(s.strain,2)+s.shine/2e5)*dt;s.sparks=min(60,floor(s.rain));s.rain-=floor(s.rain)
     return end()
@@ -311,8 +315,10 @@ export function seam({at=[0,60,0],sides=2}={}){
   }
   // It ends in one of four ways: it reaches somebody, it tears, it is led away, or it fades.
   function end(){
+    if(s.one){const all=s.energy;s.over={how:'one',at:[...s.at],energy:all,side:null,shares:[],city:0,sky:0,reach:0,harm:0,time:s.time};book.light+=all;gone=add(gone,s.p);s.energy=0;s.p=[0,0,0];s.v=[0,0,0];for(const l of s.lean){for(const q of l.flight)shed(q.e,q.d);l.flight.length=0}return s} // the two lights became one (pour.law.mjs)
     let near=null;for(const l of s.lean)if(l.here&&len(sub(l.from,s.at))<=s.size&&(!near||len(sub(l.from,s.at))<len(sub(near.from,s.at))))near=l
     const gentle=s.led>=.5&&s.energy<max(2e5,.1*s.peak),quiet=gentle||s.energy<2e5&&s.time>.5&&s.lean.every(l=>!l.flight.length&&!l.lit)
+    if(s.keeps){if(!quiet)return s;near=null}
     if(!near&&s.strain<1&&!quiet)return s
     const all=s.energy,shares=[],push=s.side.map(a=>len(a.push)),sum=push.reduce((a,b)=>a+b,0),top=max(...push),lack=push.map(x=>sum>1?(top-x)/sum:0),most=max(1,lack.reduce((a,b)=>a+b,0));let rest=all
     // It tears where it is held least, and runs back down that side's own beams. What is left goes every way at once.
@@ -325,6 +331,13 @@ export function seam({at=[0,60,0],sides=2}={}){
     book.burst+=all;gone=add(gone,s.p);s.energy=0;s.p=[0,0,0];s.v=[0,0,0]
     for(const l of s.lean){for(const q of l.flight)shed(q.e,q.d);l.flight.length=0} // the last of the light flies on
     say(how,{side:s.over.side,energy:all});return s
+  }
+  // Hands hold it where they hold it: what it would have moved with goes into them.
+  function hold(at,dt){const v=sub(at,s.at).map(x=>clip(x/dt,-200,200));gone=add(gone,s.p);s.p=[0,0,0];s.at=[...at];s.v=v}
+  // All of it at once, with the light that was still on its way.
+  function close(how,side){
+    let all=s.energy;for(const l of s.lean){for(const q of l.flight)all+=q.e;l.flight.length=0}
+    s.over={how,at:[...s.at],energy:all,side,shares:[],city:0,sky:0,reach:0,harm:0,time:s.time};book.burst+=all;gone=add(gone,s.p);s.energy=0;s.p=[0,0,0];s.v=[0,0,0];return s
   }
   // Every joule and every push, added up. `off` is what is missing, and should be nothing.
   function ledger(){
@@ -339,8 +352,8 @@ export function seam({at=[0,60,0],sides=2}={}){
       warp:1-exp(-s.energy/3e7),hum:s.hum,pitch:4*s.hum,beat:s.beat,breath:.5+.5*cos(s.phase),swell:s.swell,warning:s.strain,sparks:s.sparks,weight:L.heavy(s.air,s.energy,C),
       share:push.map(x=>sum>0?x/sum:1/sides),tune:s.side.map(a=>a.r),together:s.led>0,vent:s.vent,way:[...s.way],over:s.over,
       lines:s.lean.filter(l=>l.flight.length).map(l=>{const n=l.flight.length,every=max(1,ceil(n/30)),points=[[...l.from]];for(let i=n-1;i>=0;i-=every)points.push([...l.flight[i].x]);points.push([...s.at])
-        return {id:l.id,side:l.side,points,width:l.body.width,power:l.push*RATED,heat:l.heat/HANDS,burnt:l.burnt,tilt:l.tilt,cue:l.cue}})}
+        return {id:l.id,side:l.side,points,width:l.body.width,power:l.push*RATED+(l.fed??0)*120,heat:l.heat/HANDS,burnt:l.burnt,tilt:l.tilt,cue:l.cue}})}
   }
   function print(){let h=2166136261;const put=v=>{h=Math.imul(h^(round(v*1e4)|0),16777619)>>>0};for(const v of [...s.at,...s.p,s.energy/1e3,s.phase,s.strain])put(v);for(const l of s.lean){put(l.heat/1e3);put(l.phase);put(l.lit/1e3)}return h}
-  return {s,lean,leave,turn,carry,step,look,ledger,print}
+  return  keep_({s,lean,leave,turn,carry,hold,close,step,look,ledger,print},()=>({set:[at,sides,gave,gone,glint],held:[s,book,news]}),v_=>{[at,sides,gave,gone,glint]=v_})
 }

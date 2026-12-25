@@ -1,3 +1,4 @@
+import {keep as keep_} from './kept.mjs'
 // How a fighter decides. A table anybody can read: one line for every thing it could do now, one column for every thing that matters.
 //
 // Rule: a line's score is what it gives times the chance that it works, less the harm if it fails, the light it costs and the time it takes.
@@ -125,5 +126,5 @@ export function chooser({s,arms,r,solid,price,full,FULL=full,wits,stand=[],fling
     }
     return m.now?act(f,o,m,m.now,out):out
   }
-  return {hands,sees,why:i=>mem[i]?.why??null,knows:i=>[...(mem[i]?.seen.keys()??[])],forget(){for(const m of mem){m.seen.clear();m.now=null;m.why=null}}}
+  return  keep_({hands,sees,why:i=>mem[i]?.why??null,knows:i=>[...(mem[i]?.seen.keys()??[])],forget(){for(const m of mem){m.seen.clear();m.now=null;m.why=null}}},()=>({set:[s,arms,r,solid,price,full,FULL,wits,stand,fling,near],held:[mem]}),v_=>{[s,arms,r,solid,price,full,FULL,wits,stand,fling,near]=v_})
 }
