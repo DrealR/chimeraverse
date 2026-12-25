@@ -21,6 +21,7 @@ import {grip,rest,way} from './drag.mjs'
 import {legsOf} from './liftoff.mjs' // the push off, and the ground's answer
 import {letsDown,busyIn} from './run.land.mjs' // back on your feet
 import {lapsOf} from './laps.mjs' // round the world on your own legs or wings
+import {pullOf} from './pull.mjs' // every world pulls
 import {layersOf} from './layers.over.mjs' // inside a world or outside it, each body for itself
 import {coherence_hit,form_state,attention_restore} from '../extras/coherence-laws.mjs'
 const {hypot,floor,max,min,abs,sqrt,exp,sin,cos,atan2,PI,sign,round}=Math
@@ -68,7 +69,7 @@ const cuts=[[[0,0,0],[1,0,.1]],[[1,0,0],[0,0,.1]],[[0,0,0],[0,1,.11]],[[0,1,0],[
 const still=Object.freeze({move:[0,0,0],boost:false,stroke:null,guard:false,power:null,target:null,grab:null,throw:null,lean:null,tilt:null,gather:false,bear:false,will:false,act:null,mate:null,call:null,let:false})
 export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,arms,chip,shock,fill,dig=null,BITE,X,Y,Z,CELL,CRUISE,BOOST,STEP}){
   const sky=!!s.aloft,r=dice((seed^0x2c1b35)>>>0),T=TABLE,home=opt.home??0,here=opt.worlds?.[home]
-  const worlds=here?opt.worlds.map(w=>({name:w.name,R:w.R,air:w.air,at:sub(w.at??[w.top[0],w.top[1]-w.R,w.top[2]],here.top)})):[]
+  const worlds=here?opt.worlds.map(w=>({name:w.name,R:w.R,air:w.air,gravity:w.gravity??1,at:sub(w.at??[w.top[0],w.top[1]-w.R,w.top[2]],here.top)})):[]
   const cx=v=>floor(v/CELL+X/2),cy=v=>floor(v/CELL),cz=v=>floor(v/CELL+Z/2),mid=(i,h)=>[(i%X+.5-X/2)*CELL,h<0?1.5:(h+1)*CELL+T.stand,((i/X|0)+.5-Z/2)*CELL]
   const G=s.f.map(()=>({inside:!sky,gave:0,took:0,on:false,fly:sky,wet:false,up:false,upFor:0,left:-9,drop:0,wall:0,foot:0,skid:-9,base:[0,0,0],lunge:null,step:null,keep:null,want:-9,mark:null,path:null,mood:'stand',until:0,next:0,side:1,guard:0,hurt:-99,gain:-9,shed:-9,focus:0,short:-9,flee:0,had:{},hop:-9,next_:null,turn:0,wind:0,aim:null,power:1,fast:false,straight:0,nose:null,push:false}))
   const S=s.climb={brings:[null,null],mood:'calm',inside:[!sky,!sky],since:0,asks:false,lead:0,home,over:home,high:0,near:0,atoms:[T.start,T.start],coh:[100,100],form:[0,0],blade:[false,false],wings:[sky,sky],mode:['ground','ground'],loose:[],total:T.total,leaving:0,nextAsk:40,grace:0,hush:0,wind:[0,0],out:false}
@@ -226,12 +227,13 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
   const heights=x=>worlds.map(w=>len(sub(x,w.at))-w.R)
   const over=worlds.length&&!sky?layersOf({s,G,S,here,say,gone:f=>worlds[home].R<here.R/2&&!onTop(s.broken?.[home],sub(f.x,worlds[home].at),false),edge:f=>worlds[home].R<here.R/2?overEdge(s.broken?.[home],here.R,f.x):null}):null,real=f=>over?over.real(f):f.x // where a body really is among the worlds
   const thin=f=>sky||!worlds.length?1:1+max(0,min(...heights(real(f)))-150)/T.thin
+  const pull_=over?pullOf({s,G,S,T,worlds,home,say,real,steered,velocity}):null // what a world does to whoever leaves its air, passes it by, or falls (pull.mjs)
   // How fast you want to go, before a blow or a hold has its say. Only your own hands and how high you are decide.
   function pace(f,u,want){
     const n=S.atoms[f.i],g=G[f.i],m=u.move,ml=len(m);if(sky)return g.base=want;const goes=legs?.goes(f,u,want);if(goes)return g.base=goes
     // Straight on in a boost, and faster: after two seconds as much again. Nose down, faster still. A turn starts it over.
     if(u.boost&&ml>.3){const w=unit(m),a=g.nose??w;g.straight=dot(w,a)>.93?g.straight+STEP:max(0,g.straight-6*STEP);g.nose=unit(add(a,w,.03))}else{g.straight=max(0,g.straight-3*STEP);g.nose=null}
-    const long=1+T.longer*ease((g.straight-.7)/(T.long-.7)),more=thin(f)*(1+T.dive*max(0,-m[1])),geared=cogs.air(f,more,ml),k=(u.boost?(geared===null?min(T.fast,T.boost(n)*long*more):geared/max(ml,.05))/BOOST:T.cruise/CRUISE*min(4,1+(thin(f)-1)*.35))*(steered(f.i)||s.lift?1:T.chase),v=want.map(v=>v*k)
+    const long=1+T.longer*ease((g.straight-.7)/(T.long-.7)),more=(pull_?pull_.thin(f,m,thin(f)):thin(f))*(1+T.dive*max(0,-m[1])),geared=cogs.air(f,more,ml),k=(u.boost?(geared===null?min(T.fast,T.boost(n)*long*more):geared/max(ml,.05))/BOOST:T.cruise/CRUISE*min(4,1+(thin(f)-1)*.35))*(steered(f.i)||s.lift?1:T.chase),v=want.map(v=>v*k)
     if(u.boost||ml<.05)return g.base=v
     const l=len(v),keep=len(f.v)*exp(-STEP*2.4/T.let);return g.base=keep>l?v.map(x=>x*keep/max(l,1e-9)):v // let go of a boost and you slow down, you do not stop
   }
@@ -392,7 +394,7 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
     const p=S.lead,o=1-p;if(!steered(o)&&s.phase==='fight'&&s.time>pull){const n=S.atoms[p]-S.atoms[o];if(n>0){pull=s.time+(both()?.35:5);draws(o)}else if(n<-1&&!both()){pull=s.time+3;sheds(o,1,sub(s.f[p].x,s.f[o].x))}else pull=s.time+.5}
     // where in all of it the one you follow is
     const f=s.f[S.lead],q=s.f[1-S.lead],d=sub(f.x,q.x),far=len(d);S.gap=far
-    if(worlds.length){laps?.step(dt,hands_);over?.step();laps?.hears(s.events);const h=heights(real(f));S.near=S.over;S.out=hypot(f.x[0],f.x[2])>150||f.x[1]>260;let k=0;for(let j=1;j<h.length;j++)if(h[j]<h[k])k=j;S.over=k;S.high=h[k];S.far=h
+    if(worlds.length){laps?.step(dt,hands_);pull_?.step(dt,hands_);over?.step();laps?.hears(s.events);const h=heights(real(f));S.near=S.over;S.out=hypot(f.x[0],f.x[2])>150||f.x[1]>260;let k=0;for(let j=1;j<h.length;j++)if(h[j]<h[k])k=j;S.over=k;S.high=h[k];S.far=h
       // Law of the way: far from every world nothing holds you, and the space itself goes along with you. Everybody beside you is carried alike, so a fight out there is still a fight.
       const w=G[S.lead].fly&&!s.seams.length?T.tide*ease((h[k]-T.deep)/4500)*openWay(h[k])*dt:0;S.tide=w/dt
       if(w>0){const by=f.v.map(v=>v*w);for(const g of s.f)if(len(sub(g.x,f.x))<900){g.x=add(g.x,by);g.was=null;g.trail=g.trail.map(t=>[t[0]+by[0],t[1]+by[1],t[2]+by[2],t[3]]);for(const c of g.chips)c.x=add(c.x,by);if(g.step)g.step.to=add(g.step.to,by)}
@@ -413,11 +415,11 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
   function hand(to,{put}={}){
     if(!to)return;const n=S.loose.length,B=to.state;for(const k of ['atoms','coh','form','blade','wings'])B.S[k]=[...S[k]]
     for(const k of ['mood','asks','lead','leaving'])B.S[k]=S[k];const late=B.time()-s.time;B.S.since=S.since+late;B.S.nextAsk=S.nextAsk+late
-    G.forEach((g,i)=>Object.assign(B.G[i],{...g,path:null,step:null,lunge:null,mood:'stand',until:B.time()+2,next:g.next+late,hurt:g.hurt+late,gain:-9,shed:-9,guard:0,skid:-9,left:-9,heal:0,short:-9,fly:B.sky||g.fly||B.sky!==sky&&S.wings[i],had:{...g.had},hop:-9,next_:null,inside:sky&&!B.sky,lap:null}));B.S.inside=B.G.map(g=>g.inside)
+    G.forEach((g,i)=>Object.assign(B.G[i],{...g,path:null,step:null,lunge:null,mood:'stand',until:B.time()+2,next:g.next+late,hurt:g.hurt+late,gain:-9,shed:-9,guard:0,skid:-9,left:-9,heal:0,short:-9,fly:B.sky||g.fly||B.sky!==sky&&S.wings[i],had:{...g.had},hop:-9,next_:null,inside:sky&&!B.sky,lap:null,pull:null}));B.S.inside=B.G.map(g=>g.inside)
     to.lay(n);to.greet();S.atoms=[T.start,T.start];S.mood='calm';S.wings=[sky,sky];S.asks=false;for(const f of s.f)wield(f,false);for(const g of G){g.fly=sky;g.inside=!sky}S.inside=G.map(g=>g.inside);settle(T.total-2*T.start)
   }
   if(opt.start>0){S.atoms=s.f.map(()=>min(T.most,opt.start|0));settle(T.total-S.atoms[0]*2);for(const i of [0,1])grow(i,true);start(0,'dare')}
-  return  keep_({crash:(f,v)=>!!legs?.crash(f,v),state:{S,G,time:()=>s.time,sky,worlds},TABLE,fists,calm,hands(u){hands(u);hands_=u},pace,steer,feet,look,beyond,thrown,step,hand,
+  return  keep_({crash:(f,v)=>!!legs?.crash(f,v),state:{S,G,time:()=>s.time,sky,worlds},TABLE,fists,calm,hands(u){hands(u);hands_=u},pace,steer:(f,o,u,want,p)=>pull_?pull_.wish(f,u,steer(f,o,u,want,p),STEP):steer(f,o,u,want,p),outer:f=>!!pull_&&G[f.i].inside===false,feet,look,beyond,thrown,step,hand,
     lay:settle,
     ground(){if(!land)return;const g=groundOf(grid,{X,Y,Z});for(const k of ['at','roof','open','dry'])land[k].set(g[k]);spots.length=0;nest=[[-17,70,0],[17,70,0]];walks=null;lays();for(const q of G)q.path=null;settle(S.loose.length)}, // another town stands here now
     // Whoever was left a long way behind is not dragged along: somebody already lives here.

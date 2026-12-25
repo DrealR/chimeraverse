@@ -4,8 +4,9 @@
 //       While a hand has the camera the game's own cameras are not asked at all, so none of them can turn it.
 // Rule: whatever is not on the page, or not allowed there, is done without: no pointer lock, no storage, no buttons.
 // Mass: none. A dot, a line of words and five small buttons.
-import {begin,step as move,shotOf,aimOf,rise,turn,vantage,PLACES,REST_TILT,CLOSE} from './freelook.mjs'
+import {begin,step as move,shotOf,rise,turn,vantage,PLACES,REST_TILT,CLOSE} from './freelook.mjs'
 import {who} from './who-rattle/laws.mjs'
+import {mean as means,fresh as nobody} from './look-lock/mean.mjs'
 import {lens,opening} from './voyage.mjs'
 const {hypot,abs,min,max,exp,log,tan,floor,sin,cos}=Math
 export const KEEP='chimera.look',AWAY=90            // where the settings live, and how long nobody is there before the film may have the picture again, s
@@ -27,7 +28,7 @@ export const WORDS=Object.freeze({
 })
 
 export function makeReins({calm=false,touch=false,store=null,page=globalThis.document,say=()=>{},name=()=>'them',leave=()=>{},back=()=>{},place='shoulder'}={}){
-  let arm=null,taken=false,held=0,hand=1e9,still=1e9,was=false,wasMine=false,wasTrip=false,press={},spin=[0,0],pull=1,swipe=null,push=null,flown=false,world=null,locked=false,freed=-1e9,now=0,ui=null,opening_=true,spot=PLACES[place]??PLACES.shoulder,tell=null
+  let arm=null,taken=false,held=0,hand=1e9,still=1e9,was=false,wasMine=false,wasTrip=false,press={},spin=[0,0],pull=1,swipe=null,push=null,flown=false,world=null,locked=false,freed=-1e9,now=0,ui=null,opening_=true,spot=PLACES[place]??PLACES.shoulder,tell=null,meant=nobody()
   let set=(()=>{try{return settingsFrom(store?.getItem(KEEP))}catch{return {...BASE}}})()
   const keep=()=>{try{store?.setItem(KEEP,JSON.stringify(set))}catch{}ui?.paint()}
   const ask=(what,on=true)=>{press[what]=on;taken=true;still=0}
@@ -56,7 +57,7 @@ export function makeReins({calm=false,touch=false,store=null,page=globalThis.doc
   page?.addEventListener?.('mousemove',e=>{if(locked){taken=true;turnBy(num(e.movementX),num(e.movementY),LOCKED)}})
   // A controller comes as named jobs: look, how fast, and zoom, from -1 nearer to 1 farther. Lock and view are single presses and come through ask and next.
   function padded(stick,dt){
-    const g=stick?.look??[0,0],x=num(g[0]),y=num(g[1]);if(x||y){push??={t:0,x:0,y:0};push.t+=dt;if(abs(x)>abs(push.x))push.x=x;push.y=max(push.y,abs(y))}else if(push){if(arm?.lock&&push.t<=BRIEF&&abs(push.x)>=FLICK&&abs(push.x)>push.y)press.next=push.x*(set.flipX?-1:1)>0?1:-1;push=null}
+    const g=stick?.look??[0,0],x=num(g[0]),y=num(g[1]);if(x||y){push??={t:0,x:0,y:0,on:arm?.on};push.t+=dt;if(abs(x)>abs(push.x))push.x=x;push.y=max(push.y,abs(y))}else if(push){if(arm?.lock&&arm.on===push.on&&push.t<=BRIEF&&abs(push.x)>=FLICK&&abs(push.x)>push.y)press.next=push.x*(set.flipX?-1:1)>0?1:-1;push=null}
     const z=bound(num(stick?.zoom),-1,1);if(z)pull*=exp(z*ZOOM*dt);if(!x&&!y)return z!==0
     spin[0]+=x*dt*set.speed*(set.flipX?-1:1);spin[1]+=y*dt*set.speed*(set.flipY?-1:1);return true
   }
@@ -76,7 +77,7 @@ export function makeReins({calm=false,touch=false,store=null,page=globalThis.doc
     const later=!!(press.free&&press.lock&&arm&&!arm.free);if(later)press.free=false;if(arm?.free)press.lock=false // two presses in one picture: the lock first, then the free camera
     const free=!!arm?.free!==!!press.free,to=who(min(255,max(0,floor(still))),(free?2:0)|(taken?4:0)|(mine?8:0))
     if(still>=AWAY&&!mine&&!free)taken=false
-    if(!to){held=0;arm=null;press={};spin=[0,0];pull=1;was=false;paint(null,s);return null}
+    if(!to){held=0;arm=null;meant=nobody();press={};spin=[0,0];pull=1;was=false;paint(null,s);return null}
     // what the hands did, in turns of the view
     const got=look.take(dt),k=touch?FINGER:MOUSE;if(got.drag[0]||got.drag[1])turnBy(got.drag[0],got.drag[1],k*bound(900/max(got.size[1],1),.8,1.6));if(got.face&&!mine)press.face=true // while they fly, two quick taps are two blows and turn nothing
     const x=has('KeyD')-has('KeyA')+num(s.pad?.x)+num(stick?.x),f=has('KeyW')-has('KeyS')+num(s.pad?.y)+num(stick?.y),y=has('Space')-has('KeyC')+num(s.rise)+num(stick?.rise),me=s.hero,fast=!!(has('ShiftLeft')||has('ShiftRight')||s.boost||stick?.boost)
@@ -94,19 +95,36 @@ export function makeReins({calm=false,touch=false,store=null,page=globalThis.doc
     const input={turn:spin,zoom:pull,pinch:got.zoom,centre:!!press.centre,ahead:!!press.ahead,lock:!!press.lock,free:!!press.free,face:!!press.face,next:press.next??0,fly:[x,y,f],fast}
     if(press.centre)arm={...arm,place:spot}
     const before=arm;arm=move(arm,input,world,dt)
-    hand=input.turn[0]||input.turn[1]||input.zoom!==1||input.pinch!==1||arm.free?0:hand+dt
+    hand=input.turn[0]||input.turn[1]||input.zoom!==1||input.pinch!==1||arm.free?0:hand+dt;{const q=exp(-dt/.1);swing=[swing[0]*q+input.turn[0],swing[1]*q+input.turn[1]]}
+    choose(before,shotOf(arm,world),s,dt)
     if(input.lock)say(arm.lock?WORDS.lock(name(arm.on)):before.lock?WORDS.unlock:WORDS.nobody,1.8)
     else if(before.lock&&arm.lock&&arm.on!==before.on)say(WORDS.lock(name(arm.on)),1.2);else if(before.lock&&!arm.lock)say(WORDS.unlock,1.2)
     if(input.free){if(arm.free){tell=mine?WORDS.free(touch):WORDS.freeWatch(touch);was=mine;leave()}else{tell=null;if(was)back();was=false}}
     press=later?{free:true}:input.free&&input.centre?{centre:true}:{};spin=[0,0];pull=1;held=to;const shot=shotOf(arm,world);paint(shot,s);return shot
   }
 
+  // Whom the look means (look-lock/mean.mjs), from the lens and the dot of this very picture. A lock goes along when your own hand looks at somebody else.
+  // swing: how far your own hand has turned it in the last tenth of a second. A tremble comes to nothing there, a look does not.
+  let swing=[0,0]
+  function choose(before,shot,s,dt){
+    if(arm.free){meant=nobody();return} // also while nobody flies: the first press has its answer ready
+    const q=lens(shot),{ty}=opening(shot.wide,s.aspect),up=bound(tan(turn(shot.tilt,arm.tilt-REST_TILT)),-.8*ty,.8*ty),u=[q.r[1]*q.f[2]-q.r[2]*q.f[1],q.r[2]*q.f[0]-q.r[0]*q.f[2],q.r[0]*q.f[1]-q.r[1]*q.f[0]]
+    if(arm.lock&&!before?.lock&&meant.on>=0&&s.foes.some(f=>f.i===meant.on&&!f.friend))arm={...arm,on:meant.on} // the press takes the one who is meant already
+    if(arm.lock&&meant.on!==arm.on){meant={...nobody(),on:arm.on};swing=[0,0]} // a flick went to the next one: that turn is spent
+    const d=q.f.map((v,k)=>v+u[k]*up),far=hypot(...d);lens_={off:q.eye.map((v,k)=>v-s.hero.x[k]),d:d.map(v=>v/far)}
+    meant=means(meant,{eye:q.eye,d,x:s.hero.x,all:s.foes,solid:s.solid,dt,frame:{f:q.f,r:q.r,ty,tx:ty*s.aspect},holds:s.holds??-1,round:s.round??0,keeps:arm.lock,hand:hypot(...swing)>.02})
+    if(arm.lock&&meant.on>=0&&meant.on!==arm.on)arm={...arm,on:meant.on}
+  }
+  // They may have gone behind the lens since that picture: the press asks once more.
+  let lens_=null;const before_=(p,x)=>{if(!lens_)return true;const v=p.map((w,k)=>w-x[k]-lens_.off[k]),l=hypot(...v);return l<1e-3||(v[0]*lens_.d[0]+v[1]*lens_.d[1]+v[2]*lens_.d[2])/l>.4}
+  const ahead=()=>{const t=bound(arm.tilt-REST_TILT,-1.5,1.5);return [sin(arm.yaw)*cos(t),sin(t),-cos(arm.yaw)*cos(t)]}
+
   // ---------------------------------------------------------------- what the page shows of it
   // A dot where your moves go, while they go somewhere by themselves. It opens when somebody is in it.
   function paint(shot,s){
     if(!ui)return;ui.root.classList.toggle('on',!!s);page.body?.classList?.toggle('reins-free',!!shot&&!!arm.free);ui.dot.style.opacity=shot&&s.mine&&!arm.lock&&!arm.free&&!s.busy?1:0
     if(!shot){ui.words.textContent='';ui.words.hidden=true;if(ui.free||ui.lock){ui.free=ui.lock=false;ui.paint()}return}
-    const {ty}=opening(shot.wide,s.aspect),up=tan(turn(shot.tilt,arm.tilt-REST_TILT))/ty,to=aimOf(arm,s.hero.x,s.foes);ui.dot.style.top=(50-50*bound(up,-.8,.8)).toFixed(2)+'%';ui.dot.classList.toggle('sees',to.target!==null)
+    const {ty}=opening(shot.wide,s.aspect),up=tan(turn(shot.tilt,arm.tilt-REST_TILT))/ty;ui.dot.style.top=(50-50*bound(up,-.8,.8)).toFixed(2)+'%';ui.dot.classList.toggle('sees',meant.on>=0)
     if(ui.free!==!!arm.free||ui.lock!==arm.lock){ui.free=!!arm.free;ui.lock=arm.lock;ui.paint()}
     const line=arm.free&&tell||'';if(ui.words.textContent!==line){ui.words.textContent=line;ui.words.hidden=!line}
   }
@@ -141,7 +159,8 @@ export function makeReins({calm=false,touch=false,store=null,page=globalThis.doc
     get give(){return !held?1:hand<.35||arm?.free?0:.3},
     // Where a move goes. Nothing at all while the game has the camera, or in a duel with somebody in view.
     dot(x,foes){if(!held||!arm||arm.free)return null;const on=arm.lock&&foes.find(f=>f.i===arm.on);if(on){const d=on.x.map((v,k)=>v-x[k]),l=hypot(...d);return l>1?d.map(v=>v/l):null}const t=bound(arm.tilt-REST_TILT,-1.5,1.5);return [sin(arm.yaw)*cos(t),sin(t),-cos(arm.yaw)*cos(t)]},
-    mean(x,foes){if(!held||!arm||arm.free)return null;const {target,aim}=aimOf(arm,x,foes);return aim?{aim}:{target}},
+    mean(x,foes){if(!held||!arm||arm.free)return null;const on=arm.lock?arm.on:meant.on;return on>=0&&foes.some(f=>f.i===on&&!f.friend&&(arm.lock||before_(f.x,x)))?{target:on}:{aim:ahead()}},
+    get who(){return {on:held&&arm&&!arm.free?meant.on:-1,lock:!!arm?.lock}},
     rise(z,f){return !held||!arm||arm.free||f?.onFoot?0:rise(arm.tilt,z)}}
 }
 const headingOf=h=>{const v=hypot(h.v[0],h.v[2])>8?h.v:h.face;return Math.atan2(v[0],-v[2])}

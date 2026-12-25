@@ -4,6 +4,8 @@
 // Rule: one card draws both. The second picture is drawn first, on the page's own canvas, and copied to its own; then the first is drawn where it always was.
 // Rule: nothing is built before two people fly against each other at this screen, so a page with one player is the page it was.
 import {dotAt,markDot} from './beam/sight.page.mjs'
+import {makeRing} from './look-lock/ring.page.mjs'
+import {says as saysOf} from './look-lock/mean.mjs'
 import {wants} from './beam/lens.page.mjs'
 import {lay,against,both,nameAt,barOf,KEY} from './two.mjs'
 import {makeTurns,AFTER,BEFORE,RUSH} from './turn.mjs'
@@ -35,7 +37,7 @@ const KEPT='two.seats'
 export function makeTwo(game){
   const doc=globalThis.document,{calm=false}=game,el=(tag,o={},...kids)=>{const e=Object.assign(doc.createElement(tag),o);e.append(...kids);return e}
   const kept=()=>{try{return localStorage.getItem(KEY)!=='0'}catch{return true}};let wanted=kept()
-  let ui=null,on=false,how='one',body=-1,known=null,now=null,felt=null,since=0,captionOff=0,bar=null
+  let ring=null,ui=null,on=false,how='one',body=-1,known=null,now=null,felt=null,since=0,captionOff=0,bar=null
   // ---- who
   const sitting=()=>{const seats=game.desk.seats(),at=w=>{const s=game.desk.seatOf(w);return s===null?-1:seats.findIndex(q=>q.seat===s)},all=[];for(let i=0;i<PADS;i++)all.push(at('pad '+i));for(let i=2;i<SEATS;i++)all.push(at('away '+i));return all.filter(i=>i>=0)}
   const second=()=>against(sitting(),game.me(),game.law().f.map(f=>f.side))
@@ -59,7 +61,7 @@ export function makeTwo(game){
     const inside=!T&&!s.aloft&&s.climb?.inside?.[body]!==false;dip.step(dt,wet&&inside?p.x[1]:9,wet&&inside);const low=T||s.aloft||!inside?-1/0:dip.low
     if(g?.view){if(!reins?.next(place==='wide')){place=next(place);reins?.place(place);say(NAMES[place],1.2)}}
     if(g?.lock)reins?reins.ask('lock'):look.face()
-    if(reins)shot=reins.step(dt,{look,keys:NONE,pad:STILL,rise:0,boost:false,stick:g,inside:true,mine:true,trip:!!T,way:T?.dir,hero:{x:H,v:T?p.v:sped(s.climb,p),face:p.face},thrown:p.down>0||p.heldBy.length>0,busy:!!p.hold||p.out,foes:others(p,at),target:o.i,solid:game.solid,low,aspect,shot:shot??bare??first(H,X,p,o,aspect,low),idle:0})??shot
+    if(reins)shot=reins.step(dt,{look,keys:NONE,pad:STILL,rise:0,boost:false,stick:g,inside:true,mine:true,trip:!!T,way:T?.dir,hero:{x:H,v:T?p.v:sped(s.climb,p),face:p.face},thrown:p.down>0||p.heldBy.length>0,busy:!!p.hold||p.out,foes:others(p,at),target:o.i,holds:p.hold?.to??-1,round:game.sight?.of(body)?.k??0,solid:game.solid,low,aspect,shot:shot??bare??first(H,X,p,o,aspect,low),idle:0})??shot
     else{
       look.tick(dt);if(g?.look?.[0]||g?.look?.[1])look.turn(g.look[0]*dt,g.look[1]*dt);if(g?.zoom)look.zoom(exp(g.zoom*1.6*dt))
       const h={x:H,v:p.v.map(v=>v*pace),face:p.face},r={x:X,v:o.v.map(v=>v*pace)},to=T?'trip':place;if(to!==mode){if(bare){eye.hold(bare);ride.hold({...bare,anchor:H})}mode=to}
@@ -91,7 +93,7 @@ export function makeTwo(game){
   function copy(from){const c=ui.sky;if(c.width!==from.width)c.width=from.width;if(c.height!==from.height)c.height=from.height;ui.pen.globalCompositeOperation='copy';ui.pen.drawImage(from,0,0)} // in the same breath as it was drawn: after that the card may forget it
   function tag(project){
     markDot(ui.stage,{up:game.sight?.of(body)?.up??0,on:!!reins&&reins.lock==null});
-    const {o,X,H}=now,W=ui.stage.clientWidth,h=ui.stage.clientHeight,q=nameAt(project(add(X,[0,4.3,0])),W,h),far=len(sub(X,H)),n=ui.name
+    const {o,X,H}=now,W=ui.stage.clientWidth,h=ui.stage.clientHeight;{const w=reins?.who,c=w?.on===o.i&&!o.out?project(X):null;ring.draw(c&&c.w>.5?{x:(.5+.5*c.x)*W,y:(.5-.5*c.y)*h}:null,{far:len(sub(X,H)),ty:now.ty,tall:h,across:W,lock:!!w?.lock})}const q=nameAt(project(add(X,[0,4.3,0])),W,h),far=len(sub(X,H)),n=ui.name
     n.style.transform=`translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-100%)`;n.style.opacity=game.time()<captionOff&&q.y<230?0:1;n.classList.toggle('out',q.out);n.classList.toggle('lock',reins?reins.lock!==null&&reins.lock!==undefined:!!theirs()?.locked);const name=game.who[o.i];if(ui.over.textContent!==name){ui.over.textContent=name;ui.over.style.color=ink(o.i)}ui.far.textContent=far<1000?`${far.toFixed(0)} m`:''
   }
   // ---- the page
@@ -101,7 +103,7 @@ export function makeTwo(game){
     const who=()=>{const name=el('b'),life=el('i'),gas=el('i'),bars=[life,gas].map(i=>el('div',{className:'bar'},i)),box=el('div',{className:'who'},name,...bars);bars[0].setAttribute('role','meter');bars[0].setAttribute('aria-valuemin','0');bars[0].setAttribute('aria-valuemax','100');return {box,name,life,gas,meter:bars[0]}}
     const sky=el('canvas',{id:'sky2'}),sides=[who(),who()],over=el('b'),far=el('span'),name=el('div',{id:'name2'},over,far),caption=el('div',{id:'caption2'}),hints=el('div',{id:'hints2'}),low=el('div',{id:'low2'},hints),turns=[1,2].map(n=>el('div',{id:'turns'+n,className:'turns'})),top=el('div',{id:'top2'},sides[0].box,sides[1].box),stage=el('section',{id:'stage2'},sky,top,name,caption,low,turns[1])
     stage.setAttribute('aria-label','The same fight, seen by the second player');name.setAttribute('aria-hidden','true');hints.setAttribute('aria-hidden','true');sky.setAttribute('aria-label','The fight, for the second player');doc.body.append(stage);doc.getElementById('stage')?.append(turns[0])
-    return ui={stage,sky,pen:sky.getContext('2d',{alpha:false}),sides,over,far,name,caption,hints,low,turns}
+    ring=makeRing(stage);return ui={stage,sky,pen:sky.getContext('2d',{alpha:false}),sides,over,far,name,caption,hints,low,turns}
   }
   function settle(){
     const to=should(),i=to==='one'?-1:second();if(to===how&&i===body)return
@@ -168,7 +170,7 @@ export function makeTwo(game){
     // Comes back true when the words were for the second player alone.
     says(i,text,seconds,great){if(!on)return false;if(i===body){say(text,seconds,great);return true}if(both(text,great))say(text,seconds,great);return false},
     // What the second player looks at goes along with what they do. Whoever has whole hands of their own (jobs) brings it already.
-    means(u){if(on&&!(turns.counts(1)&&turns.counts(2))){u=[...u];if(!turns.counts(1))u[game.me()]=null;if(!turns.counts(2))u[body]=null}const t=on&&reins?u[body]:null;if(!t||t.jobs)return u;const {aim,target,...rest}=t,m=reins.mean(game.body(body).x,others(game.body(body)));u=[...u];u[body]=rest.grab?rest:{...rest,...m};return u},
+    means(u){if(on&&!(turns.counts(1)&&turns.counts(2))){u=[...u];if(!turns.counts(1))u[game.me()]=null;if(!turns.counts(2))u[body]=null}const t=on&&reins?u[body]:null;if(!t||t.jobs)return u;const {aim,target,...rest}=t,m=reins.mean(game.body(body).x,others(game.body(body)));u=[...u];u[body]=saysOf(rest,m);return u},
     jumped(f){if(on&&f===game.body(body))again()},
     layer(f,by){if(!on||f!==game.body(body))return;reins?.moved();if(bare)bare={...bare,x:add(bare.x,by)};if(shot)shot={...shot,x:add(shot.x,by)};if(stood)stood=add(stood,by);again()}, // into the other layer of the world, told by another ruler
     hears(events){rolls.hear(events)},

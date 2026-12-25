@@ -50,6 +50,7 @@ import {makeBreaker} from './planet/breaker.mjs'
 import {WEIGHT,lands as weighs,met as touches,due as comesIn,rushOf,crush} from './weight.mjs'
 import {climbing,asked} from './climb.mjs'
 import {throughOf,THROUGH} from './through.mjs'
+import {makeGlances} from './look-lock/glances.mjs'
 export const STEP=1/120,ROOM=6000
 export const powers=Object.freeze(['beam','well','hurl','step']),overTime=Object.freeze(['slow','hold','again']) // the second three only where a fight has `tempo` (clocks.mjs)
 export const price=Object.freeze({beam:14e6,well:11e6,hurl:7e6,step:5e6,slow:4e6,hold:3e6,again:5e6})
@@ -124,11 +125,12 @@ function clean(x,n=2,me=-1){
   const w=real(x.throw)?len(x.throw):0
   return {move:l>1?move.map(v=>v/l):move,boost:x.boost===true,stroke,guard:x.guard===true,...(x.pouring===true?{pouring:true}:null),...(x.placing===true?{placing:true}:null),...(real(x.gaze)&&len(x.gaze)>1e-6&&len(x.gaze)<1e9?{gaze:unit(x.gaze)}:null),...(real(x.along)&&len(x.along)>1e-6&&len(x.along)<1e9?{along:unit(x.along)}:null),power:powers.includes(x.power)||overTime.includes(x.power)?x.power:null,
     target:Number.isInteger(x.target)&&x.target>=0&&x.target<n&&x.target!==me?x.target:null,grab:typeof x.grab==='boolean'?x.grab:null,throw:w>1e-6&&w<1e9?x.throw.map(v=>v/w):x.throw===true?true:null,
-    lean:x.lean===false?false:Number.isFinite(x.lean)?max(0,min(2,x.lean)):null,tilt:real(x.tilt)&&len(x.tilt)>1e-6&&len(x.tilt)<1e9?unit(x.tilt):null,gather:x.gather===true,...(x.wake===true?{wake:true}:null),bear:x.bear===true,...(x.own===true?{own:true}:null),will:x.will===true,...(x.pull===true?{pull:true}:null),...(x.push===true?{push:true}:null),
+    lean:x.lean===false?false:Number.isFinite(x.lean)?max(0,min(2,x.lean)):null,tilt:real(x.tilt)&&len(x.tilt)>1e-6&&len(x.tilt)<1e9?unit(x.tilt):null,gather:x.gather===true,...(x.wake===true?{wake:true}:null),bear:x.bear===true,...(x.own===true?{own:true}:null),...(x.late===true?{late:true}:null),will:x.will===true,...(x.pull===true?{pull:true}:null),...(x.push===true?{push:true}:null),
     act:ACTS.includes(x.act)?x.act:null,mate:Number.isInteger(x.mate)&&x.mate>=0&&x.mate<n&&x.mate!==me?x.mate:null,
     call:x.call===true?true:Number.isInteger(x.call)&&x.call>=0&&x.call<n*3?x.call:null,let:x.let===true,...(real(x.aim)&&len(x.aim)>1e-6&&len(x.aim)<1e9?{aim:unit(x.aim)}:null),...asked(x)}
 }
-export function arena({endless=null,pours=false,seed=1,minds=[false,true],city:kind='four',fighters,grabs,dives=false,force=false,whole=false,might:strong=false,gentle=false,drops=false,owns=null,turns:inTurn=!!owns,covers=false,things=false,climb=null,seas=false,wakes=false,tempo=false,drive}={}){
+// arena({looks:true}): in a crowd everybody means whom they look at, machines too, and nobody through a wall (look-lock). Off unless asked for.
+export function arena({looks=false,endless=null,pours=false,seed=1,minds=[false,true],city:kind='four',fighters,grabs,dives=false,force=false,whole=false,might:strong=false,gentle=false,drops=false,owns=null,turns:inTurn=!!owns,covers=false,things=false,climb=null,seas=false,wakes=false,tempo=false,drive}={}){
   const who=seats(fighters,minds),N=who.seats.length,duel=N===2&&who.sides.length===2,handy=grabs??!duel
   const burst=whole?BITE*.5:BITE // J of plates one burst of light can take, so no single beam or falling star ends a third of a life
   const grid=typeof kind==='string'?city(seed,kind):kind,r=dice(seed^0x5bd1),stand=things&&kind!=='sky'?furnish(grid,seed):[],origin=grid.cells.slice(),look=glass(18),run=(n,...a)=>look.run(s.tick,n,...a)
@@ -143,7 +145,7 @@ export function arena({endless=null,pours=false,seed=1,minds=[false,true],city:k
   const full=s.f.map(f=>f.armour.cells.reduce((n,c)=>n+(c>0),0)),shell=f=>f.armour.cells.reduce((n,c)=>n+(c>0),0)+f.chips.length
   const to=o=>duel?null:{to:o.i} // a crowd's events also say who it was done to
   // The rival: the chosen body, or in a world at peace, the air ahead.
-  let more=null;const foe=f=>more?more.sees(f,foe_(f)):foe_(f),foe_=f=>f.ahead&&!(f.act?.at>=0)?{i:-1,side:-1,x:add(f.x,f.ahead,f.act?.kind==='strike'?8:60),v:[0,0,0],p:[0,0,0],mass:f.mass,guard:-1,act:null}:f.target>=0?s.f[f.target]:{i:-1,side:-1,x:add(f.x,f.face,60),v:[0,0,0],p:[0,0,0],mass:f.mass,guard:-1,act:null}
+  let more=null,late_=null;const foe=f=>{const o=more?more.sees(f,foe_(f)):foe_(f);return late_?late_.sees(f,o):o},foe_=f=>f.ahead&&!(f.act?.at>=0)?{i:-1,side:-1,x:add(f.x,f.ahead,f.act?.kind==='strike'?8:60),v:[0,0,0],p:[0,0,0],mass:f.mass,guard:-1,act:null}:f.target>=0?s.f[f.target]:{i:-1,side:-1,x:add(f.x,f.face,60),v:[0,0,0],p:[0,0,0],mass:f.mass,guard:-1,act:null}
   const say=(type,at,more={})=>s.events.push({type,tick:s.tick,at:[...at],...more})
   const cx=v=>floor(v/CELL+X/2),cy=v=>floor(v/CELL),cz=v=>floor(v/CELL+Z/2),mid=(x,y,z)=>[(x+.5-X/2)*CELL,(y+.5)*CELL,(z+.5-Z/2)*CELL]
   const cells=grid.cells,XZ=X*Z,peek=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<X&&y<Y&&z<Z?cells[x+X*(z+Z*y)]:0
@@ -591,6 +593,7 @@ export function arena({endless=null,pours=false,seed=1,minds=[false,true],city:k
   const ours=owns?makeOwn({s,kinds:owns,say,chip:(...a)=>chip(...a),letGo:(...a)=>letGo(...a),solid,loosen:(p,v)=>free(cx(p[0]),cy(p[1]),cz(p[2]),v),friends:(a,b)=>a.side===b.side,may:i=>line_?line_.may(i):true,dice:dice(seed^0x0f4a)}):null,line_=owns&&inTurn?makeTurns({s,kinds:owns,read,price,solid,friends:(a,b)=>a.side===b.side,dice:dice(seed^0x71c3)}):null
   if(ours)more=makeMore({s,kinds:owns,seed:seed>>>0,say,solid,friends:(a,b)=>a.side===b.side,chip:(...a)=>chip(...a),shock,BITE,FULL}) // two more of oneself (more.mjs)
   const clock=tempo?makeClocks({s,say,grid,free:(...a)=>free(...a),solid,foe,friends:(a,b)=>a.side===b.side,chip:(...a)=>chip(...a),machine:f=>!!s.minds[f.i]&&!s.minds[f.i].whole&&!s.flown[f.i],mild:i=>mild(s,i),body,seed:seed>>>0,BITE,STEP,weigh:m=>pane(materialOf(m||1)),also:x=>s.wells.length?clockAt(s.wells,x,s.time):1}):null // how fast everybody's own clock runs (clocks.mjs)
+  late_=clock // whoever aims may mean the echo of somebody (echo.mjs)
   const cov=covers?makeCovers({s,say,chip}):null // what the walls leave on whoever goes through them
   const sea=seas&&kind!=='sky'?makeSea({s,say,velocity,step:STEP,dice:dice(seed^0x5ea5),rock:(x,z)=>{const a=cx(x),c=cz(z);return a>=0&&c>=0&&a<X&&c<Z&&origin[a+X*c]>0}}):null
   const wake=wakes?makeDowned({s,say,velocity,shock,still,step:STEP,dice:dice(seed^0x3d0e),left:f=>shell(f)<=0?0:min(1,f.armour.cells.reduce((n,c)=>n+(c>0),0)/full[f.i]),wet:f=>sea?.share(f)??0,dent:(f,v,mat,way)=>{if(way===1&&rise?.crash(f,v))return;const d=way===1?[0,-1,0]:unit(f.v);for(let k=1;k<3;k+=.5)if(solid(add(f.x,d,k))){smash(add(f.x,d,k),min(6e5,.15*f.mass*v*v),d.map(x=>-x*9));break}}}):null
@@ -600,6 +603,7 @@ export function arena({endless=null,pours=false,seed=1,minds=[false,true],city:k
   // The hand on a spring: a lump, a car, a falling house or a whole tower hangs from where you look (grip.mjs).
   const grip=force&&whole?makeGrip({s,CELL,X,Y,Z,home,touch,mid,solid,spot,massOf:id=>pane(materialOf(id)),tough:id=>materialOf(id).toughness,say,foe,pals,thing:(p,i)=>{const t=things?standsBy(stand,grid,p,placeOf):null;return t?rises(t.cells,t.kind,i):null},pace:x=>clock?clock.place(x):1}):null
   const machine=f=>!!s.minds[f.i]&&!s.flown[f.i]
+  const eyes=looks&&!duel?makeGlances({s,solid,machine:f=>machine(f)&&!s.minds[f.i].whole,friends:(a,b)=>a.side===b.side}):null
   const ways=rise?throughOf({s,grid,free,r,steered:f=>!machine(f),full:()=>L.n>=ROOM-THROUGH.room,half:CELL/2,strength:id=>{const m=materialOf(id);return {weight:pane(m),work:6*CELL*CELL*m.toughness*.35}}}):null // the open world: fast enough, and you go through a wall (through.mjs)
   // Light that waits in the hands, and a beam that goes on while you hold it (pour.mjs). Off unless asked for.
   const last=endless&&pours&&whole&&duel?makeBreaker({s,say,opt:endless,home:climb?.home??-1,grid,free,chip,shock,rise,clash:()=>kin,tough:id=>materialOf(id).toughness,CELL,X,Y,Z,BITE,release:()=>{for(const h of [...s.holds])letGo(h,'apart')},still:()=>{kin?.clear();s.beams=[]}}):null // all of it at once (planet/)
@@ -635,7 +639,7 @@ export function arena({endless=null,pours=false,seed=1,minds=[false,true],city:k
     if(dives&&held)pull*=LOOSE // somebody has you by the arms: less of you is free to push
     // Law: a body flies by pushing air down. High above the towers the air thins, so the climb it can hold fades over the last 40 m and is gone at ROOF.
     if(!s.aloft&&!rise&&f.x[1]>ROOF-40)want[1]=min(want[1],(ROOF-f.x[1])*3)
-    if(f.down>0){const off=wake?.loose(f);if(!off)f.p=f.p.map(x=>x*exp(-dt*(f.knock?KNOCK.air:.55)));if(f.knock?.ground>=s.tick-2){const l=hypot(f.p[0],f.p[2]),k=max(0,1-KNOCK.slides*f.mass*dt/max(l,1e-6));f.p=[f.p[0]*k,f.p[1],f.p[2]*k]}if(!s.aloft)f.p[1]-=f.mass*(off?FALL:14)*dt} // out of it: no brake, only the planet
+    if(f.down>0){const off=wake?.loose(f);if(!off)f.p=f.p.map(x=>x*exp(-dt*(f.knock?KNOCK.air:.55)));if(f.knock?.ground>=s.tick-2){const l=hypot(f.p[0],f.p[2]),k=max(0,1-KNOCK.slides*f.mass*dt/max(l,1e-6));f.p=[f.p[0]*k,f.p[1],f.p[2]*k]}if(!s.aloft&&!rise?.outer(f))f.p[1]-=f.mass*(off?FALL:14)*dt} // out of it: no brake, only the planet
     else if(!held&&rise?.feet(f,f.grip?.piece?{...u,move:[u.move[0]*load(f.mass,f.grip.piece.mass),u.move[1],u.move[2]*load(f.mass,f.grip.piece.mass)]}:u,dt)){}
     else if(!held||len(u.move)>.05||f.step){const w=laws.weight(min(C*.99,len(want))),goal=want.map(x=>x*w*f.mass),g=sub(goal,f.p),l=len(g),room=pull*MASS*(f.crew??1)*dt,most=pow?pow.fly(f,g,room,pull,dt):room;f.p=l<=most?goal:add(f.p,g,most/l)}
     if(star)star.body(f,dt);else for(const h of s.wells)if(s.time-h.born>laws.seen(len(sub(h.at,f.x)))){const g=sub(h.at,f.x),l=len(g),k=laws.pull(1,l)*(h.by===f.i||pals(h.by,f.i)?.25:1);f.p=add(f.p,unit(g),f.mass*k*dt)}
@@ -741,7 +745,7 @@ export function arena({endless=null,pours=false,seed=1,minds=[false,true],city:k
     return out
   }
   function think(i){
-    const old=past[0]??s,f=s.f[i],o=f.target>=0?old.f[f.target]:foe(f),m=plan[i],d=sub(o.x,f.x),far=len(d),n=unit(d),side=cross([0,1,0],n),out={move:[0,0,0],boost:false,stroke:null,guard:s.time<m.guardUntil,power:null}
+    const old=past[0]??s,f=s.f[i],o=f.target>=0?late_?.seen(f,old.f[f.target])??old.f[f.target]:foe(f),m=plan[i],d=sub(o.x,f.x),far=len(d),n=unit(d),side=cross([0,1,0],n),out={move:[0,0,0],boost:false,stroke:null,guard:s.time<m.guardUntil,power:null}
     if(s.phase!=='fight')return {...out,move:add([0,0,0],unit([f.home[0]-f.x[0],f.home[1]-8-f.x[1],-(f.x[2]-f.home[2])]),min(1,len(sub([f.home[0],f.home[1]-8,f.home[2]],f.x))/30))}
     if(o.i===-1){const a=s.time*.25+i*2.4;return {...out,move:unit(add(sub(add(f.home,[cos(a)*30,sin(a*.7)*12,sin(a)*30]),f.x),[0,0,0])).map(x=>x*.4)}} // at peace: a slow turn about home
     if(s.time>m.turn){m.turn=s.time+.7+1.6*r();m.side=r()<.5?-1:1;m.high=24+80*r()}
@@ -779,7 +783,7 @@ export function arena({endless=null,pours=false,seed=1,minds=[false,true],city:k
   }
   // Everyone faces the nearest standing foe. A chosen one is kept until another is clearly closer, so no eye flickers.
   function aim(){
-    for(const f of s.f){let best=-1,near=Infinity;for(const o of s.f){if(o.side===f.side||o.out||o.within>=0)continue;const x=o.x[0]-f.x[0],y=o.x[1]-f.x[1],z=o.x[2]-f.x[2],l=(x*x+y*y+z*z)*(o.i===f.target?line_&&s.minds[f.i]&&!s.flown[f.i]?.02:.5:1);if(l<near){near=l;best=o.i}}
+    for(const f of s.f){if(eyes&&s.flown?.[f.i]&&eyes.keeps(f))continue;let best=-1,near=Infinity;for(const o of s.f){if(o.side===f.side||o.out||o.within>=0)continue;const x=o.x[0]-f.x[0],y=o.x[1]-f.x[1],z=o.x[2]-f.x[2],l=(x*x+y*y+z*z)*(o.i===f.target?line_&&s.minds[f.i]&&!s.flown[f.i]?.02:.5:1);if(l<near){near=l;best=o.i}}
       if(best>=0)f.target=best;else if(f.target>=0&&s.f[f.target].side===f.side)f.target=-1}
   }
   function step(inputs){
@@ -795,9 +799,9 @@ export function arena({endless=null,pours=false,seed=1,minds=[false,true],city:k
     if(s.lift)for(const f of s.f){if(rise?.free(f,u[f.i]))continue;const w=u[f.i];u[f.i]={...w,move:unit([w.move[0]*.4,1,w.move[2]*.4]),boost:true,gather:false}} // leaving: everyone climbs, and everything else goes on
     if(dives)for(const f of s.f){const e=foe(f);if(!s.minds[f.i]||s.minds[f.i].whole||s.flown[f.i]||s.phase!=='fight'||e.i<0)continue
       const w=takedown({f,o:e,far:apart(f,e),time:s.time,m:plan[f.i],r,out:u[f.i],foes:true});if(w!==u[f.i])u[f.i]=clean(w,N,f.i)}
-    if(table)for(const f of s.f)if(s.minds[f.i]&&!s.minds[f.i].whole&&!s.flown[f.i]){const e=foe(f),w=table.hands(f,e.i<0?e:past[0]?.f[e.i]??e,plan[f.i],u[f.i]);if(w!==u[f.i])u[f.i]=clean(w,N,f.i)}
+    if(table)for(const f of s.f)if(s.minds[f.i]&&!s.minds[f.i].whole&&!s.flown[f.i]){const e=foe(f),w=table.hands(f,e.i<0?late_?.seen(f,past[0]?.f[f.target])??e:past[0]?.f[e.i]??e,plan[f.i],u[f.i]);if(w!==u[f.i])u[f.i]=clean(w,N,f.i)}
     will?.reserve(u);grip?.hands(u);will?.hands(u);star?.hands(u)
-    if(sea)for(const f of s.f)if(machine(f))u[f.i]=sea.mind(f,f.target>=0?past[0]?.f[f.target]??foe(f):foe(f),u[f.i])
+    if(sea)for(const f of s.f)if(machine(f))u[f.i]=sea.mind(f,f.target>=0?late_?.seen(f,past[0]?.f[f.target])??past[0]?.f[f.target]??foe(f):foe(f),u[f.i])
     wake?.hands(u,machine)
     last?.hands(u);rise?.hands(u)
     // After climb, which gives an idle flyer a push up again. On a long fall a machine pulls in bursts and catches its breath between them, so the ride lasts. As the hand slips it closes its own, if it has more light left.
@@ -805,7 +809,7 @@ export function arena({endless=null,pours=false,seed=1,minds=[false,true],city:k
       const late=h.tire>1.3,rest=h.age<.5||!late&&(h.age-.5)%1.3>.7;u[f.i]={...u[f.i],...(rest?{move:[0,0,0],boost:false}:{}),grab:late&&f.charge>o.charge&&f.x[1]>60?true:null}}
     pour?.hands(u,past[0]);last?.hands(u,true)
     if(kin){hands=[...u];kin.hands(u);fri.hands(u);chi.hands(u);pow?.hands(u)}
-    if(line_)line_.hands(u,f=>!!s.minds[f.i]&&!s.minds[f.i].whole&&!s.flown[f.i]);if(ours)ours.hands(u,f=>!!s.minds[f.i]&&!s.minds[f.i].whole&&!s.flown[f.i]);more?.hands(u,machine);clock?.hands(u,dt)
+    if(line_)line_.hands(u,f=>!!s.minds[f.i]&&!s.minds[f.i].whole&&!s.flown[f.i]);if(ours)ours.hands(u,f=>!!s.minds[f.i]&&!s.minds[f.i].whole&&!s.flown[f.i]);more?.hands(u,machine);clock?.hands(u,dt);eyes?.hands(u,dt)
     star?.late(u)
     if(arms)for(const f of s.f){if(u[f.i].let)arms.open(f);arms.hear(f,u[f.i].call,!machine(f))}
     if(s.holds.length)joints(dt)

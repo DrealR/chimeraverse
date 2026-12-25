@@ -25,12 +25,15 @@ The front door can also be played with one button: any key, a tap, or any button
 - **Break the world.** Gather light until you are full, then hold the beam until it says that all of you is in it, and let go. It takes every bit of light you have and does not stop at the first thing it meets. Aim it at the ground and it goes through the planet. The world holds for ten more seconds. Miss, and you hang there with nothing left, and anybody can hit you.
 - **Become three.** Two more of you, out of the same light, so each has a third of it.
 - **Leave the ground like you mean it.** Stand still, hold jump and let go. The street breaks under your feet and you are up. Come down hard and you leave a crater, which the town mends.
-- **Feel the weight.** A heavy blow sends them flying, and a wall that is not strong enough does not stop them. Whoever hits or throws is pushed back too.
+- **Feel the weight.** A heavy blow sends them flying, and a wall that is not strong enough does not stop them. Whoever hits or throws is pushed back too. Run in first: the faster you are, the further they go.
+- **Worlds pull.** Leaving one costs speed. Pass close by one and it throws you on faster. Knocked out in space, you fall to the nearest world and land in a crater. Hold guard to catch yourself.
 - **Let your speed do it.** The faster you are when you hit, the harder it lands. There are gears, and the world is round: you can fly all the way and come back from the other side.
 - **Step back five seconds.** Tap Backspace, or Create on a controller. Hold it to stop time, slide through the last minute, and play on from any moment.
 - **Turn the planet back.** Fly once all the way round the world, then tap the same button. Everything goes back to before you set off, and ten seconds more for each round. You stay where you are.
 - **Meet a beam with a beam.** Two lights press against each other until one side gives way.
 - **Throw a slow place.** Press I. Time runs at a third in there for everybody but you, and the seconds they lose load your next heavy blow. Hit a wall with it and the wall grows old and crumbles. Hit somebody and they fly far. They can dodge to break out with their own light.
+- **Leave a late you behind.** Throw a slow place first, so that you have seconds to spend. Then hold L: somebody made of light goes where you went and strikes where you struck, one, three or ten seconds later, depending on how long you hold. Tap L and you go to it.
+- **Look at who you mean.** Two thin arcs show who your next blow, beam, grab or throw is for. R3 or 9 locks on.
 - **Stop one thing.** Press K. On a controller hold L2 and press ← or → to reach these powers.
 - **Walk down a street.** People live there. They look up, run, talk, and some remember what they saw you do. A few of them tell you what was being built when this copy was made. What you tell them stays in your browser.
 - **Make a town from words.** Press Options and pick *Make a world from a post*. Paste some words, press the button and stand in the town they become. A question bends its street into a question mark, a joke gets a statue. Nothing you paste leaves the page. Three small worlds are there already: *Your Earth* from Reemy's own public posts, *Mo's Moon*, where a line you write grows as a draft that is posted nowhere, and *Joke Hill*.

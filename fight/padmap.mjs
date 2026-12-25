@@ -80,7 +80,7 @@ export const MOVES=Object.freeze([null,
   row('own','Your own gift','Both sticks clicked in do it as well'),
   row('slow','Slow','Time goes slow in a place where you look. You too, if you go in'),
   row('hold','Hold it','What you look at stops. Press again and it goes on'),
-  row('again','Again','Back three seconds. The one you were fights beside you')
+  row('again','Again','Tap: back three seconds. Hold: your echo steps out, up to ten seconds late')
 ])
 export const N=Object.freeze(Object.fromEntries(MOVES.flatMap((m,i)=>m?[[m.id,i]]:[])))
 export const move=id=>MOVES[N[id]]

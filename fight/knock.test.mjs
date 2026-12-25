@@ -70,3 +70,18 @@ test('whoever is sent off by a blade pushes you back by the same momentum, wings
 test('whoever hits upwards from the ground stands: the ground holds all of it, wings do not',()=>{
   const of=ground=>V(gives({a:at([0,0,0]),b:at([0,0,0]),way:X,push:2,lift:15,ground}).a)[1];assert.ok(Math.abs(of(true))<1e-6,String(of(true)));assert.ok(of(false)<-2,'in the air you go down a little: '+of(false))
 })
+test('the run you brought into it counts, though your legs stopped you before the fist landed: the same blow as in full flight, and you stand',()=>{
+  for(const ground of [true,false])for(const [push,lift] of [[40,8],[21,4],[2,15.5],[3,-14],[9,-40]])for(const v of [20,40,60,200]){
+    const b=at([0,0,0]),full=gives({a:at([v,0,0]),b,way:X,push,lift,ground}),run=gives({a:at([2,0,0]),b,way:X,push,lift,ground,brought:v}),none=gives({a:at([2,0,0]),b,way:X,push,lift,ground})
+    same(sum(at([2,0,0]),b),sum(run.a,run.b,run.held),'what they get, you or your feet gave');assert.ok(Math.abs(V(full.b)[0]-V(run.b)[0])<V(full.b)[0]*.01,`${push},${lift} at ${v}: ${V(run.b)} and in full flight ${V(full.b)}`)
+    assert.ok(V(run.b)[0]>V(none.b)[0]+v*.3,'more than from a stand');assert.ok(Math.abs(V(run.a)[0]-V(none.a)[0])<1.5,'and you end where a blow from a stand leaves you: '+V(run.a)+' and '+V(none.a))
+  }
+})
+test('once and only once: what you still have when it lands is not added to what you came with',()=>{
+  for(const v of [0,30,120,600])for(const ground of [true,false]){const o={a:at([v,0,0]),b:at([5,0,0]),way:X,push:40,lift:8,ground};assert.deepEqual(gives({...o,brought:v*.5}),gives(o),'less than now changes nothing');const twice=gives({...o,brought:velocity(o.a)[0]});same(twice.b.p,gives(o).b.p,'as much as now changes nothing');assert.deepEqual(answers({...o,brought:v*.5}),answers(o))}
+})
+test('an uppercut out of a run takes them up higher and along with it, and a guard lets half of a run through',()=>{
+  const up=v=>V(gives({a:at([2,0,0]),b:at([0,0,0]),way:X,push:2,lift:15.5,ground:true,brought:v}).b);let was=up(0);for(const v of [20,40,60]){const n=up(v);assert.ok(n[0]>was[0]+5&&n[1]>was[1]+2,`${v}: ${n}`);was=n}assert.ok(was[1]<30,'it stays an uppercut: '+was)
+  const soft=v=>V(gives({a:at([2,0,0]),b:at([0,0,0]),way:X,push:16,ground:true,soft:true,brought:v}).b)[0];assert.ok(Math.abs(soft(60)-soft(0)-29)<1.5,String(soft(60)-soft(0)))
+})
+test('an answered run comes back whole, and is counted',()=>{for(const ground of [true,false])for(const v of [20,60,200]){const a=at([2,0,0]),b=at([0,0,0]),r=answers({a,b,way:X,ground,brought:v});same(sum(a,b),sum(r.a,r.b,r.held),'answered');assert.ok(V(r.a)[0]<=-v*.95&&V(r.a)[0]>-v*1.05-KNOCK.least-1,`${v} → ${V(r.a)}`)}})

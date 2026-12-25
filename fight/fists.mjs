@@ -89,18 +89,18 @@ export function handsOf({cogs,s,T,S,G,BITE,say,chip,shock,fill,armed,steered}){
   const both=(f,o,r)=>{f.p=r.a.p;o.p=r.b.p;f.v=velocity(f);o.v=velocity(o);return {gives:round(r.gives),held:r.held.map(round)}} // one push, two bodies (knock.mjs)
   // Does it land, and what then. Every blow goes through the fight's own rule for a blow and a guard (blow.mjs).
   function land(f,o){
-    const q=Q[f.i],e=Q[o.i],M=MOVES[q.move],t=s.time,d=sub(o.x,f.x),to=flat(d,q.way),at=add(add(f.x,d,.55),[0,q.move==='kick'?.1:.55,0]),n=S.atoms[f.i],apart=cogs.between(q.from,to,o),k=T.force(n)*q.power*cogs.force(apart),whole=!FREE.includes(q.move),carry=steered(f.i)&&whole?sends(apart):0
+    const q=Q[f.i],e=Q[o.i],M=MOVES[q.move],t=s.time,d=sub(o.x,f.x),to=flat(d,q.way),at=add(add(f.x,d,.55),[0,q.move==='kick'?.1:.55,0]),n=S.atoms[f.i],apart=cogs.between(q.from,to,o),k=T.force(n)*q.power*cogs.force(apart),whole=!FREE.includes(q.move),carry=steered(f.i)&&whole?sends(apart):0,brought=dot(q.from,to) // your legs or wings stop you before it lands. What you ran with still counts, once (knock.mjs)
     if(e.dodge&&t-e.dodge.at>=H.safe[0]&&t-e.dodge.at<H.safe[1]){if(!e.dodge.slipped){e.dodge.slipped=true;say('dodged',o.x,{by:o.i,to:f.i});if(steered(o.i)){e.dodgeWait=t+.1;e.proof=max(e.proof,t+.25)}}return} // not there any more
     const faces=dot(flat(o.face,to),to)<.35;let type=ends[blow(faces?age8(o.guard):255,f.i<o.i?1:2)];if(type==='spring'&&!steered(o.i)&&n<6)type='soak' // the machine does not turn a beginner's own blow on them
     const bring_=max(dot(q.from,to_(d,to)),dot(f.v,to_(d,to)),dot(f.brought?.way??f.v,to_(d,to))),rush=rushOf(bring_,-dot(o.v,to_(d,to)),C),heavy=weighs(type,rush),fast=rush>WEIGHT.from?{rush,speed:max(0,bring_-dot(o.v,to_(d,to)))}:null,more_=(q_,part,p)=>part>0?crush(q_,part,plates[q_.i],chip,p.x,p.i,'push',70):0;f.brought=null
     const by={...fast,by:f.i,to:o.i,fist:q.move,tip:M.push*6,shape:q.move==='launch'?'up':q.move==='spike'||q.move==='slam'?'down':'tap'};q.hit=true;q.hitAt=q.age;q.chain=(q.chain+1)%3;q.chainAt=t;s.total[type]++
-    if(type==='spring'){Object.assign(q,{move:null,phase:null,next:null,slow:1,chain:0});reel(f,.6,to,-1,'spring');by.moved=both(f,o,answers({a:f,b:o,way:to}));f.knock={at:t,by:o.i};cogs.spent(f);f.act=null;o.charge=fill(o,3e6);o.guardWait=0;s.hold=max(s.hold,.07);say('spring',at,{...by,energy:3e6,chips:chip(f,6e4,o.x,o.i)+more_(f,heavy.you,o),closing:M.push});return}
+    if(type==='spring'){Object.assign(q,{move:null,phase:null,next:null,slow:1,chain:0});reel(f,.6,to,-1,'spring');by.moved=both(f,o,answers({a:f,b:o,way:to,brought}));f.knock={at:t,by:o.i};cogs.spent(f);f.act=null;o.charge=fill(o,3e6);o.guardWait=0;s.hold=max(s.hold,.07);say('spring',at,{...by,energy:3e6,chips:chip(f,6e4,o.x,o.i)+more_(f,heavy.you,o),closing:M.push});return}
     if(type==='soak'){
-      if(!whole)set(o,[to[0]*M.push*.4,o.v[1],to[2]*M.push*.4]);else{const r=gives({a:f,b:o,way:to,push:M.push*.4,ground:!aired(f),soft:true});if(!aired(o)){const got=sub(r.b.p,o.p).map(v=>v*.5);r.b={...o,p:add(o.p,got)};r.held=add(r.held,got)};by.moved=both(f,o,r);if(carry>10)cogs.spent(f)};e.blocks=t-e.blockAt<H.openFor?e.blocks+(M.push>20?2:1):1;e.blockAt=t;s.hold=max(s.hold,.03)
+      if(!whole)set(o,[to[0]*M.push*.4,o.v[1],to[2]*M.push*.4]);else{const r=gives({a:f,b:o,way:to,brought,push:M.push*.4,ground:!aired(f),soft:true});if(!aired(o)){const got=sub(r.b.p,o.p).map(v=>v*.5);r.b={...o,p:add(o.p,got)};r.held=add(r.held,got)};by.moved=both(f,o,r);if(carry>10)cogs.spent(f)};e.blocks=t-e.blockAt<H.openFor?e.blocks+(M.push>20?2:1):1;e.blockAt=t;s.hold=max(s.hold,.03)
       if(e.blocks>=H.opens||q.sprung&&q.wind>=H.breaks){e.blocks=0;o.guard=-1;o.guardWait=.8;reel(o,.55,to,f.i,'open');say('sunder',at,{...by,energy:M.energy*k,chips:chip(o,BITE*M.bite*.3*k,f.x,f.i,'push')});return}
       say('soak',at,{...by,energy:M.energy*k*.4,chips:chip(o,BITE*M.bite*.12*k,f.x,f.i,'push')+more_(o,heavy.them,f),closing:M.push});return
     }
-    e.taken=t-e.takenAt<H.within?e.taken+1:1;e.takenAt=t;const stands=t<e.proof,pw=q.sprung?q.power:1,big=whole?gives({a:f,b:o,way:to,push:M.push*(M.push>20?KNOCK.arm*pw*(.72+.28*min(1.6,k)):1),lift:M.lift>0?M.lift*sqrt(pw):M.lift,ground:!aired(f)}):null
+    e.taken=t-e.takenAt<H.within?e.taken+1:1;e.takenAt=t;const stands=t<e.proof,pw=q.sprung?q.power:1,big=whole?gives({a:f,b:o,way:to,brought,push:M.push*(M.push>20?KNOCK.arm*pw*(.72+.28*min(1.6,k)):1),lift:M.lift>0?M.lift*sqrt(pw):M.lift,ground:!aired(f)}):null
     if(!stands){
       o.act=null;o.draw=null;o.guard=-1;drop(e);e.dodge=null;reel(o,M.reel,to,f.i,q.move);f.combo++;o.combo=0
       if(big){
@@ -148,7 +148,7 @@ export function handsOf({cogs,s,T,S,G,BITE,say,chip,shock,fill,armed,steered}){
       if(q.phase==='ready'&&q.age>=M.ready*slow*(q.sprung?.3:1)){
         if(q.heavy&&q.holds&&!q.sprung){q.phase='wind';q.age=0;say('wind',f.x,{by:f.i})}else{q.phase='live';q.age=0;q.hitAt=0}}
       else if(q.phase==='wind'){
-        const was=q.wind;q.wind=min(H.wind,q.wind+dt);if(was<H.wind&&q.wind>=H.wind)say('full',f.x,{by:f.i})
+        const was=q.wind;q.wind=min(H.wind,q.wind+dt);if(was>=H.wind)q.from=q.from.map(v=>v*exp(-dt*KNOCK.fades));if(was<H.wind&&q.wind>=H.wind)say('full',f.x,{by:f.i})
         if(!q.holds){const o=s.f[1-f.i],d=sub(o.x,f.x),far=len(d),to=named(q.move==='spike'?'heavy':'launch',q.aim,aired(f));q.move=MOVES[to]?to:to==='heavy'?'spike':'launch';q.power=(1+H.wound*q.wind/H.wind);q.sprung=true;q.mark=!o.out&&far<H.near?o.i:-1;if(q.mark>=0)q.way=flat(d,q.way);q.close=q.mark>=0&&far>H.close+.5?H.stepFor:0;q.phase=q.close?'close':'ready';q.age=0}
       }
       else if(q.phase==='live'&&q.age>=(q.move==='pass'&&q.mark<0?.14:M.live)&&!q.hit){q.phase='after';q.gone=true;q.slow=1;q.age=steered(f.i)?M.after-H.missed:-.08} // through the air: your feet are yours at once, a machine needs a moment

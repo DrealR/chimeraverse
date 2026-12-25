@@ -9,11 +9,11 @@
 import {moved,stays} from './seconds-rattle/laws.mjs'
 const {min,floor}=Math
 export const GRAIN=360,HAND=30*GRAIN,WALL=-2,LOOSE=-1,BYTE=255
-/** n bodies. own: how far each is ahead of the world, below nothing if it is behind. hand: what each holds. lent: whose that is, the stones last. */
-export const books=n=>({n,own:Array(n).fill(0),hand:Array(n).fill(0),lent:Array(n*(n+1)).fill(0),loose:0,wall:0})
-export const sum=b=>{let k=b.loose+b.wall;for(let i=0;i<b.n;i++)k+=b.own[i]+b.hand[i];return k}
+/** n bodies. own: how far each is ahead of the world, below nothing if it is behind. hand: what each holds. lent: whose that is, the stones last. late, owed: the same for an echo (echo.law.mjs). */
+export const books=n=>({n,own:Array(n).fill(0),hand:Array(n).fill(0),lent:Array(n*(n+1)).fill(0),late:Array(n).fill(0),owed:Array(n*(n+1)).fill(0),loose:0,wall:0})
+export const sum=b=>{let k=b.loose+b.wall;for(let i=0;i<b.n;i++)k+=b.own[i]+b.hand[i]+b.late[i];return k}
 export const held=(b,i)=>b.hand[i]
-export const room=(b,i)=>HAND-b.hand[i]
+export const room=(b,i)=>HAND-b.hand[i]-b.late[i]
 const gets=(b,to,n)=>{if(to===WALL)b.wall+=n;else if(to===LOOSE)b.loose+=n;else b.own[to]+=n}
 const from=(b,by,who)=>by*(b.n+1)+(who===LOOSE?b.n:who)
 /** `who` gives n grains to the hand of `by`. Comes back: how many it took. */

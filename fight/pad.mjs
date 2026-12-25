@@ -151,7 +151,7 @@ export function makePad(){
     // Gentle near the middle for aiming, quick at the edge, and quicker still if you keep it there: that is a turn, not an aim.
     s.edge=far>.95?s.edge+dt:0;const k=far?(.3*far+.7*far*far*far)/far*(1+(RUSH-1)*Math.min(1,Math.max(0,(s.edge-HELD)/.25))):0;out.look=[rx*k*LOOK[0]*1.35||0,zooms?0:0-ry*k*LOOK[1]*1.2||0]
     // The blade's own button calls it home for as long as it is down (play.mjs). wheel: the second table is open, for whoever shows it.
-    out.hand=on(N.grab);out.blade=out.take=on(N.blade);out.drop=hit(N.blade);out.reach=on(N.reach);out.wheel=fill;out.well=on(N.well)
+    out.hand=on(N.grab);out.blade=out.take=on(N.blade);out.drop=hit(N.blade);out.reach=on(N.reach);out.wheel=fill;out.well=on(N.well);if(on(N.again))out.late=true
     for(const [m,name] of POWERS)if(hit(m)&&s.wait.length<4&&!own.includes(MOVES[m].id==='windup'?'windup':''))s.wait.push(name) // the big beam is a beam until another part takes the job
     if(s.rest>0)s.rest--;else if(s.wait.length){const q=s.wait.shift();if(q==='cast')out.cast=true;else out.power=q;s.rest=SPACE-1}
     out.view=hit(N.view);out.leave=hit(N.world);out.chat=hit(N.chat);out.wish=hit(N.wish);out.swap=(hit(N.after)?1:0)-(hit(N.before)?1:0)

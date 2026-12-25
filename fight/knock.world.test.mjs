@@ -80,3 +80,30 @@ test('what you hold slows you by its weight against yours, and letting go frees 
   const heavy=of(true),none=of(false);assert.ok(heavy.mass>2000&&heavy.kept,'they hold a lump: '+JSON.stringify(heavy));assert.equal(none.mass,0)
   assert.ok(heavy.slow<none.slow*.9,'slower with it: '+heavy.slow+' against '+none.slow);assert.ok(heavy.free>none.free*.95,'and free again: '+heavy.free+' against '+none.free)
 })
+// Out of a run. They stand 12 m and a bit ahead, you come at v m/s and ask for the blow as you get there. Your legs or wings stop you before it lands.
+// It begins at one end of the floor, because something stands in the way 100 m from the middle.
+function run(v,o={},c=scene({fly:o.fly,gap:v?12+v*.12:3,h:90}),secs=5){
+  const [f,t]=c.s.f,at0=o.guard?0:-120;f.x[0]+=at0;t.x[0]+=at0;let pressed=false,hit=null,from=null,far=0,at=0;const script=i=>{const d=t.x[0]-f.x[0],now=!pressed&&(!v||d<4.6+v*.06);if(!pressed&&v){f.p=[400*v/Math.sqrt(1-(v/1200)**2),f.p[1],0];f.v=[v,f.v[1],0]}if(now)pressed=true
+    const g=o.guard&&!hit&&(o.guard==='held'||f.fist.phase==='live'||f.fist.phase==='ready'&&f.fist.age>.06);return [say({move:v&&!hit?[1,0,0]:[0,0,0],jobs:now?[o.job??'heavy']:[],aim:o.aim??null}),g?say({guard:true,on:['guard']}):say()]}
+  const look=()=>{const e=c.s.events.find(e=>['hit','soak','spring'].includes(e.type)&&e.by===0);const w=e?.type==='spring'||hit?.type==='spring'?f:t;if(e&&!hit){hit=e;from=[...w.x];at=c.s.time}if(hit)far=Math.max(far,Math.hypot(w.x[0]-from[0],w.x[2]-from[2]))}
+  return {script,c,secs,play(){for(let i=0;i<secs*120;i++){c.a.step(script(i));look();if(hit&&c.s.time-at>.3&&Math.hypot(...(hit.type==='spring'?f:t).v)<2)break}return {far,e:hit}}}
+}
+const RUNS=[0,20,40,60]
+for(const [name,o,most] of [['away, on your feet',{aim:'away'},8],['away, in the air',{aim:'away',fly:true},8],['up, on your feet',{},4],['up, in the air',{aim:'up',fly:true},4],['down, on your feet',{aim:'down'},6],['down, in the air',{aim:'down',fly:true},6]])test('a heavy blow out of a run sends them further than from a stand, and further the faster you came: '+name,()=>{
+  const l=RUNS.map(v=>run(v,o).play());for(const r of l)assert.equal(r.e?.type,'hit');const m=l.map(r=>r.far);for(let i=1;i<4;i++)assert.ok(m[i]>m[i-1]+most,`0, 20, 40, 60 m/s: ${m.map(x=>x.toFixed(1)).join(', ')} m`)
+})
+test('into a guard, and into a guard raised in the instant it lands, the run counts too',()=>{
+  const soak=RUNS.map(v=>run(v,{aim:'away',guard:'held'}).play()),back=RUNS.map(v=>run(v,{aim:'away',guard:'now'}).play());for(const r of soak)assert.equal(r.e?.type,'soak');for(const r of back)assert.equal(r.e?.type,'spring')
+  const a=soak.map(r=>r.e.moved.gives/400),b=back.map(r=>r.far);for(let i=1;i<4;i++){assert.ok(a[i]>a[i-1]+5,'m/s into the guard: '+a.map(x=>x.toFixed(1)));assert.ok(b[i]>b[i-1]+4,'m you are thrown back: '+b.map(x=>x.toFixed(1)))}
+})
+for(const [name,o,what,said] of [['a hit on the ground',{aim:'away'},'hit','hit'],['a hit in the air',{aim:'away',fly:true},'hit','hit'],['an uppercut',{},'hit','hit'],['a slam',{aim:'down'},'hit','hit'],['a soaked blow',{aim:'away',guard:'held'},'soak','soak'],['an answered blow',{aim:'away',guard:'now'},'spring','spring']])test('out of a run the books stay balanced, counted from outside: '+name,()=>{
+  for(const v of [20,60]){const r=run(v,o),l=counted(r.c,r.script,1.2,what,said);assert.equal(l.length,1,v+' m/s');const {before,after,e}=l[0];for(let k=0;k<3;k++)assert.ok(Math.abs(before[k]-after[k]-e.moved.held[k])<=1.5,`${v}: ${before} → ${after}, held ${e.moved.held}`);assert.ok(before[0]<400*v*.5,'your legs had stopped you')}
+})
+test('a run is spent once: the next blow from where you stand is a blow from a stand',()=>{
+  const c=scene({gap:14}),r=run(60,{aim:'away'},c),first=r.play();assert.ok(first.far>60);const [f,o]=c.s.f;f.x=[0,f.x[1],0];o.x=[3,f.x[1],0];for(const b of [f,o]){b.p=[0,0,0];b.v=[0,0,0];b.down=0;b.knock=null}go(c,1,()=>[say(),say()]);o.x=[f.x[0]+3,f.x[1],f.x[2]]
+  const e=go(c,1,press({jobs:['heavy'],aim:'away'})).find(e=>e.type==='hit'),s0=run(0,{aim:'away'}).play();assert.ok(Math.abs(e.moved.gives-s0.e.moved.gives)<s0.e.moved.gives*.03,`${e.moved.gives} and from a stand ${s0.e.moved.gives}`)
+})
+test('a run is not kept for ever: whoever stands and winds up for seconds hits from a stand',()=>{
+  const of=(v,n)=>{const c=scene({gap:3}),f=c.s.f[0];f.p=[400*v,0,0];f.v=[v,0,0];const l=go(c,(n+90)/120,i=>[say({jobs:i===0?['heavy']:[],aim:'away',on:i<n?['heavy']:[]}),say()]);return l.find(e=>e.type==='hit')?.moved.gives/400}
+  for(const [n,least,most] of [[40,25,60],[480,-1,4]]){const more=of(60,n)-of(0,n);assert.ok(more>least&&more<most,`${(n/120).toFixed(1)} s: ${more} m/s more than from a stand`)}
+})
