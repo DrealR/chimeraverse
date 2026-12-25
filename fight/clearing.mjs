@@ -33,9 +33,11 @@ float clearOf(vec3 p){float far=length(p),k=smoothstep(1.5,5.,far);if(uFlip>.5)r
 `
 // How much of the glass is wall right before the lens, nearer than the nearest of them: a part between 0 and 1. cam: {f,r,tx,ty}. solid: is there a block here.
 const SPOTS=[-.8,-.4,0,.4,.8]
+// The floor is no wall: a block seen from above, with nothing on it, does not count.
+export const TALL=2 // metres, one block of the city
 export function crowd(eye,{f,r,tx,ty},folk,solid){
   const u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]],most=min(REACH,...folk.map(p=>hypot(p[0]-eye[0],p[1]-eye[1],p[2]-eye[2])-WALL));let n=0
-  for(const a of SPOTS)for(const b of SPOTS){const d=f.map((v,k)=>v+r[k]*a*tx+u[k]*b*ty),l=hypot(...d);for(let s=.4;s<most;s+=.8)if(solid(eye.map((v,k)=>v+d[k]/l*s))){n++;break}}
+  for(const a of SPOTS)for(const b of SPOTS){const d=f.map((v,k)=>v+r[k]*a*tx+u[k]*b*ty),l=hypot(...d);for(let s=.4;s<most;s+=.8){const p=eye.map((v,k)=>v+d[k]/l*s);if(solid(p)){if(d[1]>=0||solid([p[0],p[1]+TALL,p[2]]))n++;break}}}
   return n/Math.pow(SPOTS.length,2)
 }
 // The window opens for that from a fifth of the glass on, and is as wide as it gets at a third.

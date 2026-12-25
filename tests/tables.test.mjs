@@ -17,11 +17,13 @@ const rules=[
   ['fight/gift-rattle',()=>import('../fight/gift-rattle/laws.mjs'),()=>import('../fight/gift-rattle/cases.mjs'),new URL('../fight/gift-rattle/src/lib.rt',import.meta.url)],
   ['fight/key',()=>import('../fight/key/laws.mjs'),()=>import('../fight/key/cases.mjs'),new URL('../fight/key/src/lib.rt',import.meta.url)],
   ['fight/pad-rattle',()=>import('../fight/pad-rattle/laws.mjs'),()=>import('../fight/pad-rattle/cases.mjs'),new URL('../fight/pad-rattle/src/lib.rt',import.meta.url)],
+  ['fight/people/ask-rattle',()=>import('../fight/people/ask-rattle/laws.mjs'),()=>import('../fight/people/ask-rattle/cases.mjs'),new URL('../fight/people/ask-rattle/src/lib.rt',import.meta.url)],
   ['fight/presence-rattle',()=>import('../fight/presence-rattle/laws.mjs'),()=>import('../fight/presence-rattle/cases.mjs'),new URL('../fight/presence-rattle/src/lib.rt',import.meta.url)],
   ['fight/press-rattle',()=>import('../fight/press-rattle/laws.mjs'),()=>import('../fight/press-rattle/cases.mjs'),new URL('../fight/press-rattle/src/lib.rt',import.meta.url)],
   ['fight/rattle',()=>import('../fight/rattle/laws.mjs'),()=>import('../fight/rattle/cases.mjs'),new URL('../fight/rattle/src/lib.rt',import.meta.url)],
   ['fight/thumb',()=>import('../fight/thumb/laws.mjs'),()=>import('../fight/thumb/cases.mjs'),new URL('../fight/thumb/src/lib.rt',import.meta.url)],
   ['fight/verge-rattle',()=>import('../fight/verge-rattle/laws.mjs'),()=>import('../fight/verge-rattle/cases.mjs'),new URL('../fight/verge-rattle/src/lib.rt',import.meta.url)],
+  ['fight/view-rattle',()=>import('../fight/view-rattle/laws.mjs'),()=>import('../fight/view-rattle/cases.mjs'),new URL('../fight/view-rattle/src/lib.rt',import.meta.url)],
   ['fight/wake-rattle',()=>import('../fight/wake-rattle/laws.mjs'),()=>import('../fight/wake-rattle/cases.mjs'),new URL('../fight/wake-rattle/src/lib.rt',import.meta.url)],
   ['matter/matter-rattle',()=>import('../matter/matter-rattle/laws.mjs'),()=>import('../matter/matter-rattle/cases.mjs'),new URL('../matter/matter-rattle/src/lib.rt',import.meta.url)],
   ['matter/shard-rattle',()=>import('../matter/shard-rattle/laws.mjs'),()=>import('../matter/shard-rattle/cases.mjs'),new URL('../matter/shard-rattle/src/lib.rt',import.meta.url)]

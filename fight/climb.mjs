@@ -22,6 +22,7 @@ import {legsOf} from './liftoff.mjs' // the push off, and the ground's answer
 import {letsDown,busyIn} from './run.land.mjs' // back on your feet
 import {lapsOf} from './laps.mjs' // round the world on your own legs or wings
 import {pullOf} from './pull.mjs' // every world pulls
+import {place,beside} from './firstview.mjs' // where there is room to begin, and somebody in the picture
 import {layersOf} from './layers.over.mjs' // inside a world or outside it, each body for itself
 import {coherence_hit,form_state,attention_restore} from '../extras/coherence-laws.mjs'
 const {hypot,floor,max,min,abs,sqrt,exp,sin,cos,atan2,PI,sign,round}=Math
@@ -81,9 +82,10 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
     const put=i=>mid(i,land.at[i]),flat=(p,q)=>hypot(p[0]-q[0],p[2]-q[2]),ways=[...Array(32).keys()].map(k=>k*PI/16)
     // Law of the start: on a quay near the middle, with a long way to run in front of you and somebody in sight.
     let best=null;for(const i of all){const p=put(i),l=hypot(p[0]+17,p[2]);if(l>75)continue;let long=0;for(const a of ways)long=max(long,land.run(i,a));const score=min(long,56)-l*.35;if(!best||score>best.score)best={i,score}}
+    const clear=place({dry:land.dry,at:land.at,X,Z,cell:CELL,put,solid,within:p=>hypot(p[0],p[2])<60});if(clear)best=clear // a town with a square: you begin there
     if(best){
       const a=best.i,f=land.flood(a),sees=(i,k)=>{const p=put(i),q=put(k),d=sub(q,p),l=len(d);for(let t=1;t<l;t++)if(solid(add(p,d,t/l)))return false;return true}
-      const b=all.filter(i=>f.d[i]>8&&flat(put(i),put(a))<46&&flat(put(i),put(a))>18&&sees(a,i)).sort((p,q)=>abs(flat(put(p),put(a))-32)-abs(flat(put(q),put(a))-32)||p-q)[0]??f.q.find(i=>f.d[i]>11)??a
+      const b=all.filter(i=>f.d[i]>8&&flat(put(i),put(a))<46&&flat(put(i),put(a))>18&&sees(a,i)).sort((p,q)=>(clear?beside(put(a),clear.a,put(p))-beside(put(a),clear.a,put(q)):abs(flat(put(p),put(a))-32)-abs(flat(put(q),put(a))-32))||p-q)[0]??f.q.find(i=>f.d[i]>11)??a
       nest=[put(a),put(b)];walks=all.filter(i=>f.d[i]>=0&&f.d[i]<70)
       // The trail: a line of light along the longest straight run, then along the longest from its end.
       const leg=(from,at,not)=>{let w=null;for(const q of ways){if(not!==null&&cos(q-not)<-.5)continue;const l=land.run(from,q);if(!w||l>w.l)w={q,l}}let end=from;for(const m of at)if(m/CELL<=w.l){end=land.cell(from,w.q,m/CELL);spots.push(put(end))}return {end,q:w.q}}
@@ -93,7 +95,7 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
     for(let t=0;t<900&&spots.length<14&&walks?.length;t++){const p=put(walks[floor(r()*walks.length)]);if(far(p))spots.push(p)}
     for(let t=0;t<4000&&spots.length<T.total;t++){const i=2+floor(r()*(X-4))+(2+floor(r()*(Z-4)))*X;if(land.roof[i]>=6){const p=mid(i,land.roof[i]);if(far(p)||t>2500)spots.push(p)}}
     for(let k=0;spots.length<T.total;k++)spots.push([cos(k)*40,12+k,sin(k)*40])
-    s.f.forEach((f,i)=>{f.x=[...nest[i]];f.home=[...nest[i]];f.face=unit([nest[1-i][0]-nest[i][0],0,nest[1-i][2]-nest[i][2]])})
+    s.f.forEach((f,i)=>{f.x=[...nest[i]];f.home=[...nest[i]];f.face=i===0&&clear?[sin(clear.a),0,-cos(clear.a)]:unit([nest[1-i][0]-nest[i][0],0,nest[1-i][2]-nest[i][2]])})
   };if(land)lays()
   const loose=x=>({id:ids++,x:[...x],v:[0,0,0],age:0,to:-1,rest:true})
   const settle=n=>{S.loose=[];for(let k=0;k<n;k++)S.loose.push(loose(sky?[0,70,0]:spots[k%spots.length]))}
@@ -120,7 +122,7 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
     else{S.atoms=[T.start,T.start];for(const f of s.f){wield(f,false);S.wings[f.i]=sky;G[f.i].fly=sky}settle(T.total-2*T.start)}
   }
   // --- calm and fight
-  function start(by,why){if(both())return;if(why!=='blow')comes(1-by,by);S.mood='fight';S.since=s.time;S.asks=false;S.leaving=0;s.f.forEach((f,i)=>{f.target=1-i;G[i].flee=0;G[i].next=s.time+.7;G[i].path=null});say('bout',s.f[by].x,{by,to:1-by,why})}
+  function start(by,why){if(both())return;if(why!=='blow')comes(1-by,by);S.mood='fight';S.since=s.time;S.asks=false;S.leaving=0;s.f.forEach((f,i)=>{f.target=1-i;G[i].flee=0;G[i].next=s.time+1.1;G[i].path=null});say('bout',s.f[by].x,{by,to:1-by,why})}
   // Called out from the other end of the sky, they step out of the light beside you, up there if you are up there.
   function comes(o,to){
     const f=s.f[to],q=s.f[o],d=sub(q.x,f.x),l=len(d);if(sky||l<T.comes||!G[to].fly&&l<T.gone||q.hold||q.heldBy.length)return
@@ -161,7 +163,7 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
     const f=s.f[i],g=G[i],o=past[0]?.[1-i]??s.f[1-i],now=s.f[1-i],d=sub(o.x,f.x),flat=hypot(d[0],d[2]),n=[d[0]/max(flat,.1),0,d[2]/max(flat,.1)],side=[-n[2],0,n[0]],out={...still,move:[0,0,0]}
     if(f.hold||f.heldBy.length||f.seam)return u
     const K=rival.keen(g.gave,g.took,mild_(s,i)) // how much it wants it now
-    if(now.down>0||s.time<S.since+.7){out.move=flat<9?n.map((v,k)=>-v*.4+side[k]*g.side*.5):[0,0,0];g.next=max(g.next,s.time+.55);return out} // it lets you get up
+    if(now.down>0||s.time<S.since+1.1){out.move=flat<9?n.map((v,k)=>-v*.4+side[k]*g.side*.5):[0,0,0];g.next=max(g.next,s.time+.55);return out} // it lets you get up
     if(s.time<g.guard){out.guard=true;return out}
     const q=f.fist,theirs=now.fist
     if(q.reel>0||q.move){g.plan=q.reel>0?0:g.plan;if(q.hit&&g.plan>0&&!q.next){g.plan--;out.stroke=g.up&&!g.plan?cuts[2]:cuts[0];g.next=s.time+rival.rest(K,r())}if(q.reel>0)g.next=min(g.next,s.time+q.reel+rival.answer(K));return out}

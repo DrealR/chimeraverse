@@ -12,7 +12,7 @@ test('the page stays awake while the picture is made, and nothing moves or shows
   const page=openPage({byHand:true}),card=slow(page,20);let there=false;const opening=import('./play.mjs?slow').then(()=>there=true)
   const frames=await until(()=>there,page,()=>{assert.equal(globalThis.chimera,undefined);assert.equal(page.seen.draws+page.seen.shells,0);assert.notEqual(page.get('pinsay').textContent,'Hold the pin');if(card.looks<=20)assert.equal(card.links,0)})
   await opening;assert.ok(frames>=20,'frames '+frames);assert.equal(page.seen.draws,0,'open, but no frame has come yet');assert.equal(page.get('pinsay').textContent,'Hold the pin')
-  page.turn();assert.ok(page.seen.draws>0,'the first frame is a whole one');assert.deepEqual(globalThis.chimera.view.flesh.list.map(p=>p.kind),['aster','oro'],'both fighters are in it');page.close()
+  page.turn();assert.ok(page.seen.draws>0,'the first frame is a whole one');assert.deepEqual(globalThis.chimera.view.flesh.list.filter(p=>!p.slight).map(p=>p.kind),['aster','oro'],'both fighters are in it');page.close()
 })
 test('the two bodies are made in the loading frames too, a piece at a time, and the first picture makes nothing',async()=>{
   const page=openPage({byHand:true}),{gl}=page,put=gl.bufferData;globalThis.Worker=class{postMessage(){}terminate(){}} // a helper that has not answered yet

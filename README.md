@@ -35,6 +35,7 @@ The front door can also be played with one button: any key, a tap, or any button
 - **Leave a late you behind.** Throw a slow place first, so that you have seconds to spend. Then hold L: somebody made of light goes where you went and strikes where you struck, one, three or ten seconds later, depending on how long you hold. Tap L and you go to it.
 - **Look at who you mean.** Two thin arcs show who your next blow, beam, grab or throw is for. R3 or 9 locks on.
 - **Stop one thing.** Press K. On a controller hold L2 and press ← or → to reach these powers.
+- **Walk up to somebody.** Press T beside anybody, or the touchpad on a controller, and talk. Pick one of three answers or type what you want: "fight me", "2v2", "come with me", "goodbye". They can say no.
 - **Walk down a street.** People live there. They look up, run, talk, and some remember what they saw you do. A few of them tell you what was being built when this copy was made. What you tell them stays in your browser.
 - **Make a town from words.** Press Options and pick *Make a world from a post*. Paste some words, press the button and stand in the town they become. A question bends its street into a question mark, a joke gets a statue. Nothing you paste leaves the page. Three small worlds are there already: *Your Earth* from Reemy's own public posts, *Mo's Moon*, where a line you write grows as a draft that is posted nowhere, and *Joke Hill*.
 - **Practise.** Press Options and pick *Every move* to see them all on one page. Pick *Test the controller* to try them one by one. After that comes a free practice with every power, eleven combos to find and a speed you choose.
@@ -70,7 +71,9 @@ The front door can also be played with one button: any key, a tap, or any button
 | Fly to another world | O | Options, then *Next world* |
 | Back five seconds | Backspace | Create |
 | Pause | Esc | Options |
-| Talk, sound, announcer, chalk view | T, M, 0, P | touchpad for the chat |
+| Talk to whoever is beside you, or open the chat | T | touchpad |
+| Looking glass: two, four, eight times closer, then away | ] | hold L1, click the right stick |
+| Sound, announcer, chalk view | M, 0, P | |
 
 Your own gift is the move that belongs to the one you are. In *Side by side*, Tab moves you to the next body. The names are those of a PlayStation controller. On others, A B X Y sit where ✕ ○ □ △ sit.
 

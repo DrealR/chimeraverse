@@ -263,9 +263,9 @@ did-house||That was my wall. The kettle is fine.
 did-house||My house had one more wall before you came.
 more-house||My wall again. I will build the next one softer.
 heard-house||{who} is still sweeping because of you.
-did-ring||You broke the ring round the harbour. We jump now.
-more-ring||The ring again. I had just learned to jump it.
-heard-ring||{who} saw you break the ring round the harbour.
+did-ring||You broke the edge of the square. We jump now.
+more-ring||The square again. I had just learned to jump the gap.
+heard-ring||{who} saw you break the edge of the square.
 did-stood||That light was coming for our town. You stood in it.
 did-stood||Behind you were all our roofs. You were in between.
 more-stood||{n} times you stood in front of us. I count.

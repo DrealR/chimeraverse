@@ -86,7 +86,7 @@ export function makeFree({get,doc=document,body=doc.body,who,me,rival,touch=fals
     if(hypot(...o.move)>.2||o.stroke||names?.length)moved=true
     // On a controller two arrows, held: down calls all your powers, right calls the other one out or ends the fight. Nobody else needs them here.
     // Pressed short they are the call for light and becoming one, as everywhere (callpad.mjs).
-    if(P){const arrow=o.act==='ask'||o.act==='join'?o.act:null,q=arrows(long[f.i],{arrow,time:clock,all:S.atoms[f.i]>=TABLE.most&&S.wings[f.i],calling:!!f.call,busy:!!(o.stroke||o.power||o.guard||o.act&&!arrow||o.jobs?.length),push:hypot(...o.move)>.2});long[f.i]=q.memory;if(q.press)press(q.press);if(arrow||q.act)o.act=q.act}
+    if(P){const arrow=o.act==='ask'||o.act==='join'?o.act:null,q=arrows(long[f.i],{arrow,time:clock,all:S.atoms[f.i]>=TABLE.most&&S.wings[f.i],calling:!!f.call,busy:!!(o.stroke||o.power||o.guard||o.act&&!arrow||o.jobs?.some(k=>k!=='ask'&&k!=='join')),push:hypot(...o.move)>.2});long[f.i]=q.memory;if(q.press)press(q.press);if(arrow||q.act)o.act=q.act}
     // One button for every blow (a controller's trigger) means the next blow of the chain. With up held, or just off the ground, the launcher.
     if(o.stroke&&!S.blade[f.i]&&(cuts.includes(o.stroke)))o.stroke=o.move[1]>.3||clock-jumped<.3?UP:o.move[1]<-.3?DOWN:TAP
     if(o.move[1]>.3)jumped=clock

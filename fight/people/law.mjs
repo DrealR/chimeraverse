@@ -10,9 +10,10 @@ import {LINES,pick} from './lines.mjs'
 import {fade,pass,shock,grow} from './feel.mjs'
 import {makeKnows,LONG} from './knows.mjs'
 import {makeWork} from './jobs.mjs'
+import {makeAsk} from './ask.mjs'
 const {floor,hypot,min,max,abs,sqrt,atan2,sin,cos,PI,round}=Math
 export const CELL=2,EVERY=12,DT=.1,AIR=343,COUNT=56   // m, law steps between two of theirs, s, m/s, people in a town
-export const WALK=1.7,RUN=6.4,JUMP=9.5                 // m/s
+export const WALK=1.7,RUN=6.4,JUMP=9.5,STROLL=20       // m/s. STROLL: you walk at about 16, and up to here it is a walk
 export const FULL=4e7,HOME=150,WAITS=60                // J in a full body; m from the town where somebody who went round the world is seen coming; s the street waits for them
 // What they do all day. Old ones have a stick and like to sit. Fishers stand at the water.
 export const FISHES=2,STICK=3,BASKET=4,BAG=5
@@ -109,18 +110,21 @@ export function makeFolk({town,seed=1,count=COUNT}){
   const tell=(p,text,to=-1)=>{const k=S.said.findIndex(q=>q.who===p.i);if(k>=0)S.said.splice(k,1);else if(S.said.length>=6)S.said.shift();S.count++;S.said.push({who:p.i,k:1000+S.count,text,to,t:S.time,long:1,lasts:min(14,3.2+text.length/15)});S.quiet=S.time;p.hush=S.time+4;S.words++;return true}
   const W=makeWork({S,g,seed,hash,street,cell,midX,midZ,stand,way,isle,wide,roomy,see,turn,act,go,follow:(p,v)=>follow(p,v),spend:()=>budget>0&&budget-->0,tell})
   const K=makeKnows({S,g,seed,hash,street,cell,midX,midZ,stand,way,isle,say,see,turn,act,follow:(p,v)=>follow(p,v),spend:()=>budget>0&&budget-->0,jog:4.2,work:W,tell})
+  const Q=makeAsk({S,g,seed,hash,street,cell,midX,midZ,stand,way,isle,see,turn,act,go,follow:(p,v)=>follow(p,v),spend:()=>budget>0&&budget-->0,tell,work:W})
   const folk={S,town,houses,spots,street,cell,midX,midZ,stand,way,where,say,
     // Who else is here: the sisters on their roofs, in metres. The page says it, and it is part of S from then on.
     beside(list){S.sisters=list.map(q=>[round(q[0]),round(q[1]),round(q[2])])},
     // The people who are really building this (jobs.mjs). The page brings the list, and says who stands beside whom.
     jobs:W.set,near:W.near,talk:W.talk,work:W.list,
+    // What you ask of somebody: a friendly fight, the way to a place, who is here (ask.mjs).
+    ask:Q,
     // Which bodies belong to people who play: only what those did is told to them.
     guests(list){S.guests=list.filter(i=>i>=0&&i<4)},
     // Once after every step of the fight. s is the fight's own state and is only read.
     tick(s){
       if(s.aloft)return
       if(s.time<S.time-1)anew(s.time-S.time)
-      for(const e of s.events??[]){const k=SIGNS[e.type];K.hear(e,s);if(Number.isInteger(e.by)&&e.by>=0&&(k?.loud>=100||e.type==='break'))S.by=e.by
+      for(const e of s.events??[]){const k=SIGNS[e.type];K.hear(e,s);Q.event(e,s);if(Number.isInteger(e.by)&&e.by>=0&&(k?.loud>=100||e.type==='break'))S.by=e.by
         if(!k||!e.at)continue;const same=S.signs.find(q=>q.kind===e.type&&s.time-q.t<.4&&far(q.at,e.at)<18);if(same)continue
         const big=e.energy>0?min(1.35,.55+.1*Math.log10(1+e.energy/1e5)*2.4):1;S.signs.push({kind:e.type,at:[e.at[0],e.at[1],e.at[2]],t:s.time,loud:min(255,round(k.loud*big)),by:Number.isInteger(e.by)?e.by:-1,to:Number.isInteger(e.to)?e.to:-1,fresh:true})
         if(e.type==='win')S.after=s.time}
@@ -135,7 +139,7 @@ export function makeFolk({town,seed=1,count=COUNT}){
       if(++S.n%EVERY)return;S.time=s.time;step(s);S.then=S.time
     }}
   // Another fight begins, and its clock with it. They stay who they are and know what they know.
-  function anew(d){for(const p of people)for(const k of ['since','shy','out','wait','hush'])p[k]+=d;for(const k of ['quiet','after','lit','then','next','told'])S[k]+=d;for(const q of S.deeds)q.t+=d;S.time+=d;S.signs=[];S.said=[];S.round=[];for(const w of S.work)w.off+=d;S.bad=S.glad=S.visit=S.wish=S.talk=null}
+  function anew(d){for(const p of people)for(const k of ['since','shy','out','wait','hush'])p[k]+=d;for(const k of ['quiet','after','lit','then','next','told'])S[k]+=d;for(const q of S.deeds)q.t+=d;S.time+=d;S.signs=[];S.said=[];S.round=[];for(const w of S.work)w.off+=d;S.bad=S.glad=S.visit=S.wish=S.talk=null;Q.anew()}
   function step(s){
     const t=S.time,was=S.then;budget=2;S.said=S.said.filter(q=>t-q.t<(q.lasts??(q.long?LONG:2.6)))
     // Houses: one of them is counted in each step.
@@ -146,7 +150,7 @@ export function makeFolk({town,seed=1,count=COUNT}){
     // The worst place just now is what everybody runs from.
     if(S.bad&&t-S.bad.t>3.2)S.bad=null;for(const q of S.signs)if(q.fresh&&q.loud>=100&&q.at[1]<46&&(!S.bad||q.loud>=S.bad.loud*.8||t-S.bad.t>1.2))S.bad={at:q.at,t:q.t,loud:q.loud}
     const bodies=(s.f??[]).filter(f=>!(f.within>=0)),stones=[],L=s.loose;S.at=bodies.map(f=>[f.x[0],f.x[1],f.x[2]]);if(L)for(let n=0,k=0;n<L.n&&k<220;n+=max(1,floor(L.n/220))){k++;if(L.x[n*3+1]<16)stones.push(n)}
-    K.step(s,bodies,t);W.step(bodies,S.signs,t);let shout=null
+    K.step(s,bodies,t);W.step(bodies,S.signs,t);Q.step(s,bodies,t);let shout=null
     for(const p of people){
       p.ox=p.x;p.oy=p.y;p.oz=p.z;p.look=max(0,p.look-3);p.speed=0
       // --- what they notice
@@ -172,12 +176,14 @@ export function makeFolk({town,seed=1,count=COUNT}){
       // --- the ground. Where it is gone they are pulled to the nearest place that still stands. Where there is none, somebody took them inside.
       let c=cell(p.x,p.z);if(!street(c)){const n=stand(c,5);if(n<0){p.inside=true;p.out=t+7;act(p,'inside');continue}const [x,z]=at_(p,n);p.path=[];act(p,'pulled');const d=hypot(x-p.x,z-p.z);go(p,x,z,max(JUMP,d*4));if(!street(cell(p.x,p.z))){p.x=x;p.z=z}p.y=street(cell(p.x,p.z))*CELL;p.fear=grow(p.fear,60);continue}
       // --- something comes right at them: out of its way
-      let nx=0,nz=0,close=1e9;for(const f of bodies){const d=hypot(f.x[0]-p.x,f.x[1]-p.y-1,f.x[2]-p.z);if(d<6.5&&d<close&&hypot(...(f.v??[0,0,0]))>9){close=d;nx=p.x-f.x[0];nz=p.z-f.x[2]}}
-      for(const n of stones){const x=L.x[n*3],y=L.x[n*3+1],z=L.x[n*3+2],d=hypot(x-p.x,(y-p.y-1)*.5,z-p.z);if(d<4&&d<close&&hypot(L.v[n*3],L.v[n*3+1],L.v[n*3+2])>4){close=d;nx=p.x-x;nz=p.z-z}}
-      if(close<1e9){const l=hypot(nx,nz)||1;let best=-1,most=-1e9;for(const n of near(c)){const k=(midX(n)-p.x)*nx/l+(midZ(n)-p.z)*nz/l;if(k>most){most=k;best=n}}p.fear=grow(p.fear,W.has(p.i)?5:40);p.path=[];if(best>=0&&most>0){const [x,z]=at_(p,best);go(p,x,z,JUMP)}act(p,'duck');p.y+=(street(cell(p.x,p.z))*CELL-p.y)*.7;if(hash(p.i,S.n,seed)<.05)say(p,'duck');continue}
+      // Whoever only walks here in peace frightens nobody. They step aside when you would walk into them.
+      let nx=0,nz=0,close=1e9,aside=false;if(!Q.fights(p.i))for(const f of bodies){const d=hypot(f.x[0]-p.x,f.x[1]-p.y-1,f.x[2]-p.z),v=f.v??[0,0,0];if(d>=6.5||d>=close||hypot(...v)<=9)continue;const walks=S.calm&&abs(f.x[1]-2-p.y)<1.4&&abs(v[1])<4&&hypot(v[0],v[2])<=STROLL;if(walks&&(d>3.4||(p.x-f.x[0])*v[0]+(p.z-f.x[2])*v[2]<0||Q.busy(p.i)))continue;close=d;aside=walks;nx=p.x-f.x[0];nz=p.z-f.x[2]}
+      for(const n of stones){const x=L.x[n*3],y=L.x[n*3+1],z=L.x[n*3+2],d=hypot(x-p.x,(y-p.y-1)*.5,z-p.z);if(d<4&&d<close&&hypot(L.v[n*3],L.v[n*3+1],L.v[n*3+2])>4){close=d;aside=false;nx=p.x-x;nz=p.z-z}}
+      if(close<1e9){const l=hypot(nx,nz)||1;let best=-1,most=-1e9;for(const n of near(c)){const k=(midX(n)-p.x)*nx/l+(midZ(n)-p.z)*nz/l;if(k>most){most=k;best=n}}if(!aside)p.fear=grow(p.fear,W.has(p.i)?5:40);p.path=[];if(best>=0&&most>0){const [x,z]=at_(p,best);go(p,x,z,aside?RUN:JUMP)}act(p,aside?'slip':'duck');p.y+=(street(cell(p.x,p.z))*CELL-p.y)*.7;if(!aside&&hash(p.i,S.n,seed)<.05)say(p,'duck');continue}
       // --- and what they do about it
       const bad=S.bad?flat(p,S.bad.at):1e9,frightened=p.mood===3,fast=p.act==='run'
       if(S.rescue===p.i)fetch(p,t)
+      else if(!frightened&&Q.busy(p.i)&&Q.mine(p,t)){} // whoever is asked something, leads the way or is in a friendly fight does that and nothing else
       else if(p.mood===2&&!fast){act(p,'flinch');turn(p,atan2(p.lx-p.x,p.lz-p.z),1.2)}
       else if(frightened){
         const frozen=p.kind===FREEZES&&(p.act==='freeze'?t-p.since<3.4+2*hash(p.i,5,seed):!fast)
@@ -188,7 +194,7 @@ export function makeFolk({town,seed=1,count=COUNT}){
         else{act(p,'run');flee(p,p.kind!==WATCHES);if(!p.inside&&hash(p.i,S.n,seed)<.02)say(p,'run')}
       }
       else if(fast&&t-p.since<2.2&&bad<40){flee(p,p.kind!==WATCHES)}
-      else if(K.mine(p,t,bodies)||W.mine(p,t,bodies)){}
+      else if(K.mine(p,t,bodies)||W.mine(p,t,bodies)||Q.mine(p,t)){}
       else if(S.glad&&welcome(p,t,bodies)){}
       else if(p.mood===4){act(p,hash(p.i,floor(t/2.2),seed)<.45?'cheer':'point');turn(p,atan2(p.lx-p.x,p.lz-p.z),.5);if(hash(p.i,S.n,seed)<.012)say(p,'brave')}
       else if(p.mood===1&&p.look>20){const h=hash(p.i,floor(t/2.4),seed);act(p,h<.38?'point':'look');turn(p,atan2(p.lx-p.x,p.lz-p.z),.4)}

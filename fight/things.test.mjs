@@ -33,7 +33,7 @@ test('a throw is led: whatever speed the thing has already, it goes to where the
   assert.equal(lead([500,0,0],[0,0,0],[0,0,0],20),null);assert.equal(lead([10,0,0],[0,0,0],[0,0,0],0),null);assert.equal(lead([10,0,0],[0,0,0],[0,0,0],NaN),null)
 })
 test('a bus that meets somebody knocks them down and costs plates',()=>{
-  const a=town(),s=a.s,t=beside(a,'bus'),[f,o]=s.f;a.step([{...still,grab:true},still]);for(let n=0;n<110;n++)a.step([{move:[0,1,0],boost:true},still]);assert.ok(f.hold,'dropped');o.x=[f.x[0]+34,f.x[1]+4,f.x[2]];o.v=[0,0,0];o.p=[0,0,0];const had=o.armour.cells.reduce((n,c)=>n+(c>0),0);a.step([{...still,throw:true},still]);let hit=null;for(let n=0;n<240&&!hit;n++){a.step([still,still]);hit=s.events.find(e=>e.type==='slam'&&e.to===1)}
+  const a=town(),s=a.s,t=beside(a,'bus'),[f,o]=s.f;a.step([{...still,grab:true},still]);for(let n=0;n<110;n++)a.step([{move:[0,1,0],boost:true},still]);assert.ok(f.hold,'dropped');const free=([p,q])=>{for(let l=8;l<44;l+=2)for(let u=-2;u<8;u+=2)for(let w=-4;w<6;w+=2)if(s.grid.get(Math.floor((f.x[0]+p*l-q*w)/2+72),Math.floor((f.x[1]+u)/2),Math.floor((f.x[2]+q*l+p*w)/2+72)))return false;return true},to=[...Array(16).keys()].map(k=>[Math.cos(k/8*Math.PI),Math.sin(k/8*Math.PI)]).find(free);assert.ok(to,'houses on every side');o.x=[f.x[0]+34*to[0],f.x[1]+4,f.x[2]+34*to[1]];o.v=[0,0,0];o.p=[0,0,0];const had=o.armour.cells.reduce((n,c)=>n+(c>0),0);a.step([{...still,throw:true},still]);let hit=null;for(let n=0;n<240&&!hit;n++){a.step([still,still]);hit=s.events.find(e=>e.type==='slam'&&e.to===1)}
   assert.ok(hit,'it went by');assert.ok(o.armour.cells.reduce((n,c)=>n+(c>0),0)<had)
 })
 test('what is broken loose can be picked up too, and nothing has to be torn for it',()=>{

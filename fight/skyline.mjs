@@ -15,6 +15,7 @@ import {worlds} from './voyage.mjs'
 import {CELL,X,Y,Z,paints} from './city.mjs'
 const {floor,abs,max,min,sqrt,round}=Math,P=paints
 import {lively} from './people/on.mjs'
+import {paving,SQUARE} from './square.mjs' // flat ground in the middle
 export const DAY=480,EYE=4,REACH=232 // seconds in a day, metres to the eye of someone on a boat, metres no fighter gets past
 const toward=(x,z)=>{const l=sqrt(x*x+z*z);return Object.freeze([x/l,z/l])}
 
@@ -116,6 +117,7 @@ export function near(key,seed=1){
   // Streets: a canal with a quay on each side, and bridges low enough to see over.
   const deck=key==='lantern'?P.cedarDark:P.pier,rail=key==='lantern'?P.lantern:key==='bell'?P.bell:P.bronze
   for(let z=0;z<Z;z++)for(let x=0;x<X;x++){const u=x+.5-mx,v=z+.5-mz,d=u*u+v*v
+    if(d<30*30&&!g.get(x,0,z)){const f=paving(key,u,v,landmarks[key],seed);if(f)g.set(x,0,z,f)}
     if(d>13.2*13.2&&d<15*15&&!g.get(x,0,z)&&hash(floor(u/4),floor(v/4),seed)<.72)g.set(x,0,z,P.pier) // low steps ring the open water
     for(const m of landmarks[key]){const [a,c]=m.toward,s=u*a+v*c,o=abs(u*c-v*a);if(s<20||s>70)continue
       if(o>=m.open-3&&o<m.open+2.5&&!g.get(x,0,z))g.set(x,0,z,deck)
@@ -148,7 +150,7 @@ export function near(key,seed=1){
   const taken=new Set();for(const [j,job] of jobs.entries())for(const [n,spot] of job.crew.entries())for(const half of [0,.5]){
     let best=-1,near_=1e18;for(let i=0;i<homes.length;i++){if(taken.has(i))continue;const q=homes[i].cells[0],x=(q%X+.5-mx)*CELL-job.at[0],z=(floor(q/X)%Z+.5-mz)*CELL-job.at[2],y=floor(q/(X*Z))*CELL,d=x*x+z*z+y*y;if(d<near_){near_=d;best=i}}
     let from=hash(j,n,seed+5)+half;from-=floor(from);taken.add(best);spot.push(best);homes[best].who={from,out:.5,bed:.64,sleep:.25}}
-  tend(g,homes,0)
+  tend(g,homes,0);g.free=SQUARE.free // cells round the middle where nothing is parked: that is where people run
   return {key,seed,grid:g,homes,jobs,cords}
 }
 

@@ -6,8 +6,8 @@
 const {sin,cos,sqrt,min,max,abs,hypot,PI,exp,atan2}=Math
 export const PARTS=23,TINTS=7,WIDE=PARTS*2+3+TINTS // texels in one row: two for each piece, then side, head side, seven colours, and one of facts
 // 0 chest 1 coat 2 neck 3 head 4 hair 5 hat 6-7 upper arms 8-9 lower arms 10-11 hands 12-13 thighs 14-15 shins 16-17 shoes 18-20 scarf 21-22 what they carry
-//             lean crouch  right arm: forward, out, elbow    left arm          head up  hop  sit
-const S=(lean,crouch,ra,rb,re,la,lb,le,up=0,hop=0,sit=0)=>[lean,crouch,ra,rb,re,la,lb,le,up,hop,sit]
+//             lean crouch  right arm: forward, out, elbow    left arm          head up  hop  sit  right leg up
+const S=(lean,crouch,ra,rb,re,la,lb,le,up=0,hop=0,sit=0,leg=0)=>[lean,crouch,ra,rb,re,la,lb,le,up,hop,sit,leg]
 export const ACTS=Object.freeze({
   stand:S(.02,0,.06,.14,.22,.04,.14,.26),walk:S(.05,0,0,.13,.30,0,.13,.30),talk:S(.03,0,.75,.18,1.25,.10,.14,.5),look:S(-.05,0,.1,.16,.3,.1,.16,.3,.2),peek:S(.22,.12,.7,.2,1.3,.2,.2,.7,.1),
   point:S(-.04,0,1.6,.04,.04,.12,.2,.5,.2),flinch:S(-.16,.22,1.15,.42,1.6,1.0,.42,1.7),freeze:S(-.05,.07,.98,-.08,2.15,.95,-.08,2.2,.25),crouch:S(.42,.74,2.1,.25,1.75,2.0,.25,1.8,.35),duck:S(.55,.9,2.5,.2,1.9,2.4,.2,1.9,-.2),
@@ -16,18 +16,22 @@ export const ACTS=Object.freeze({
   sit:S(-.10,0,.62,.10,.75,.66,.12,.70,.05,0,1),fish:S(.02,.02,.85,.0,.55,.75,-.16,.75,-.08),carry:S(-.03,0,.35,.10,1.35,.35,.10,1.35),play:S(.18,.05,1.9,.55,.35,1.8,.55,.35,.15,1),hold:S(.10,.05,1.25,.30,.35,1.2,.30,.4,.1),inside:S(.02,0,.06,.14,.22,.04,.14,.26),
   float:S(-.10,.05,2.70,.35,.30,.95,1.05,.35,.35),cling:S(.20,0,1.45,-.20,.45,1.45,-.20,.45,.05,0,.62),
   // at work: winding light, holding the rod, tuning, shaping something small, hanging something up, picking their light up again, and proud of it
-  wind:S(.05,0,1.30,.06,.45,.95,.14,.95,.02),rod:S(.10,.03,1.05,-.06,.60,1.10,-.12,.62,-.12),tune:S(.10,.01,1.30,.04,.55,1.15,.06,.70,.02),craft:S(.22,.08,1.10,.00,.70,1.05,.00,.75,-.10),reach:S(-.05,0,2.35,.06,.25,2.20,.10,.35,.30),gather:S(.55,.62,.95,.22,.45,.95,.22,.45,-.25),proud:S(-.07,0,.30,.42,1.75,-.05,.20,.30,.10)
+  wind:S(.05,0,1.30,.06,.45,.95,.14,.95,.02),rod:S(.10,.03,1.05,-.06,.60,1.10,-.12,.62,-.12),tune:S(.10,.01,1.30,.04,.55,1.15,.06,.70,.02),craft:S(.22,.08,1.10,.00,.70,1.05,.00,.75,-.10),reach:S(-.05,0,2.35,.06,.25,2.20,.10,.35,.30),gather:S(.55,.62,.95,.22,.45,.95,.22,.45,-.25),proud:S(-.07,0,.30,.42,1.75,-.05,.20,.30,.10),
+  // a friendly fight: hands up, drawing back, straight, round, a kick, caught, a bow before and after, and a step aside
+  guard:S(.10,.16,1.15,.10,1.95,1.00,.12,2.00,.05),windup:S(-.10,.14,.35,.35,2.10,1.05,.10,1.70),jab:S(.26,.10,1.62,.00,.06,.90,.14,2.00),hook:S(.18,.12,1.50,.75,1.15,.95,.12,2.00),kick:S(-.24,.05,.70,.35,1.50,1.05,.20,1.80,.05,0,0,1),
+  reel:S(-.30,.12,.90,.50,.60,.80,.55,.70,.30),bow:S(.62,.02,.10,.10,.20,.10,.10,.20,-.20),slip:S(.20,.34,1.10,.12,1.90,1.00,.14,1.95)
   // float: out in the water with one arm up; cling: on somebody's back
 })
 // How fast their hands go at work, and how far the right and the left one.
 const BUSY={wind:[2.1,.42,.06],rod:[1.1,.05,.05],tune:[5.2,.10,-.10],craft:[2.7,.18,-.16],reach:[1.5,.16,-.12],gather:[3,.16,.16]}
 export const REST=Object.freeze([...ACTS.stand])
-// Toward what they do now. 0.12 s for a fright, a quarter of a second for the rest.
-export function ease(q,act,dt){const to=ACTS[act]??ACTS.stand,k=1-exp(-dt/(act==='duck'||act==='flinch'||act==='pulled'?.07:.16));for(let i=0;i<q.length;i++)q[i]+=(to[i]-q[i])*k;return q}
+// Toward what they do now. 0.12 s for a fright, a tenth for a blow, a quarter of a second for the rest.
+const QUICK={duck:.07,flinch:.07,pulled:.07,jab:.045,hook:.05,kick:.055,reel:.05,windup:.10,slip:.08,guard:.10}
+export function ease(q,act,dt){const to=ACTS[act]??ACTS.stand,k=1-exp(-dt/(QUICK[act]??.16));for(let i=0;i<q.length;i++)q[i]+=(to[i]-q[i])*k;return q}
 
-// me: {x,y,z,face,tall,small,gait,speed,q (the ten numbers),act,seed,style,aim:[up,side],wind:[x,z],drag:[x,z]}  out: a row of WIDE*4 numbers from `at` on
+// me: {x,y,z,face,tall,small,gait,speed,q (the twelve numbers),act,seed,style,aim:[up,side],wind:[x,z],drag:[x,z]}  out: a row of WIDE*4 numbers from `at` on
 export function pose(me,time,out,at){
-  const h=2.28*me.tall,big=me.small?1.38:1.16,fx=sin(me.face),fz=cos(me.face),rx=fz,rz=-fx,[lean0,low,ra,rb,re,la,lb,le,up,hop,sit]=me.q,old=me.style.old??0,lean=lean0+old*.16,wide=me.style.wide??1
+  const h=2.28*me.tall,big=me.small?1.38:1.16,fx=sin(me.face),fz=cos(me.face),rx=fz,rz=-fx,[lean0,low,ra,rb,re,la,lb,le,up,hop,sit,leg=0]=me.q,old=me.style.old??0,lean=lean0+old*.16,wide=me.style.wide??1
   const breath=sin(time*1.7+me.seed*9)*.006*h,leap=hop*max(0,sin(time*7+me.seed*20))*.10*h
   const Y=me.y+leap,P=(r,u,f)=>[me.x+rx*r+fx*f,Y+u,me.z+rz*r+fz*f]
   const put=(k,a,ar,b,br)=>{const o=at+k*8;out[o]=a[0];out[o+1]=a[1];out[o+2]=a[2];out[o+3]=ar;out[o+4]=b[0];out[o+5]=b[1];out[o+6]=b[2];out[o+7]=br}
@@ -36,7 +40,7 @@ export function pose(me,time,out,at){
   const phase=step*2*PI,bob=go*(run*.035+.012)*h*abs(cos(phase)),hip=(.505-.215*low-.40*sit-.02*old)*h-.012*h*go+bob,side=(.052+.012*sit)*h*wide,bone=.2445*h
   const lh=lean*(.10+.35*low)*h,hipAt=-lh*.55
   for(const s of [0,1]){
-    const w=s?-1:1,a=phase+(s?PI:0),fwd=reach*sin(a)+(1-go)*(s?-.03:.04)*h*(1-sit)+low*(s?-.13:.13)*h+sit*(s?.30:.35)*h,lift=go*max(0,cos(a))*(.055+.13*run)*h
+    const w=s?-1:1,kick=s?0:leg,a=phase+(s?PI:0),fwd=(reach*sin(a)+(1-go)*(s?-.03:.04)*h*(1-sit)+low*(s?-.13:.13)*h+sit*(s?.30:.35)*h)*(1-kick)+kick*.44*h,lift=go*max(0,cos(a))*(.055+.13*run)*h*(1-kick)+kick*.40*h
     const fy=.035*h+lift,dx=fwd-hipAt,dy=fy-hip,d=min(bone*1.995,hypot(dx,dy)),ux=dx/(hypot(dx,dy)||1),uy=dy/(hypot(dx,dy)||1),bend=sqrt(max(0,bone*bone-d*d/4))
     const kf=hipAt+ux*d/2-uy*bend,ky=hip+uy*d/2+ux*bend,ax=hipAt+ux*d,ay=hip+uy*d,out_=w*side*(1+low*.9)
     put(12+s,P(w*side*.9,hip,hipAt),.054*h*wide,P(out_,ky,kf),.040*h);put(14+s,P(out_,ky,kf),.040*h,P(out_*.95,ay+.03*h,ax-.004*h),.027*h)

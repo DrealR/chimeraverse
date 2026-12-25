@@ -75,10 +75,10 @@ export function openPage({search='',audio=true,wide=1280,tall=720,touch=false,by
   const world=new EventTarget(),was={},put=(k,v)=>{was[k]=Object.getOwnPropertyDescriptor(globalThis,k);Object.defineProperty(globalThis,k,{value:v,configurable:true,writable:true})}
   put('document',doc);put('location',{search,href:'http://localhost/'+search,hash:''});put('screen',{width:wide,height:tall});put('devicePixelRatio',1);put('innerWidth',wide);put('innerHeight',tall);put('HTMLElement',El);put('HTMLButtonElement',Button);put('matchMedia',q=>Object.assign(new EventTarget(),{matches:tall>=Number(/min-height:(\d+)px/.exec(q)?.[1]??1/0)||touch&&q.includes('coarse')}))
   put('addEventListener',world.addEventListener.bind(world));put('requestAnimationFrame',f=>{later.push(f);if(!byHand&&!globalThis.chimera)setTimeout(turn)});put('navigator',{getGamepads:()=>[]});put('AudioContext',audio?sound():undefined);put('webkitAudioContext',undefined);put('Worker',undefined);put('chimera',undefined)
-  let clock=0;const turn=()=>{clock+=1000/60;for(const f of later.splice(0))f(clock)}
+  let clock=0;let shut=false;const turn=()=>{if(shut)return;clock+=1000/60;for(const f of later.splice(0))f(clock)}
   const key=(type,code)=>{const e=new Event(type,{cancelable:true});Object.assign(e,{code,key:code,repeat:false});Object.defineProperty(e,'target',{value:doc.body});world.dispatchEvent(e)}
   return {gl,seen,said,doc,world,turn,get:id=>all.get(id),down:c=>key('keydown',c),up:c=>key('keyup',c),
     say(){return all.get('log').kids.map(k=>k.textContent)},click(e){const v=new Event('click');v.detail=1;e.dispatchEvent(v)},
     press(e,type='pointerdown'){const v=new Event(type,{cancelable:true});Object.assign(v,{pointerId:1,clientX:0,clientY:0,pointerType:'touch',button:0,buttons:1});e.dispatchEvent(v)},
-    close(){for(const [k,d] of Object.entries(was)){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k]}}}
+    close(){shut=true;later.length=0;for(const [k,d] of Object.entries(was)){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k]}}}
 }

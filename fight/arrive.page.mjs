@@ -5,6 +5,7 @@
 import {begin as eye,step as swing,shotOf,PLACES} from './freelook.mjs'
 import {above,coming,wayIn,stand,room,makeArrival,STILL,WALKS,DROP,SPEED,FADE} from './arrive.mjs'
 import {body} from './clash.mjs'
+import {lens} from './voyage.mjs'
 import {STEP} from './arena.mjs'
 import {CELL,X,Z} from './city.mjs'
 const ASKED=/[?&]enter\b/,SEEN=4 // SEEN: pictures drawn before we say that the city is there
@@ -21,7 +22,7 @@ function makeArrive(){
   function boot(){
     C=globalThis.chimera;const s=S(),L=C.arena.climb();if(!s?.climb||!L||!globalThis.chimeraLook?.reins)throw new Error('This is not the open city')
     spot=L.nest()[C.me];const solid=p=>{return !!s.grid.get(Math.floor(p[0]/CELL+X/2),Math.floor(p[1]/CELL),Math.floor(p[2]/CELL+Z/2))}
-    yaw=wayIn({spot,solid});own_=stand({spot,yaw,solid,tilt:a=>{const w={hero:{x:spot,v:[0,0,0],face:[Math.sin(a),0,-Math.cos(a)]},solid,low:.2};let q=eye({yaw:a,dist:PLACES.shoulder});for(let k=0;k<5;k++)q=swing(q,{},w,k?.5:0);return shotOf(q,w).tilt}});high=room(spot,solid,DROP);wrap()
+    own_=stand({spot,other:L.nest()[1-C.me],solid,shot:a=>{const w={hero:{x:spot,v:[0,0,0],face:[Math.sin(a),0,-Math.cos(a)]},solid,low:.2};let q=eye({yaw:a,dist:PLACES.shoulder});for(let k=0;k<5;k++)q=swing(q,{},w,k?.5:0);const e=shotOf(q,w);return {eye:lens(e).eye,tilt:e.tilt}}});yaw=wayIn({spot,solid,own:own_});high=room(spot,solid,DROP);wrap()
   }
   function wrap(){
     const P=C.paths,step=P.step;P.step=(k,u)=>{if(off||k!==C.here)return step(k,u);guard(()=>before(u));const r=step(k,u);guard(()=>{if(A.step(STEP,!!S().f[C.me].onFoot))land()});return r}
@@ -31,7 +32,7 @@ function makeArrive(){
   // ------------------------------------------------------------- the law's steps
   function before(u){
     const i=C.me,f=S().f[i];if(A.hands)return
-    if(!set&&A.phase==='fall'){set=true;C.arena.climb().fly(i,false);f.x=[spot[0],spot[1]+high,spot[2]];f.v=[0,-SPEED,0];f.p=body({mass:f.mass,v:f.v}).p;f.trail=[];f.jumped=S().tick+1}
+    if(!set&&A.phase==='fall'){set=true;C.arena.climb().fly(i,false);f.x=[spot[0],spot[1]+high,spot[2]];f.v=[0,-SPEED,0];f.p=body({mass:f.mass,v:f.v}).p;f.face=[Math.sin(own_),0,-Math.cos(own_)];f.trail=[];f.jumped=S().tick+1}
     u[i]=STILL
   }
   function land(){for(const p of pads)if(p)p.shut=new Set(p.was);C.strike(null,null);globalThis.chimeraTime?.forget?.();free()} // what can be played back begins here, on your feet

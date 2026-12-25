@@ -28,7 +28,7 @@ export const WORDS=Object.freeze({
 })
 
 export function makeReins({calm=false,touch=false,store=null,page=globalThis.document,say=()=>{},name=()=>'them',leave=()=>{},back=()=>{},place='shoulder'}={}){
-  let arm=null,taken=false,held=0,hand=1e9,still=1e9,was=false,wasMine=false,wasTrip=false,press={},spin=[0,0],pull=1,swipe=null,push=null,flown=false,world=null,locked=false,freed=-1e9,now=0,ui=null,opening_=true,spot=PLACES[place]??PLACES.shoulder,tell=null,meant=nobody()
+  let arm=null,taken=false,held=0,hand=1e9,still=1e9,was=false,wasMine=false,wasTrip=false,press={},near_=1,dot_=v=>v,spin=[0,0],pull=1,swipe=null,push=null,flown=false,world=null,locked=false,freed=-1e9,now=0,ui=null,opening_=true,spot=PLACES[place]??PLACES.shoulder,tell=null,meant=nobody()
   let set=(()=>{try{return settingsFrom(store?.getItem(KEEP))}catch{return {...BASE}}})()
   const keep=()=>{try{store?.setItem(KEEP,JSON.stringify(set))}catch{}ui?.paint()}
   const ask=(what,on=true)=>{press[what]=on;taken=true;still=0}
@@ -92,7 +92,7 @@ export function makeReins({calm=false,touch=false,store=null,page=globalThis.doc
     if(mine&&!wasMine&&!flown&&!arm.free&&!asks&&hand>1&&arm.dist>40)press.centre=true // they zoomed out to watch, and now took the body: it has to be there to be flown
     if(trip&&!wasTrip&&set.drift&&!asks&&hand>1)press.ahead=true
     wasMine=mine;wasTrip=!!trip
-    const input={turn:spin,zoom:pull,pinch:got.zoom,centre:!!press.centre,ahead:!!press.ahead,lock:!!press.lock,free:!!press.free,face:!!press.face,next:press.next??0,fly:[x,y,f],fast}
+    const input={turn:near_===1?spin:spin.map(v=>v/near_),zoom:pull,pinch:got.zoom,centre:!!press.centre,ahead:!!press.ahead,lock:!!press.lock,free:!!press.free,face:!!press.face,next:press.next??0,fly:[x,y,f],fast}
     if(press.centre)arm={...arm,place:spot}
     const before=arm;arm=move(arm,input,world,dt)
     hand=input.turn[0]||input.turn[1]||input.zoom!==1||input.pinch!==1||arm.free?0:hand+dt;{const q=exp(-dt/.1);swing=[swing[0]*q+input.turn[0],swing[1]*q+input.turn[1]]}
@@ -124,7 +124,7 @@ export function makeReins({calm=false,touch=false,store=null,page=globalThis.doc
   function paint(shot,s){
     if(!ui)return;ui.root.classList.toggle('on',!!s);page.body?.classList?.toggle('reins-free',!!shot&&!!arm.free);ui.dot.style.opacity=shot&&s.mine&&!arm.lock&&!arm.free&&!s.busy?1:0
     if(!shot){ui.words.textContent='';ui.words.hidden=true;if(ui.free||ui.lock){ui.free=ui.lock=false;ui.paint()}return}
-    const {ty}=opening(shot.wide,s.aspect),up=tan(turn(shot.tilt,arm.tilt-REST_TILT))/ty;ui.dot.style.top=(50-50*bound(up,-.8,.8)).toFixed(2)+'%';ui.dot.classList.toggle('sees',meant.on>=0)
+    const {ty}=opening(shot.wide,s.aspect),up=tan(turn(shot.tilt,arm.tilt-REST_TILT))/ty;ui.dot.style.top=(50-50*bound(dot_(up),-.8,.8)).toFixed(2)+'%';ui.dot.classList.toggle('sees',meant.on>=0)
     if(ui.free!==!!arm.free||ui.lock!==arm.lock){ui.free=!!arm.free;ui.lock=arm.lock;ui.paint()}
     const line=arm.free&&tell||'';if(ui.words.textContent!==line){ui.words.textContent=line;ui.words.hidden=!line}
   }
@@ -160,6 +160,8 @@ export function makeReins({calm=false,touch=false,store=null,page=globalThis.doc
     // Where a move goes. Nothing at all while the game has the camera, or in a duel with somebody in view.
     dot(x,foes){if(!held||!arm||arm.free)return null;const on=arm.lock&&foes.find(f=>f.i===arm.on);if(on){const d=on.x.map((v,k)=>v-x[k]),l=hypot(...d);return l>1?d.map(v=>v/l):null}const t=bound(arm.tilt-REST_TILT,-1.5,1.5);return [sin(arm.yaw)*cos(t),sin(t),-cos(arm.yaw)*cos(t)]},
     mean(x,foes){if(!held||!arm||arm.free)return null;const on=arm.lock?arm.on:meant.on;return on>=0&&foes.some(f=>f.i===on&&!f.friend&&(arm.lock||before_(f.x,x)))?{target:on}:{aim:ahead()}},
+    // The looking glass is up: a turn of your hand is as many times smaller as the picture is closer, and dot(v) is where the dot stands on it.
+    near(zoom,dot){near_=zoom>1?zoom:1;dot_=near_===1?v=>v:dot},
     get who(){return {on:held&&arm&&!arm.free?meant.on:-1,lock:!!arm?.lock}},
     rise(z,f){return !held||!arm||arm.free||f?.onFoot?0:rise(arm.tilt,z)}}
 }

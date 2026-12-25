@@ -6,7 +6,7 @@ import {near as townOf} from './skyline.mjs'
 import {worlds} from './voyage.mjs'
 const wet={whole:true,might:true,grabs:true,dives:true,drops:true,covers:true,things:true,seas:true,wakes:true}
 const town=()=>arena({seed:worlds[0].seed,minds:[false,false],...wet,city:townOf(worlds[0].key,worlds[0].seed).grid})
-function water(a,wide=6){const X=144,c=a.origin;let best=null;for(let z=20;z<124&&!best;z++)for(let x=20;x<124&&!best;x++){let ok=true;for(let i=-wide;i<=wide&&ok;i++)for(let j=-wide;j<=wide&&ok;j++)if(c[x+i+X*(z+j)])ok=false;if(ok)best=[(x+.5-72)*2,0,(z+.5-72)*2]}return best}
+function water(a,wide=6){const X=144,c=a.origin;let best=null;for(let z=wide;z<X-wide&&!best;z++)for(let x=wide;x<X-wide&&!best;x++){let ok=true;for(let i=-wide;i<=wide&&ok;i++)for(let j=-wide;j<=wide&&ok;j++)if(c[x+i+X*(z+j)])ok=false;if(ok)best=[(x+.5-72)*2,0,(z+.5-72)*2]}return best}
 const put=(a,i,x)=>{const f=a.s.f[i];f.x=[...x];f.p=[0,0,0];f.v=[0,0,0];f.sea.at=[...x];f.was=null}
 function held(charge=2e7){const a=town();for(let i=0;i<600&&a.s.phase!=='fight';i++)a.step([{},{}]);const at=water(a);assert.ok(at,'no open water here');put(a,0,[at[0],-10,at[2]]);put(a,1,[at[0]+1.6,-10,at[2]]);a.s.f[0].face=[1,0,0];for(let i=0;i<30;i++)a.step([{},{}]);for(const f of a.s.f)f.charge=charge
   for(let i=0;i<90&&!a.s.f[1].heldBy.length;i++)a.step([{grab:true,to:1},{}]);return a}

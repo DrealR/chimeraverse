@@ -19,7 +19,7 @@ function game(over={}){
 function fire(g,along=[0,-1,0]){const {s,f}=g;let done=null;for(let i=0;i<120*9&&!(done&&s.time-done>.05);i++){const p=f.last?.phase;f.charge=Math.max(f.charge,p==='sends'?0:FULL);if(p==='all'&&f.last.age>.3&&done===null)done=s.time;g.step({move:N,gather:done===null,pouring:done===null,power:i===0?'beam':null,along})}g.held=g.stop=g.slip=0;return s.time}
 
 test('the stick held after the last light: a second at the most until you move, and you are never put anywhere',()=>{
-  const g=game(),t0=fire(g),{s,f}=g;let from=null;while(s.time-t0<16){g.step({move:[1,0,0]});if(from===null&&f.last?.phase!=='hush'&&f.last?.phase!=='sends'&&len(f.v)>2)from=s.time-t0}
+  const g=game(),t0=fire(g),{s,f}=g;let from=null,k=0,shut=0;while(s.time-t0<16){const a=k*Math.PI/4;g.step({move:[Math.cos(a),0,Math.sin(a)]});shut=from!==null&&len(f.v)<2?shut+STEP:0;if(shut>.3){k++;shut=0}if(from===null&&f.last?.phase!=='hush'&&f.last?.phase!=='sends'&&len(f.v)>2)from=s.time-t0}
   assert.ok(g.broken[0]?.age>TURN,'it did break');assert.ok(from!==null&&from<=FREE+.15,'you move after '+from);assert.ok(g.slip<1.7,'a step of '+g.slip.toFixed(1)+' m too many');assert.ok(g.held<=FREE+.15,'still for '+g.held.toFixed(2)+' s')
   const paid=g.log.filter(e=>e.type==='through'&&e.what==='world').length;assert.equal(paid,1,'the light that left went all the way')
 })

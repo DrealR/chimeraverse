@@ -43,7 +43,7 @@ export function makeDragon({rule=null,seed=2,calm=false}={}){
       while(cry>1){cry--;turn=(turn+2.399963)%(2*PI);const r=3+7*abs(sin(turn*7.3)),a=cos(turn),b=sin(turn);P[0]=x[0]+a*r;P[1]=g+.35;P[2]=x[2]+b*r;V[0]=a*v*1.6;V[1]=.7+wet*.8;V[2]=b*v*1.6;if(wet){o.puff?.([P[0],P[1],P[2]],[V[0],V[1],V[2]],.7,3.2,.9,[.80,.88,.92],.10);if(abs(sin(turn*31))>.55)o.spark?.([P[0],P[1],P[2]],[V[0]*1.2,3.5+3*push,V[2]*1.2],.8,.07,[.75,.88,.95],.7,24)}else o.puff?.([P[0],P[1],P[2]],[V[0],V[1],V[2]],.6,2.8,1.25,[.60,.50,.40],.13)}
       if(wet&&push>.5&&d.age-warmAt>.55){warmAt=d.age;o.wave?.([x[0],world.sea,x[2]],.22*push)}}
     if(last!==d.act){if(d.act==='stand'&&last==='come')for(let i=0;i<4;i++){const f=d.feet[i].at;for(let k=0;k<5;k++){const a=k*1.2566+i;o.puff?.([f[0]+cos(a)*.7,f[1]+.2,f[2]+sin(a)*.7],[cos(a)*4.5,.8,sin(a)*4.5],.45,2.6,1.1,[.60,.50,.40],.16)}}if(d.act==='stand'&&last==='come'||d.act==='leap'&&last==='crouch')o.shake?.(cl(1-o.near/45)*.5);last=d.act}}
-  const me={get body(){return d},mind,pose,world,
+  const me={get body(){return d},get out(){return !!d&&!coming},mind,pose,world,
     frame(o){
       if(!o.grid||!o.you){hide();return me}
       world.meet(o.grid,o.sea);world.folk=o.folk??world.folk;world.loose=o.loose??null;if(o.grid!==grid){grid=o.grid;world.high=0;for(let y=o.grid.Y-1;y>=0&&!world.high;y--)for(let k=0,n=o.grid.X*o.grid.Z,b=y*n;k<n;k++)if(o.grid.cells[b+k]){world.high=(y+1)*CELL;break}if(!d){d=L.born({seed,world,center:[4,-4],ring:92});d.calm=calm?1:0;d.stay=true;coming=true}}

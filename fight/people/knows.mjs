@@ -16,7 +16,7 @@ export function makeKnows({S,g,seed,hash,street,cell,midX,midZ,stand,way,isle,sa
   // The first block on a line, in metres from its start. 0: nothing in the way.
   const meets=(a,d,most)=>{for(let l=1.5;l<most;l+=1.5)if(full(a[0]+d[0]*l,a[1]+d[1]*l,a[2]+d[2]*l))return l;return 0}
   const sees=(p,at)=>{const v=[at[0]-p.x,at[1]+1.5-p.y-1.7,at[2]-p.z],l=hypot(...v)||1;return !meets([p.x,p.y+1.7,p.z],v.map(k=>k/l),l-2.5)}
-  // The low ring of steps round the open water.
+  // The edge of the square, where the streets begin.
   const ring=[];for(let c=0;c<size;c++){const x=c%X+.5-X/2,z=floor(c/X)+.5-Z/2,d=x*x+z*z;if(d>13.2*13.2&&d<225&&g.cells[c])ring.push(c)}
   let whole=ring.length
   const name=k=>people[k]?.name

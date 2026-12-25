@@ -50,8 +50,8 @@ test('slammed onto a quay: on the floor for a beat, then up, or a blast that thr
   const miss=go(true,true);assert.deepEqual(miss.seen.find(e=>e.type==='blast').hits,[],'who steps back is not there')
 })
 test('a big burst under water breaks nothing in the town, the same burst above it does',()=>{
-  const go=y=>{const a=town(0,wet,[false,false]),g=a.s.grid,o=(x,z)=>a.origin[x+144*z];let at=null // two cells of water beside a wall
-    for(let z=30;z<114&&!at;z++)for(let x=30;x<114&&!at;x++)if(!o(x,z)&&!o(x-1,z)&&!o(x-2,z)&&!o(x-1,z-1)&&!o(x-1,z+1)&&!o(x-2,z-1)&&!o(x-2,z+1)&&g.get(x+1,0,z)&&g.get(x+1,1,z)&&g.get(x+1,2,z))at=[(x-.5-72)*2,y,(z+.5-72)*2]
+  const go=y=>{const a=town(0,wet,[false,false]),g=a.s.grid,o=(x,z)=>a.origin[x+144*z];let at=null // two cells of water beside a quay with a wall on it
+    for(let z=2;z<142&&!at;z++)for(let x=2;x<141&&!at;x++)if(!o(x,z)&&!o(x-1,z)&&!o(x-2,z)&&!o(x-1,z-1)&&!o(x-1,z+1)&&!o(x-2,z-1)&&!o(x-2,z+1)&&g.get(x+1,0,z)&&g.get(x+2,1,z)&&g.get(x+2,2,z))at=[(x-.5-72)*2,y,(z+.5-72)*2]
     assert.ok(at);const f=a.s.f[0];put(a,0,at);put(a,1,[at[0],100,at[2]]);a.step(none);const n=a.s.total.block;f.charge=2e7;Object.assign(f.downed,{part:4,t:.7,held:false});let blast=0;for(let i=0;i<40;i++){a.step(none);blast+=a.s.events.filter(e=>e.type==='blast').length}assert.equal(blast,1);return a.s.total.block-n}
   assert.equal(go(-6),0);assert.ok(go(4)>0,`${go(4)}`)
 })

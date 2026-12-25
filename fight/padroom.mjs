@@ -265,7 +265,7 @@ export function makePadRoom(game,{pads,calm=false,soon=[],search='',checking=/[?
     },
     // One of them, once a picture, with their own controller read into `g`.
     other(q,g,all){
-      Q.last=g;straight(g);Q.pressed=g.asked;Q.gp=all[q.at];g.force=!!g.wheel;Q.kind=brand(all[q.at]?.id??'');Q.pads.owned(game.takes());if(g.chat)say('The chat is typed for the first player here.',2);g.chat=false;g.wish=false;g.swap=0
+      Q.last=g;straight(g);Q.pressed=g.asked;Q.gp=all[q.at];g.force=!!g.wheel;Q.kind=brand(all[q.at]?.id??'');Q.pads.owned(game.takes());if(g.chat&&!game.speak?.())say('The chat is typed for the first player here. Walk up to somebody and you can talk to them',2.6);g.chat=false;g.wish=false;g.swap=0
       if(!q.back)pagesTick(g);q.back=false;around(g);Q.pads.over(page!==null,false,stand())
     },
     // Once a picture, before anything else reads `g`. all: what the browser lists.

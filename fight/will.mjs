@@ -118,7 +118,7 @@ export function makeForce(w) {
   const mem = s.f.map(() => ({
     wasPull: false, wasPush: false, wasStep: false, mended: false, dry: false,
     askPull: false, askPush: false, askGrab: false, askBear: false, askAsk: false, askMend: false,
-    flashAt: -9, bearStunAt: -9, noAt: -9, lastNo: '',
+    flashAt: -9, pullAt: -9, pushAt: -9, bearStunAt: -9, noAt: -9, lastNo: '',
   }))
 
   // Start fighters with enough light to use any far power on second 1.
@@ -399,14 +399,24 @@ export function makeForce(w) {
             } else if (pulse && dist < 115 && o.guard < 0) {
               o.down = max(o.down, 0.28)
             }
-            if (s.time - m.flashAt >= FLASH_GAP) {
-              m.flashAt = s.time
-              say(mode === 'push' ? 'will-push' : 'will-pull', o.x, {by: f.i, to: o.i, energy: res.paid, far: dist})
+            const modeAtKey = mode === 'push' ? 'pushAt' : 'pullAt'
+            const canFlash = s.time - m.flashAt >= FLASH_GAP
+            const modeSwitch = pulse && s.time - m[modeAtKey] >= FLASH_GAP
+            if (canFlash || modeSwitch) {
+              if (canFlash) m.flashAt = s.time
+              m[modeAtKey] = s.time
+              say(mode === 'push' ? 'will-push' : 'will-pull', o.x, {by: f.i, to: o.i, energy: res.paid, far: dist, ...(canFlash ? null : {quiet: true})})
             }
           }
-        } else if (movedDebris > 0 && s.time - m.flashAt >= FLASH_GAP) {
-          m.flashAt = s.time
-          say(mode === 'push' ? 'will-push' : 'will-pull', add(f.x, coneDir(f), 14), {by: f.i, to: -1, energy: WILL_FLOW * dt, far: 14})
+        } else if (movedDebris > 0) {
+          const modeAtKey = mode === 'push' ? 'pushAt' : 'pullAt'
+          const canFlash = s.time - m.flashAt >= FLASH_GAP
+          const modeSwitch = pulse && s.time - m[modeAtKey] >= FLASH_GAP
+          if (canFlash || modeSwitch) {
+            if (canFlash) m.flashAt = s.time
+            m[modeAtKey] = s.time
+            say(mode === 'push' ? 'will-push' : 'will-pull', add(f.x, coneDir(f), 14), {by: f.i, to: -1, energy: WILL_FLOW * dt, far: 14, ...(canFlash ? null : {quiet: true})})
+          }
         }
       }
 

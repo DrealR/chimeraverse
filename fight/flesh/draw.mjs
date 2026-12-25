@@ -72,7 +72,7 @@ function* setUp(gl,{tier='wide',bake=baker(),sliced=false,kinds=['aster','oro']}
     // pass: 'mirror' for the water, 'main'. The bags are the view's own. `day(program,mirror)` in one of them sets the light of the place on the program that is about to draw.
     draw(pass,...bags){if(!list.length)return;const D=Object.assign({},...bags),mirror=pass==='mirror',H=gl.drawingBufferHeight,ppr=H*(D.uVP?hypot(D.uVP[1],D.uVP[5],D.uVP[9]):1)/2
       gl.useProgram(skin.p);D.day?.(skin.p,mirror)
-      for(const f of list){const bag={uBones:bonesTex,uRow:f.row,uAt:f.at,uFeel:f.feel,uForm:f.form},o=D.uOff,far=hypot(f.at[0]+o[0],f.at[1]+o[1],f.at[2]+o[2]),l=mirror?2:level(max(.2,far-.6),ppr,now),O=own[f.tone];if(pass==='main')stats.levels.push(l);use(skin,D,known[f.kind].bag,bag,{uHealth:f.health,uGlow:f.glow,uCharge:f.charge,uOwn:O.t,uOwnVP:O.vp,uTexel:1.3/SZ,uFlip:mirror?1:0});mesh(body(f.kind,l),true,f.bare)}
+      for(const f of list){if(!mirror&&flesh.aside&&hypot(f.at[0]-flesh.aside[0],f.at[2]-flesh.aside[2],f.at[1]-flesh.aside[1])<.6)continue;const bag={uBones:bonesTex,uRow:f.row,uAt:f.at,uFeel:f.feel,uForm:f.form},o=D.uOff,far=hypot(f.at[0]+o[0],f.at[1]+o[1],f.at[2]+o[2]),l=mirror?2:level(max(.2,far-.6),ppr,now),O=own[f.tone];if(pass==='main')stats.levels.push(l);use(skin,D,known[f.kind].bag,bag,{uHealth:f.health,uGlow:f.glow,uCharge:f.charge,uOwn:O.t,uOwnVP:O.vp,uTexel:1.3/SZ,uFlip:mirror?1:0});mesh(body(f.kind,l),true,f.bare)}
       gl.bindVertexArray(null)}}
   if(sliced)for(const k of kinds){yield 'body';body(k,2)}
   return flesh

@@ -17,7 +17,7 @@ export const COUNT=18,PAGE=2,CHAT=4,BLOCK=8,FILL=16,OVER=1,LEANS=2,AIR=4,HIT=8,R
 // What a button has no row for it does alone, so Circle is the dodge under L2 too.
 export const LAYOUT=Object.freeze({
   alone:Object.freeze({cross:'jump',circle:'dodge',square:'quick',triangle:'heavy',l1:'guard',l2:'charge',r1:'beam',r2:'grab',l3:'boost',r3:'lock',up:'give',down:'ask',left:'tag',right:'join',create:'sheet',options:'menu',touch:'chat'}),
-  block:Object.freeze({cross:'step',l2:'bear'}),
+  block:Object.freeze({cross:'step',l2:'bear',r3:'glass'}),
   load:Object.freeze({r3:'own',square:'hurl',triangle:'well',cross:'step',r1:'windup',r2:'home',up:'blade',down:'view',right:'powerSetNext',left:'powerSetPrevious'})
 })
 // Your powers come in threes, on the buttons where the first three stand above. Power cards (another block) go before these, card by card.
@@ -80,7 +80,8 @@ export const MOVES=Object.freeze([null,
   row('own','Your own gift','Both sticks clicked in do it as well'),
   row('slow','Slow','Time goes slow in a place where you look. You too, if you go in'),
   row('hold','Hold it','What you look at stops. Press again and it goes on'),
-  row('again','Again','Tap: back three seconds. Hold: your echo steps out, up to ten seconds late')
+  row('again','Again','Tap: back three seconds. Hold: your echo steps out, up to ten seconds late'),
+  row('glass','Looking glass','Twice as close, and who that is. Again: closer. Then it goes away')
 ])
 export const N=Object.freeze(Object.fromEntries(MOVES.flatMap((m,i)=>m?[[m.id,i]]:[])))
 export const move=id=>MOVES[N[id]]

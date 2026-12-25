@@ -38,7 +38,7 @@ test('a run through the streets on one click: nobody says too early, whatever yo
 }))
 test('by hand: a click too early says so once and stops nothing, a click once it is open takes the gear',only,()=>outside(false,p=>{
   const me=p.g.me,up=()=>p.gear(me).gear,early=()=>p.told.filter(e=>e.i===me&&e.w==='early').length,click=n=>{p.hold(5,[[AT.l3],AHEAD]);p.hold(n,[[],AHEAD])};assert.equal(p.gear(me).auto,false)
-  p.hold(20,[[],AHEAD]);click(8);assert.equal(early(),0,'the click that starts the run is never too early');click(20);assert.equal(early(),1);assert.equal(up(),1)
+  p.hold(2,[[],AHEAD]);click(2);assert.equal(early(),0,'the click that starts the run is never too early');click(20);assert.equal(early(),1);assert.equal(up(),1)
   // Open water without the town, so that there is room to run.
   {const w=p.g.arena.s,f=w.f[me];w.grid.cells.fill(0);f.x=[0,2.4,0];f.p=f.p.map((v,k)=>k===1?0:v)}
   let k=0;while(!p.gear(me).open&&k++<900)p.hold(1,[[],AHEAD]);assert.ok(p.gear(me).open,'the next one opens');assert.equal(up(),1,'and waits for you')

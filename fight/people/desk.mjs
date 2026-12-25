@@ -25,6 +25,9 @@ export function makeDesk({folks,at,by,note,you,doc=globalThis.document,store=nul
   function answers(list){const r=tell();r.replaceChildren();for(const [text,go,say] of list){const b=doc.createElement('button');b.type='button';b.textContent=text;if(say)b.dataset.say=text;b.addEventListener('click',go);r.append(b)}}
   const desk={
     get to(){return to?.job??null},close,read,
+    board:()=>!!home(), // somebody reads it
+    // Something somebody could not do for you (ask.mjs). It is kept the same way, as plain words. Gives: home, here or lost.
+    wish(id,words){const w=clean(words);return w?keep({t:now(),id,words:w,place:at().map(v=>Math.round(v*10)/10),version:String(version).slice(0,40)}):Promise.resolve('lost')},
     // The chat opens or shuts. Beside somebody who builds it is theirs.
     open(on){
       if(!on||!folks.on||!folks.life?.talk){close();return false}const q=folks.life.talk(by(),at());if(!q){close();return false}

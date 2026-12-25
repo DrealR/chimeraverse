@@ -11,7 +11,7 @@ export function willMoment(e, {s, tint, r, flash, spark, puff, ring, any, few = 
   if (e.type === 'will-pull') {
     const from = e.to >= 0 && s.f[e.to] ? s.f[e.to].x : at
     const to = f ? f.x : at, dir = unit(sub(to, from))
-    if (!calm) flash(from, 160, hue.map(v => v * 1.3), .24)
+    if (!calm && !e.quiet) flash(from, 160, hue.map(v => v * 1.3), .24)
     const count = Math.round((calm ? 10 : 24) * few)
     for (let i = 0; i < count; i++) {
       const t = i / max(1, count), pos = add(from, sub(to, from), t * 0.75)
@@ -23,7 +23,7 @@ export function willMoment(e, {s, tint, r, flash, spark, puff, ring, any, few = 
   if (e.type === 'will-push') {
     const origin = f ? f.x : at
     const dir = unit(e.to >= 0 && s.f[e.to] ? sub(s.f[e.to].x, origin) : (f?.face ?? [0, 0, 1]))
-    if (!calm) flash(add(origin, dir, 2.2), 280, hue.map(v => v * 1.6), .26)
+    if (!calm && !e.quiet) flash(add(origin, dir, 2.2), 280, hue.map(v => v * 1.6), .26)
     ring(add(origin, dir, 3), dir, Math.round((calm ? 8 : 16) * few), 1.1)
     const count = Math.round((calm ? 12 : 34) * few)
     for (let i = 0; i < count; i++) {

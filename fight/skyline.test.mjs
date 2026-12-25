@@ -19,7 +19,7 @@ test('it has the shape the arena and the view already use',()=>{
   for(const k of keys){const g=built[k].grid,n=count(g);assert.deepEqual([g.X,g.Y,g.Z,g.cell],[X,Y,Z,CELL]);assert.ok(n>60000&&n<150000,`${k} ${n}`)
     const ids=new Set(g.cells);ids.delete(0);for(const id of ids){assert.ok(look[id]??more[id],`${k} ${id} has a look`);assert.ok((id&7)>=1&&(id&7)<=6)}}
 })
-test('the middle is open water with room for two and a camera',()=>{
+test('the middle is open, with room for two and a camera',()=>{
   for(const k of keys){const g=built[k].grid;for(let z=0;z<Z;z++)for(let x=0;x<X;x++)if((x-71.5)**2+(z-71.5)**2<20*20)for(let y=1;y<Y;y++)assert.equal(g.get(x,y,z),0,`${k} ${x},${y},${z}`)}
 })
 test('every block is held up by the ground',()=>{
@@ -170,7 +170,7 @@ test('the whole of each world has one fingerprint, so another machine can prove 
     for(const L of skies[k].lots)for(const b of L.bake){for(const p of b.pos)eat(Math.round(p*1000));for(const i of b.on)eat(i);for(const i of b.off)eat(i)}
     for(let i=0;i<4;i++)for(const n of [0,1,2,3])for(const c of model(k,i,n)){eat(Math.round(c.u*1000));eat(Math.round(c.v*1000));eat(Math.round(c.z*1000));eat(c.id)}
     return h.toString(16)}
-  assert.deepEqual(Object.fromEntries(keys.map(k=>[k,print(k)])),{spark:'79800f7b',lantern:'575a0cb9',bell:'18579d53'})
+  assert.deepEqual(Object.fromEntries(keys.map(k=>[k,print(k)])),{spark:'b3c067d',lantern:'a317f415',bell:'f612d99d'})
 })
 test('far traffic is paint, so it shows in daylight, and every dab looks the same size',()=>{
   for(const k of keys){const eye=[0,900,0],d=draw(skies[k],{eye,time:50}).g.filter(g=>g[7]===2&&g[11]>=.6);assert.ok(d.length>=60,`${k} ${d.length}`);const w=d.map(g=>g[6]/Math.hypot(g[0]-eye[0],g[1]-eye[1],g[2]-eye[2])).sort((a,b)=>a-b);assert.ok(w.at(-1)/w[0]<1.6,`${k} ${w[0]} ${w.at(-1)}`)}

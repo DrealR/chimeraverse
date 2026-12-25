@@ -27,7 +27,7 @@ export function makeClear({doc=document,win=globalThis,store=(()=>{try{return lo
   const put=(k,on)=>{if(seen[k]!==!!on){seen[k]=!!on;body.classList.toggle(k,!!on)}}
   const speak=t=>{if(!line){line=doc.createElement('div');line.id='clearline';line.setAttribute('role','status');get('stage').append(line)}if(t===said)return;said=t;line.classList.toggle('on',!!t);if(t)line.textContent=t} // while it goes the words stay in it
   function facts(){
-    const room=C().padroom,all=room.players.map(n=>room.player(n)),dev=device(),c=climb(),f=S().f[C().me],here=C().door.inside&&!S().minds?.[C().me]&&!doc.documentElement.classList.contains('arriving'),page=room.page
+    const room=C().padroom,all=room.players.map(n=>room.player(n)),dev=device(),c=climb(),f=S().f[C().me],here=C().door.inside&&!S().minds?.[C().me]&&!doc.documentElement?.classList?.contains('arriving'),page=room.page
     return {f,c,page,dev,here,fight:c.mood==='fight',held:!page&&(g||all.some(p=>p?.second)),asked:[...room.asked??[]],look:all[0]?.look??[0,0]}
   }
   function step(dt){
@@ -77,7 +77,7 @@ export function makeClear({doc=document,win=globalThis,store=(()=>{try{return lo
   const api={fights:c=>{try{return fights(c)}catch(e){fail(e);return []}},rest:(c,m)=>{try{return rest(c,m)}catch(e){fail(e);return []}},off:false,
     // May this small word be said? undefined: with the buttons on, the page says what it always said.
     hint:id=>dead||!seen.clear?undefined:help.hint(id),step,help,get line(){return said},get clear(){return !!seen.clear}}
-  function turn(t){if(dead)return;win.requestAnimationFrame(turn);const dt=Math.min(.1,Math.max(0,(t-(last??t))/1000));last=t;if(!win.chimera?.padroom||!win.chimera.arena)return;if(!api.on){api.on=true;const send=win.chimera.send;win.chimera.send=t=>one(String(t))?undefined:send(t)}try{step(dt)}catch(e){fail(e)}}
+  function turn(t){if(dead||typeof win.requestAnimationFrame!=='function')return;win.requestAnimationFrame(turn);const dt=Math.min(.1,Math.max(0,(t-(last??t))/1000));last=t;if(!win.chimera?.padroom||!win.chimera.arena)return;if(!api.on){api.on=true;const send=win.chimera.send;win.chimera.send=t=>one(String(t))?undefined:send(t)}try{step(dt)}catch(e){fail(e)}}
   win.requestAnimationFrame(turn);return api
 }
 if(globalThis.document?.getElementById?.('util')&&typeof requestAnimationFrame==='function')globalThis.chimeraClear=makeClear()

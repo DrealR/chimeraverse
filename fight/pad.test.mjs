@@ -32,14 +32,14 @@ test('the game reads the controller every frame, before it asks whose turn it is
 })
 
 // ---- one layout: each button, one at a time
-const seen={jump:o=>o.jump&&o.rise===1,dodge:o=>!!o.dodge,quick:o=>o.stroke==='next',heavy:o=>Array.isArray(o.stroke),grab:o=>o.hand&&o.power==='hurl'&&!o.take,guard:o=>o.guard,beam:o=>o.lean&&o.power==='beam'&&!o.windup,windup:o=>o.windup&&o.power==='beam'&&!o.gather,charge:o=>o.gather&&!o.guard&&!o.power,sheet:o=>o.sheet,menu:o=>o.menu,boost:o=>o.boost&&!o.dodge,lock:o=>o.lock,
+const seen={glass:o=>o.glass===true&&!o.lock,jump:o=>o.jump&&o.rise===1,dodge:o=>!!o.dodge,quick:o=>o.stroke==='next',heavy:o=>Array.isArray(o.stroke),grab:o=>o.hand&&o.power==='hurl'&&!o.take,guard:o=>o.guard,beam:o=>o.lean&&o.power==='beam'&&!o.windup,windup:o=>o.windup&&o.power==='beam'&&!o.gather,charge:o=>o.gather&&!o.guard&&!o.power,sheet:o=>o.sheet,menu:o=>o.menu,boost:o=>o.boost&&!o.dodge,lock:o=>o.lock,
   own:o=>o.own,give:o=>o.act==='give',ask:o=>o.act==='ask',tag:o=>o.act==='tag',join:o=>o.act==='join',chat:o=>o.chat,step:o=>o.power==='step',blade:o=>o.blade&&o.drop&&o.take,hurl:o=>o.cast&&!o.power,well:o=>o.power==='well',bear:o=>o.bear&&!o.guard,view:o=>o.view,home:o=>o.asked.includes('home')&&o.gather&&!o.reach&&!o.power&&!o.hand,powerSetNext:o=>o.asked.includes('powerSetNext')&&!o.act,powerSetPrevious:o=>o.asked.includes('powerSetPrevious')&&!o.act}
 test('every move in the table comes out of its own button, alone, in the very picture it was pressed in',()=>{
   const moves=MOVES.filter(m=>m?.does&&buttonsOf(m.id).length&&!m.from);assert.deepEqual(moves.map(m=>m.id).sort(),Object.keys(seen).sort())
   for(const m of moves){const axes=['boost','dodge'].includes(m.id)?[0,-1,0,0]:[0,0,0,0],l=buttonsOf(m.id),p=makePad();p.gift=m.id==='own';p.read([g(axes)],true);if(l.length>1)p.read([g(axes,l[0])],true)
     let o=p.read([g(axes,...buttonsOf(m.id))],true);if(m.id==='lock')for(let i=0;i<9&&!o.lock;i++)o=p.read([g(axes,...buttonsOf(m.id))],true) // it waits a moment for the other stick (bothsticks.test.mjs)
     assert.ok(seen[m.id](o),`${say(m.id)} is ${m.id}`);assert.deepEqual(o.asked,[m.id]);assert.ok(o.on.includes(m.id))
-    for(const k in seen)if(k!==m.id&&!(k==='charge'&&l[0]===6&&l.length>1))assert.ok(!seen[k](o),`${say(m.id)} is ${m.id} and not ${k}`)}
+    for(const k in seen)if(k!==m.id&&!(k==='charge'&&l[0]===6&&l.length>1)&&!(k==='guard'&&m.id==='glass'))assert.ok(!seen[k](o),`${say(m.id)} is ${m.id} and not ${k}`)}
 })
 test('a jump is a jump at once, however long you hold it, and then it is a rise, leaning or not',()=>{
   const p=met(),first=p.read([g([0,-1,0,0],0)],true);assert.ok(first.jump);assert.equal(first.rise,1);assert.equal(first.boost,false)

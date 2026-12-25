@@ -119,6 +119,7 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
   const safely=f=>{try{f()}catch(e){jobs.drop();failed='weave '+e.message;rung=0;stand();console.error('weave stays at rung 0:',failed)}}
   const tend=(grid,eye)=>safely(()=>{want(grid,eye);if(whole_(grid)&&!jobs.length){const g=other();if(g)want(g)}if(jobs.length)jobs.spend(up?min(spare,2.5):spare,grid)})
   // --- people and broken things: triangles, from the flesh law and the shard law
+  let aside=null // where somebody stands who is left out of the picture (the looking glass), but not out of its shadows
   const meshes=makeMeshes(gl,{phone,flesh:old.flesh}),one=new Uint8Array(1);let rubble=null,rubbled=null,fight=null
   const breaking=()=>w[6]>=.5&&!!fight?.()
   // Pieces are followed from the moment they break, at every rung, so a hand on the dial mid-fall finds them where they are.
@@ -166,7 +167,7 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
   const view={gl,look,old,rungs:w,paint:old.paint,outdoors:out,passing:old.passing,lens:old.lens,
     // The flesh law's bodies are handed over here, once a look, to both pictures: either may be the one on the screen. ready() is false until the first of them has grown.
     // ease: the simpler skin, which only the first picture ever needs.
-    flesh:{set form(v){if(old.flesh)old.flesh.form=v;meshes.form=v},ease(on){old.flesh?.ease(on)},put(p){old.flesh?.put(p);meshes.put(p)},ready:kind=>w[5]>=.5&&(meshes.ready(kind)||(meshes.ask(kind,2),false))},
+    flesh:{set aside(v){if(old.flesh)old.flesh.aside=v;aside=v},set form(v){if(old.flesh)old.flesh.form=v;meshes.form=v},ease(on){old.flesh?.ease(on)},put(p){old.flesh?.put(p);meshes.put(p)},ready:kind=>w[5]>=.5&&(meshes.ready(kind)||(meshes.ask(kind,2),false))},
     // Where the fight can be read (never written), so that what breaks can break the way its stuff breaks.
     watch(f){fight=f},
     cube(x,y,z,s,a,b,c,d,id,heat=0,hash=128,flag=0,piece=false){piece=piece===true||s===2;old.cube(x,y,z,s,a,b,c,d,id,heat,hash,flag);const far=flag&AFAR;if(!far&&!(flag&12)&&breaking()&&(piece?falling(x,y,z,s,a,b,c,d,id,hash):s!==.23))return;thing(x,y,z,s,s,s,a,b,c,d,1,1,0,id,heat,hash,flag,far||piece&&!(flag&12)?1:0)},
@@ -248,7 +249,7 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
       if(alone){gl.enable(gl.CULL_FACE);use(S.loose,C,GT,{uVP:VT,uOff:oT});gl.bindVertexArray(looseVao);gl.drawArraysInstanced(gl.TRIANGLES,0,36,alone);gl.disable(gl.CULL_FACE)}
       bends(!flip);if(things&&!(flip&&apart)){gl.enable(gl.CULL_FACE);use(S.thing,C,G,{uVP:VP,uOff:offB,uFlip:flip?1:0,uEye:eB});pieces();gl.disable(gl.CULL_FACE)}
       bends(false);if(fallen){gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT);use(S.fall,C,GT,{uVP:VT,uOff:oT,uFlip:flip?1:0,uGrow:.8});sections();gl.cullFace(gl.BACK);gl.disable(gl.CULL_FACE)}
-      bends(!flip);if(crowd&&!(flip&&apart))stats.folk=meshes.draw(use,S.folk,C,G,{uVP:VP,uOff:offB,uFlip:flip?1:0,uEye:eB})
+      bends(!flip);if(crowd&&!(flip&&apart)){meshes.aside=flip?null:aside;stats.folk=meshes.draw(use,S.folk,C,G,{uVP:VP,uOff:offB,uFlip:flip?1:0,uEye:eB});meshes.aside=null}
       bends(false);if(smash&&(!flip||!phone)){use(S.broke,C,GT,meshes.shards.textures,{uVP:VT,uOff:oT,uFlip:flip?1:0,uSmall:1});meshes.shards.draw()}
       gl.frontFace(gl.CCW);gl.bindFramebuffer(gl.FRAMEBUFFER,t.lightF);gl.disable(gl.DEPTH_TEST);if(flip){gl.clear(gl.COLOR_BUFFER_BIT)}use(S.light,C,GT,{uG:t.facts});quad();bends(true);return ls.length}
     const refl=show&&far<900&&off[1]<0?max(0,1-(-off[1]-300)/500)*(level_?max(0,1-max(0,hypot(off[0],off[2])-150)/350):1):0;if(refl>0&&held<2)look_(T.mir,true,true);if(refl>0&&held<2&&!apart){gl.bindFramebuffer(gl.FRAMEBUFFER,T.mir.flatF);gl.viewport(0,0,T.mir.w,T.mir.h);gl.frontFace(gl.CW);dragonPaint(gl,'mirror',{VP,off:offB,sky:E,pix});gl.frontFace(gl.CCW);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE)}

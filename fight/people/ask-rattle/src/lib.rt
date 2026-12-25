@@ -1,0 +1,55 @@
+// What somebody answers when you say something to them. The numbers are named in cases.mjs.
+// Nothing begins against anybody's will: from 64 on they said no, and from 32 to 47 the other one has not said yes yet.
+// Going somewhere (3) is asked by the trip itself: it leaves when everybody who plays wants to.
+#[total]
+pub fn reply(act: u8, facts: u8) -> u8
+    ensures no_is_no { 63 < facts → result ≤ 5 }
+    ensures both_say_yes { act < 3 → 31 < facts → facts < 48 → result ≤ 5 }
+    ensures both_come_along { 3 < act → 31 < facts → facts < 48 → result ≤ 5 }
+    ensures unknown { 11 < act → result ≡ 0 }
+    ensures bye { act ≡ 10 → result ≡ 4 }
+    ensures wish { act ≡ 0 → result ≡ 0 }
+    ensures bound { result ≤ 6 }
+{
+    let a = if facts > 127 { facts - 128 } else { facts };
+    let b = if a > 63 { a - 64 } else { a };
+    let other = if b > 31 { 1 } else { 0 };
+    let c = if b > 31 { b - 32 } else { b };
+    let open = if c > 15 { 1 } else { 0 };
+    let d = if c > 15 { c - 16 } else { c };
+    let on = if d > 7 { 1 } else { 0 };
+    let e = if d > 7 { d - 8 } else { d };
+    if act == 1 || act == 9 {
+        if facts > 63 { 2 } else if on == 1 { 1 } else if other == 1 && open == 0 { 5 } else { 6 }
+    } else if act == 2 {
+        if on == 1 || open == 1 { 4 } else { 1 }
+    } else if act == 3 {
+        if facts > 63 { 2 } else if e < 4 { 3 } else if e > 5 { 1 } else { 6 }
+    } else if act == 6 {
+        if open == 0 { 1 } else if facts > 63 { 2 } else { 6 }
+    } else if act == 7 {
+        if open == 1 { 4 } else { 1 }
+    } else if act == 10 { 4 } else if act == 4 || act == 5 || act == 8 || act == 11 { 1 } else { 0 }
+}
+
+// A blow in a friendly fight. Out of reach it is air, and nobody is touched twice while they still reel.
+#[total]
+pub fn touch(how: u8, far: u8) -> u8
+    ensures air { 55 < far → result ≡ 0 }
+    ensures guard { how ≡ 1 → result ≤ 1 }
+    ensures reels { how ≡ 2 → result ≡ 0 }
+    ensures bound { result ≤ 2 }
+{
+    if far > 55 { 0 } else if how == 0 { 2 } else if how == 1 { 1 } else { 0 }
+}
+
+// Is it decided? 3 touches, 5 or 7, by how many stand on the bigger side.
+#[total]
+pub fn over(score: u8, side: u8) -> u8
+    ensures early { score < 3 → result ≡ 0 }
+    ensures late { 6 < score → result ≡ 1 }
+    ensures bound { result ≤ 1 }
+{
+    let need = if side < 2 { 3 } else if side == 2 { 5 } else { 7 };
+    if score < need { 0 } else { 1 }
+}

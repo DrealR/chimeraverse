@@ -34,7 +34,7 @@ export function furnish(grid,seed=1,{count=COUNT}={}){
     for(let k=-1;k<=long;k++)for(let side=-1;side<=1;side++){const [a,c]=turn?[x+side,z+k]:[x+k,z+side],h=floor_(a,c);if(h>y||side===0&&k>=0&&k<long&&h!==y)return -1}return y}
   for(const kind of Object.keys(SHAPES)){
     const shape=SHAPES[kind],long=max(...shape.map(b=>b[0]))+1,room=[]
-    for(let z=floor(Z/2)-WIDE;z<Z/2+WIDE;z++)for(let x=floor(X/2)-WIDE;x<X/2+WIDE;x++)for(const turn of [false,true])if(fits(x,z,long,turn,HIGH.has(kind))>=0)room.push([x,z,turn])
+    for(let z=floor(Z/2)-WIDE;z<Z/2+WIDE;z++)for(let x=floor(X/2)-WIDE;x<X/2+WIDE;x++)for(const turn of [false,true])if(!(hypot(x+(turn?0:(long-1)/2)+.5-X/2,z+(turn?(long-1)/2:0)+.5-Z/2)<(grid.free??0)+long/2)&&fits(x,z,long,turn,HIGH.has(kind))>=0)room.push([x,z,turn])
     for(let n=count[kind]??0;n>0&&room.length;){
       const k=floor(r()*room.length),[x,z,turn]=room[k];room[k]=room.at(-1);room.pop()
       if(out.some(t=>hypot(t.cell[0]-x,t.cell[2]-z)<APART+(t.long+long)/2))continue

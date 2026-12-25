@@ -19,7 +19,7 @@ import {AT,plain,job,becomes,N,MOVES,COUNT,PAGE,CHAT,BLOCK,FILL,OVER,LEANS,AIR,b
 import {makeTwo,TOGETHER,ALONE} from './twosticks.mjs'
 export {TOGETHER}
 const quiet=()=>({hold:null,active:false,x:0,y:0,rise:0,boost:false,gear:false,guard:false,stroke:null,power:null,leave:false,lean:false,gather:false,bear:false,act:null,look:[0,0],take:false,let:false,
-  blade:false,tap:false,drop:false,cast:false,pull:false,push:false,reach:false,hand:false,sheet:false,menu:false,view:false,chat:false,wish:false,swap:0,nav:[],pressed:[],asked:[],on:[],by:{},any:false,jump:false,dodge:null,out:false,chase:false,lock:false,target:0,zoom:0,wheel:false,pour:false,windup:false,own:false,almost:false})
+  blade:false,tap:false,drop:false,cast:false,pull:false,push:false,reach:false,hand:false,sheet:false,menu:false,view:false,chat:false,wish:false,swap:0,nav:[],pressed:[],asked:[],on:[],by:{},any:false,jump:false,dodge:null,out:false,chase:false,lock:false,glass:false,target:0,zoom:0,wheel:false,pour:false,windup:false,own:false,almost:false})
 const STICKS=[AT.l3,AT.r3]
 const SPACE=3 // pictures between two powers pressed at once, so a step of the law can take the first
 const DEAD=.15,RUSH=1.5,HELD=.35 // a resting stick, how much faster a view held at the edge turns, and how long it is held first
@@ -154,7 +154,7 @@ export function makePad(){
     out.hand=on(N.grab);out.blade=out.take=on(N.blade);out.drop=hit(N.blade);out.reach=on(N.reach);out.wheel=fill;out.well=on(N.well);if(on(N.again))out.late=true
     for(const [m,name] of POWERS)if(hit(m)&&s.wait.length<4&&!own.includes(MOVES[m].id==='windup'?'windup':''))s.wait.push(name) // the big beam is a beam until another part takes the job
     if(s.rest>0)s.rest--;else if(s.wait.length){const q=s.wait.shift();if(q==='cast')out.cast=true;else out.power=q;s.rest=SPACE-1}
-    out.view=hit(N.view);out.leave=hit(N.world);out.chat=hit(N.chat);out.wish=hit(N.wish);out.swap=(hit(N.after)?1:0)-(hit(N.before)?1:0)
+    out.view=hit(N.view);out.glass=!gives&&hit(N.glass);out.leave=hit(N.world);out.chat=hit(N.chat);out.wish=hit(N.wish);out.swap=(hit(N.after)?1:0)-(hit(N.before)?1:0)
     out.active=!!(lx||ly||on(N.home)||out.rise||out.guard||out.gather||out.bear||out.act||out.stroke||out.power||out.cast||out.boost||out.blade||out.pull||out.push||out.reach||out.hand||out.jump||out.dodge||out.out||out.chase||out.lean||out.own||on(N.wind));return out
   }}
   return it
