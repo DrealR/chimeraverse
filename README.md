@@ -108,7 +108,7 @@ and presses Enter. It prints one line. Each of you opens that line in the browse
 
 ## Your own music
 
-Three songs are in the game: Knock Twice, Green Lights and Three Windows, played on guitar by Reemy. They come under the same license as the game, so you may hear, copy, change and reuse them.
+Three songs are in the game: Knock Twice, Green Lights and Three Windows, played on guitar by Reemy. They stay under the [MIT license](LICENSE-MIT.md), so you may hear, copy, change and reuse them.
 
 The fight also plays its own music, made while you play. If you want yours, put `my-song.m4a` or `my-song.mp3` into `fight/music/` and name it in `songs.json`:
 
@@ -161,7 +161,9 @@ To try one at a time: `node --test tests/copy.test.mjs` checks that every file t
 
 ## Licence
 
-MIT. Take it, change it, make your own: the licence says you can. See [LICENSE](LICENSE).
+GNU AGPL, version 3 or later. Play it, copy it, change it, make your own. If you share a changed version, or run one online for other people, offer them your source code too, under the same license. That way it stays open for everybody. What you send in here comes under the same license. See [LICENSE](LICENSE).
+
+Versions up to December 25, 2026 came out under MIT and stay that way. See [LICENSE-MIT.md](LICENSE-MIT.md).
 
 ## Thanks
 

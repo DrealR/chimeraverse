@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "A sky fight over a city that really breaks, and the small laws it is made of.",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "engines": {"node": ">=22"},
   "scripts": {
