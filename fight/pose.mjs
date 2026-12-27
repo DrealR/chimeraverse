@@ -7,6 +7,7 @@ import {FRAMES as KIN_FRAMES,WAYS as KIN_WAYS} from './flesh/kin.mjs'
 // Mass: the stances, the breath and the point of a toe, chosen for the eye.
 import {lieOf,dropOf,lay,headingOf,tipped} from './down-pose.mjs'
 import {swimIn,swimTip} from './swim.pose.mjs'
+import {headlong} from './ahead.mjs' // nobody dives lying on their back
 import {handStance,wear,planted} from './fists.pose.mjs'
 export const BONES=Object.freeze(['pelvis','chest','head','shoulderA','elbowA','wristA','shoulderB','elbowB','wristB','hipA','kneeA','ankleA','hipB','kneeB','ankleB','back'])
 export const LINKS=Object.freeze({pelvis:null,chest:'pelvis',head:'chest',shoulderA:'chest',elbowA:'shoulderA',wristA:'elbowA',shoulderB:'chest',elbowB:'shoulderB',wristB:'elbowB',hipA:'pelvis',kneeA:'hipA',ankleA:'kneeA',hipB:'pelvis',kneeB:'hipB',ankleB:'kneeB',back:'chest'})
@@ -40,7 +41,7 @@ const SWERVE=1.1 // how far, in radians, a swing may be tilted to meet its mark
 export const LEAN=1.15,G=16.7,DRAG=.0023 // the fight's own gravity, and the air a body has to push through
 // Thrust holds the weight, pushes the air aside and changes the speed. A body points its head along it.
 export function leanOf(v,a,face=[0,0,1]){
-  const s=hypot(v[0],v[1],v[2])*DRAG,t=[v[0]*s+a[0],G+v[1]*s+a[1],v[2]*s+a[2]],flat=hypot(t[0],t[2]),angle=min(LEAN,flat<1e-6&&t[1]>=0?0:atan2(flat,t[1])),way=flat>1e-6?[t[0]/flat,0,t[2]/flat]:unit([face[0],0,face[2]])
+  const s=hypot(v[0],v[1],v[2])*DRAG,t=[v[0]*s+a[0],G+v[1]*s+a[1],v[2]*s+a[2]],flat=hypot(t[0],t[2]),angle=min(LEAN,flat<1e-6&&t[1]>=0?0:atan2(flat,t[1])),way=headlong(t,flat,face)
   return {angle,up:[way[0]*sin(angle),cos(angle),way[2]*sin(angle)]}
 }
 // No ground to push on: the chest turns one way, the hips the other, each by the other's share of the inertia.

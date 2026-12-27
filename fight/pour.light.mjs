@@ -18,7 +18,7 @@ export function drawLoad(pen,{core,face,arms,joules,grains=[],hue,eye,time=0,cal
   const k=clip(joules/LOAD);if(k<=0)return
   const t=calm?0:time,small=style.from==='hands'?1:.42,r=wideness(joules)*small,f=unit(face),side=frame(f),far=len(sub(core,eye)),pulse=calm?1:1+.05*sin(t*9)
   pen.glow(core,core,max(1.2+3.6*k,far*.046*(.75+.5*k))*pulse,0,...lit(hue,.35+.75*k)) // big enough to be found from the other side of the arena
-  pen.lamp(core,140+1500*k,hue);pen.lamp(add(core,[0,-1.6,0]),900*k*k,hue) // it lights whoever holds it, and what is under them
+  pen.lamp(core,70+380*k,hue);pen.lamp(add(core,[0,-1.6,0]),200*k*k,hue) // it lights whoever holds it, and what is under them
   if(winds&&arms[0]){ // the light leaves the chest: a glow there that beats and gets smaller, and a stream of it over each shoulder
     const c=add(arms[0][0],f,.28),left=1-k,beat=calm?1:.8+.2*sin(t*13);pen.glow(c,c,(.28+.75*left)*beat,0,...lit(hue,.5+1.1*left));pen.glow(c,c,.10+.16*left,8,...lit(mix(hue,PALE,.5),1.2),.8*left+.1)
     for(const a of arms){if(!a)continue;const n=a.length-1;for(let j=0;j<(calm?2:4);j++){const u=calm?.3+.4*j:frac(t*2.1+j/4),v=u*n,i=min(n-1,floor(v)),q=add(a[i],sub(a[i+1],a[i]),v-i);pen.glow(q,q,.34+.3*sin(PI*u),0,...lit(hue,(.5+.9*(1-k))*sin(PI*u)));pen.glow(add(q,sub(a[i+1],a[i]),-.16),q,.13,7,...lit(mix(hue,PALE,.35),2.4*sin(PI*u)))}}
@@ -47,10 +47,10 @@ export function drawPour(pen,{from,dir,far,flow,style,hue,eye,time=0,age=1,calm=
   const gone=clip(over/.22);if(gone>=1||!(far>.5))return
   const t=calm?0:time,d=unit(dir),side=frame(d),wide=(.16+1.3*flow)*style.wide*(1-.7*gone),k=1-gone,long=min(far,420),start=long*gone*.9,P=s=>add(from,d,s)
   if(pen.light){ // round, and it lights the world (ray.light.mjs)
-    const full=flow>.62,w=(.05+.70*pow(flow,1.3))*style.wide*(1-.75*gone),z=P(long),tip=len(sub(z,eye)),seen=.3+.7*clip((tip-5)/30)
-    pen.light({kind:full?'full':'held',from,dir:d,a:start,b:long,w,hue,k,open:min(1,(style.from==='hands'?.20:.09)/w),head:!stop&&!over&&long<419})
+    const full=flow>.62,w=(.75+1.15*pow(flow,1.15))*(style.wide+(style.wide<.5?.10:0))*(1-.75*gone),z=P(long),tip=len(sub(z,eye)),seen=.3+.7*clip((tip-5)/30)
+    pen.light({kind:full?'full':'held',from,dir:d,a:start,b:long,w,hue,k,open:min(1,(style.from==='hands'?.62:.12)/w),head:!stop&&!over&&long<419})
     drawSparks(pen,{from,dir:d,a:start+1,b:long,w,hue,eye,time:t,n:calm?6:full?26:15,k})
-    pen.glow(from,from,(.35+.75*flow)*(style.from==='hands'?1.6:.8),0,...lit(hue,.8*k));pen.lamp(from,(90+170*flow)*k,hue);pen.lamp(z,(110+240*flow)*k*seen,hue);return
+    pen.glow(from,from,(.55+1.15*flow)*(style.from==='hands'?1.7:.8),0,...lit(hue,.7*k));pen.lamp(from,(26+36*flow)*k,hue);pen.lamp(z,(50+80*flow)*k*seen,hue);return
   }
   const width=s=>min(wide,.16+(wide)*(1-exp(-s/2.6))),rough=s=>calm?1:1+.11*sin(s*.55-t*52)+.07*sin(s*1.7-t*118+1),stops=[0,.5,1.2,2.4,4,6,8.5,11.5,15,19,24,30,38,50,70,110,200,420].filter(s=>s<long-.4);stops.push(long)
   const near=min(...[0,.25,.5,1].map(u=>len(sub(P(long*u),eye)))),tip=len(sub(P(long),eye)),seen=.3+.7*clip((tip-5)/30),bar=(a,b,u,v,c,k)=>pen.glow(P(a),P(b),max(u,v),u<v-1e-6?8-(1-max(.02,u/v))/2:u>v+1e-6?min(8.49,8+(1-max(.02,v/u))/2):8,...c,k)
@@ -104,7 +104,7 @@ export function joins(list,hit,time){ // true: a new one begins. Else it feeds t
 export function drawSwells(pen,list,{hue,eye,time=0,calm=false}){
   for(const h of list){const t=(time-h.born)/LIFE;if(!(t>=0&&t<1))continue
     const c=hue(h.by),far=max(4,len(sub(h.at,eye))),soft=calm?.45:1,out=1-pow(1-t,3),fade=pow(1-t,1.6),R=max(5+13*h.k,far*(.30+.26*h.k))*(.45+.75*out)*(calm?.7:1),toward=add(h.at,unit(sub(eye,h.at)),min(3,far*.2)),side=frame(h.way),near=clip((far-5)/30),tone=lit(c,(.95*h.k+.2)*fade*soft*(.38+.62*near)),low=min(...tone),cap=low>WHITE*.6?WHITE*.6/low:1
-    pen.glow(toward,toward,min(R*1.25,far*(.62+.9*near)),0,...lit(tone,cap));pen.shell(h.at,R*.62*out+.5,c,(.55+.6*h.k)*fade*soft*(.5+.5*near));pen.lamp(h.at,(900+1600*h.k)*fade*soft*(.35+.65*near),c)
+    pen.glow(toward,toward,min(R*1.25,far*(.62+.9*near)),0,...lit(tone,cap));pen.shell(h.at,R*.62*out+.5,c,(.55+.6*h.k)*fade*soft*(.5+.5*near));pen.lamp(h.at,(170+300*h.k)*fade*soft*(.35+.65*near),c)
     if(!calm)pen.sheet?.({at:h.at,axis:h.way,lean:.35,wide:1+R*.06,open:R*.95*out+1,fold:0,light:(.7+.8*h.k)*fade,one:c,two:c}) // a crown, as when something falls into water
     const n=calm?8:20;for(let i=0;i<n;i++){const e=unit(add(across(side,TAU*(i+.5*odd(i+h.born*7))/n),h.way,.15+.7*odd(i*3))),a=R*(.12+.95*out*(.6+.5*odd(i+31))),l=R*.34*(1-t);pen.glow(add(h.at,e,a),add(h.at,e,a+l),.08+far*.0035,7,...lit(mix(c,PALE,.3),3.0*fade*soft))}
     const d=calm?5:13;for(let i=0;i<d;i++){const e=unit(add(across(side,TAU*odd(i*5+h.born*3)),h.way,.8*odd(i+3))),s=R*(.9*odd(i+11)+.25)*out,q=add(add(h.at,e,s),[0,(t-1.7*t*t)*R*.35,0]);pen.glow(q,add(q,e,.3+far*.004),(.12+far*.0075*odd(i+17))*(1-.5*t),8,...lit(c,1.25*(1-.4*t)),.7)}
@@ -116,13 +116,13 @@ export function drawLeave(pen,{from,dir,age,k,hue,eye,time=0,calm=false}){
   const t=age/.5;if(!(t>=0&&t<1))return
   const d=unit(dir),side=frame(d),out=1-pow(1-t,3),fade=pow(1-t,1.7),far=len(sub(from,eye)),R=(1.5+9*k)*(.25+out),m=calm?.5:1,p=add(from,d,1+3.5*out*k)
   pen.sheet?.({at:p,axis:d,lean:-.55,wide:.6+R*.25,open:R*1.15,fold:0,light:(.6+1.0*k)*fade*m,one:hue,two:mix(hue,PALE,.4)})
-  pen.shell(from,R*1.35,mix(hue,[1,1.05,1.2],.5),(.35+.5*k)*fade*m);pen.glow(from,from,max(2.4+4*k,far*.06)*(1-.4*t),0,...lit(hue,1.2*fade*m));pen.lamp(from,(500+1500*k)*fade*m,hue)
+  pen.shell(from,R*1.35,mix(hue,[1,1.05,1.2],.5),(.35+.5*k)*fade*m);pen.glow(from,from,max(2.4+4*k,far*.06)*(1-.4*t),0,...lit(hue,1.2*fade*m));pen.lamp(from,(110+300*k)*fade*m,hue)
   const n=calm?8:18;for(let i=0;i<n;i++){const e=unit(add(across(side,TAU*(i+.4*odd(i))/n),d,-.55-.5*odd(i+7))),a=R*(.35+.9*out*(.6+.4*odd(i+3)));pen.glow(add(from,e,a),add(from,e,a+R*.5*(1-t)),.05+far*.0016,7,...lit(mix(hue,PALE,.3),2.4*fade*m))}
 }
 // ---- where it lands, for as long as it does: light thrown back along the line and off to the sides, drops, and a spot that stays hot.
 export function drawLands(pen,{at,dir,flow,hue,eye,time=0,calm=false,k=1}){
   const t=calm?0:time,d=unit(dir),side=frame(d),far=len(sub(at,eye)),near=clip((far-5)/30),R=(3+6.5*flow)*k,n=calm?10:20 // whoever it lands on still sees their own body and the way out
-  pen.glow(at,at,max(min(R*1.25,far*(.45+near)),far*.055),0,...lit(hue,(.5+.45*flow)*k*(.45+.55*near)));pen.lamp(at,(500+1300*flow)*k*(.35+.65*near),hue);pen.shell(at,R*(.55+(calm?0:.05*sin(t*40))),hue,.35*k*(.4+.6*near))
+  pen.glow(at,at,max(min(R*1.25,far*(.45+near)),far*.055),0,...lit(hue,(.5+.45*flow)*k*(.45+.55*near)));pen.lamp(at,(130+300*flow)*k*(.35+.65*near),hue);pen.shell(at,R*(.55+(calm?0:.05*sin(t*40))),hue,.35*k*(.4+.6*near))
   for(let i=0;i<n;i++){const v=calm?.35+.3*odd(i):t*(2.2+odd(i))+odd(i+9),u=frac(v),c=calm?0:floor(v),e=unit(add(across(side,TAU*odd(i*3+c*11)),d,-.2-.9*odd(i+c))),s=R*(.15+1.5*(1-pow(1-u,2)));pen.glow(add(at,e,s),add(at,e,s+R*.35*(1-u)+.2),.06+.0013*far,7,...lit(mix(hue,PALE,.35),(1.6+1.6*flow)*(1-u)*k))}
   if(!calm)pen.sheet?.({at,axis:lit(d,-1),lean:.45,wide:1+R*.15,open:R*1.1,fold:0,light:(.4+.4*flow)*k,one:hue,two:hue})
 }

@@ -8,7 +8,9 @@ import {worlds} from './voyage.mjs'
 const page=openPage();await import('./play.mjs');const C=globalThis.chimera
 const plates=s=>s.f.map(f=>f.armour.cells.reduce((n,c)=>n+(c>0),0)),blows=s=>['hit','clash','spring','soak'].reduce((n,k)=>n+s.total[k],0)
 const frames=(n,dt=1/60)=>{for(let i=0;i<n;i++)C.one(dt)}
-test('nothing leaves while the door is shut',()=>{C.run(20);assert.equal(C.trip,null);assert.equal(C.here,0)})
+C.run(30);const shut={trip:C.trip,here:C.here} // looked at before the door opens (node starts the first test only when the rest of this file has run), and past the second round (20.5 s), where a leaky door would let them go
+// Two guards in play.mjs keep them here: leave() refuses, and settle() is the second one (its clock stays at nothing). Each covers for the other, so this goes red only when both are gone; neither is dead code.
+test('nothing leaves while the door is shut',()=>{assert.equal(shut.trip,null);assert.equal(shut.here,0)})
 
 // One journey round all three worlds, watched from the first second to the last.
 const trips=[];let stay=0,now=null,ground=null

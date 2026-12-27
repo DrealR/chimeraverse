@@ -172,7 +172,7 @@ export function ink(options={}){
     const plain=bodies.filter(triple3);pen.open(put,scene,plain.length>CLEARED?plain.filter(b=>dot(sub(b,scene.eye),scene.f)>0).sort((a,b)=>away(a)-away(b)).slice(0,CLEARED):plain);bodies.forEach((b,i)=>{if(lined.has(i))rushing(pen,hueOf(i),b[3],dice((seed*31+floor(tick/5)*2+i)>>>0),back=>{ // the true path, read backwards in the fight's own seconds
       const now=timeAt(tick);let t=tick,at=where(i,t);while(t>s.first&&t>s.tick-KEEP+1&&now-timeAt(t)<back){const was=where(i,t-1);if(!triple3(was)||len(sub(was,at))>12)return null;at=was;t--}return now-timeAt(t)<back-.02?null:at})})
     for(const q of seen)drawings[q.m.kind](pen,q,k=>timeAt(max(q.m.tick,q.m.tick+q.age-k))-q.m.time)
-    said.strokes=pen.count;return said
+    pen.close();said.strokes=pen.count;return said
   }
   return {s,feed,draw,ask,clear(){marks.length=flashed.length=ended.length=0;s.tick=-1;s.first=undefined}}
 }
@@ -183,10 +183,10 @@ export const FLAT=5,DART=6
 const PUFF=64 // added to a hand, it gives a disc the scalloped edge of a cloud
 // Every drawing is painted back to front in three coats: the ink line, the flat colour, then the shade.
 function makePen({calm,phone}){
-  const pen={calm,phone,count:0,cap:phone?1600:3000,scene:null,light:null,u:null,near:60,keep:[]},coats=[[],[],[]];let put=null
+  const pen={calm,phone,count:0,cap:phone?1600:3000,scene:null,light:null,u:null,near:60,keep:[],all:[],raw:0},coats=[[],[],[]];let put=null
   const floorW=at=>len(sub(at,pen.scene.eye))*pen.scene.pix*2*Math.tan(pen.scene.fov/2)*.75 // nothing thinner than a pixel and a half: it has to survive a phone and a compressed stream
   Object.assign(pen,{
-    open(p,scene,bodies){put=p;pen.count=0;pen.paint=phone?.22:.45;pen.scene=scene;pen.keep=bodies.map(x=>{const d=sub(x,scene.eye),l=len(d);return {l,n:d.map(v=>v/max(l,1e-6))}});pen.near=min(60,...pen.keep.map(k=>k.l));pen.light=scene.light??lightOf(null);pen.u=cross(scene.r,scene.f);pen.tall=Math.tan(scene.fov/2)*1.06;pen.broad=pen.tall*(scene.aspect>0&&scene.aspect<10?scene.aspect:2.4)},
+    open(p,scene,bodies){put=p;pen.count=pen.raw=pen.all.length=0;pen.paint=phone?.22:.45;pen.scene=scene;pen.keep=bodies.map(x=>{const d=sub(x,scene.eye),l=len(d);return {l,n:d.map(v=>v/max(l,1e-6))}});pen.near=min(60,...pen.keep.map(k=>k.l));pen.light=scene.light??lightOf(null);pen.u=cross(scene.r,scene.f);pen.tall=Math.tan(scene.fov/2)*1.06;pen.broad=pen.tall*(scene.aspect>0&&scene.aspect<10?scene.aspect:2.4)},
     // coat 0 is the line, 1 the colour, 2 the shade or the light on top. dry 0 is a full brush, 1 an empty one. hand picks which wobble the edge gets.
     lay(coat,a,b,w,kind,c,dry=0,hand=0){coats[coat].push([a,b,w,kind,c,dry,hand])},
     lined(a,b,w,kind,c,{coat=1,dry=0,hand=0,line=.09,ink=INK}={}){const f=floorW(a);pen.lay(0,a,b,w+max(f,w*line),kind,pen.lit(ink),dry,hand);pen.lay(coat,a,b,max(w,f),kind,c,dry,hand)},
@@ -199,9 +199,18 @@ function makePen({calm,phone}){
     // A stroke the lens cannot see is never sent: the smallest ball round it lies wholly outside the picture.
     seen(a,b,w){const {eye,f,r}=pen.scene,u=pen.u,x=(a[0]+b[0])/2-eye[0],y=(a[1]+b[1])/2-eye[1],z=(a[2]+b[2])/2-eye[2],R=(a===b?0:len(sub(a,b))/2)+w,deep=x*f[0]+y*f[1]+z*f[2];if(deep<-R)return false
       return abs(x*u[0]+y*u[1]+z*u[2])<=deep*pen.tall+R*hypot(1,pen.tall)&&abs(x*r[0]+y*r[1]+z*r[2])<=deep*pen.broad+R*hypot(1,pen.broad)},
-    flush(){for(const coat of coats){for(const [a,b,wide,kind,c,dry,hand] of coat){if(!pen.seen(a,b,wide))continue;const thin=floorW(a),fat=wide>max(.3,thin*2.5),w=min(wide,fat?pen.room(a,b):Infinity),pass=a===b?Infinity:pen.pass(a,b)*.05;if(w<=0||fat&&w<wide*.2||pen.count>=pen.cap)continue;put(a,b,fat?max(w,thin):max(.004,min(max(w,thin),pass)),kind,c[0],c[1],c[2],(hand&63)+(hand&PUFF)+clamp(dry,.01,.98));pen.count++}coat.length=0}}
+    // How much of the picture a stroke covers, in pictures. What lies outside the frame is not counted.
+    covers(a,b,w){const {eye,f,r}=pen.scene,u=pen.u,at=p=>{const d=sub(p,eye);return [dot(d,r),dot(d,u),dot(d,f)]};let p=at(a),q=a===b?p:at(b);if(p[2]<.3&&q[2]<.3)return 0
+      const cut=(p,q)=>p[2]>=.3?p:mix(p,q,(.3-p[2])/(q[2]-p[2])),P=cut(p,q),Q=a===b?P:cut(q,p),k=1/Math.tan(pen.scene.fov/2),W=pen.broad/pen.tall,x=P[0]/P[2]*k,y=P[1]/P[2]*k,X=Q[0]/Q[2]*k,Y=Q[1]/Q[2]*k,o=w*k*(1/P[2]+1/Q[2])/2
+      const over=(a,b,m)=>max(0,min(m,max(a,b)+o)-max(-m,min(a,b)-o)),bx=over(x,X,W),by=over(y,Y,1);if(!bx||!by)return 0;const l=hypot(X-x,Y-y),whole=(abs(X-x)+2*o)*(abs(Y-y)+2*o);return min(bx*by,(2*o*l+PI*o*o)*bx*by/max(whole,1e-9))/(4*W)},
+    // The pen only gathers here. Every coat keeps its place in the pile until the whole picture is known.
+    flush(){for(const coat of coats){for(const [a,b,wide,kind,c,dry,hand] of coat){if(!pen.seen(a,b,wide))continue;const thin=floorW(a),fat=wide>max(.3,thin*2.5),w=min(wide,fat?pen.room(a,b):Infinity),pass=a===b?Infinity:pen.pass(a,b)*.05;if(w<=0||fat&&w<wide*.2||pen.all.length>=pen.cap)continue;const own=fat?max(w,thin):max(.004,min(max(w,thin),pass));pen.raw+=pen.covers(a,b,own);pen.all.push([a,b,own,kind,c,(hand&63)+(hand&PUFF)+clamp(dry,.01,.98),thin])}coat.length=0}},
+    close(){const share=shareOf(pen.raw,phone);for(const [a,b,w,kind,c,edge,thin] of pen.all){put(a,b,share<1?max(w*share,min(w,thin)):w,kind,c[0],c[1],c[2],edge);pen.count++}pen.all.length=0}
   });return pen
 }
+// Up to the first number nothing changes. The second is never passed, however many fight.
+export const PAINT=Object.freeze({desk:[1.9,2.4],phone:[1.1,1.4]})
+export const shareOf=(sum,phone=false)=>{const [free,most]=PAINT[phone?'phone':'desk'];return sum<=free?1:(free+(most-free)*(1-Math.exp(-(sum-free)/(most-free))))/sum}
 const CLEAR=1.7 // metres kept open round the middle of a fighter, as seen from the lens
 const ball=r=>{const a=r()*2*PI,y=r()*2-1,c=sqrt(1-y*y);return [c*cos(a),y,c*sin(a)]}
 const leaving=(u,end)=>u>=end?0:min(1,sqrt((end-u)/.22)) // a puff keeps its size, then shrinks to nothing at its own time

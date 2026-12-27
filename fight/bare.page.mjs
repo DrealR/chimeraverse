@@ -41,8 +41,10 @@ export function makeClear({doc=document,win=globalThis,store=(()=>{try{return lo
     codes=[];if(dragged>60)dragged=0
     if(!v.clear){if(said)speak('');return}
     const hush=!q.here||!!q.page||q.held||C().shout?.talking||get('caption')?.classList.contains('on')||q.f.down>0
-    const n=C().me;speak(help.step(dt,{hush,device:q.dev,fight:q.fight,canFly:!q.c.wings[n]&&q.c.atoms[n]>=needs.wings,calling:C().padroom.calling,n:names()})??'')
+    off=q.f.onFoot===false?off+dt:0
+    const n=C().me;speak(help.step(dt,{hush,afoot:off<1,device:q.dev,fight:q.fight,canFly:!q.c.wings[n]&&q.c.atoms[n]>=needs.wings,calling:C().padroom.calling,n:names()})??'')
   }
+  let off=0 // s since your feet were on the ground
   const c_=q=>q.c.mode[C().me]==='air'
   // ---- Options. What people in the street do too, and every button that left the picture.
   const street=()=>[...doc.querySelectorAll('#free .row button')]

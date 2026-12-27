@@ -22,6 +22,7 @@ export const GRIP=Object.freeze({
   field:60,     // J: what one joule of your light moves. Chosen, not derived: with 1 no body could lift a house
   whole:1.05,   // s of digging: then it breaks off at the foot
   gap:9,        // m of air between you and what you hold
+  wind:.05,     // of its weight: how hard the air holds it back when you fly along with it
   comes:1.5,    // 1/s: how fast it comes near
   reach:150,    // m
   tug:cos(.12)  // the way you look has gone this far aside: that is a tug
@@ -43,6 +44,10 @@ export const tiltOf=(way,angle)=>[way[0]*angle,way[2]*angle]
 
 export const costs=(mass,was,now,up)=>max(0,.5*mass*(Math.pow(now[0],2)+Math.pow(now[1],2)+Math.pow(now[2],2)-Math.pow(was[0],2)-Math.pow(was[1],2)-Math.pow(was[2],2))+mass*GRIP.g*up)/GRIP.field
 
+// What the wind on it costs while you carry it through the air, in light.
+export const drags=(mass,speed,dt)=>mass*GRIP.g*GRIP.wind*speed*dt/GRIP.field
+// How fast it leaves along your look when it goes w faster than you, whoever you are at that moment. Nothing: that line cannot be reached, and it keeps your speed and gets only its own on top.
+export function leaves(own,look,w){const a=own[0]*look[0]+own[1]*look[1]+own[2]*look[2],k=w*w-(Math.pow(own[0],2)+Math.pow(own[1],2)+Math.pow(own[2],2)-a*a),s=k<0?0:a+Math.sqrt(k);return s>0?s:0}
 export const comes=t=>t<=0?0:t>=GRIP.whole?Infinity:2.9+4.6*Math.pow((t/GRIP.whole),1.5) // blocks of 2 m from where you look
 export const tugs=(from,to)=>from[0]*to[0]+from[1]*to[1]+from[2]*to[2]<GRIP.tug
 export const hangs=wide=>wide*1.7+GRIP.gap*.8 // far enough to see all of it

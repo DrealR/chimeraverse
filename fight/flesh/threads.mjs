@@ -6,13 +6,14 @@ import {BONES,spin,qmul} from '../pose.mjs'
 import {hash} from '../build.mjs'
 import {threads,slots,stand,SLOTS} from './body.mjs'
 import {joints,build,marks} from './sculpt.mjs'
+import {lies} from './wraps/show.mjs'
 const {hypot,min,max,exp,abs,floor,sqrt}=Math
 const GIVE=.92,TIMES=16,STEP=1/120,MOST=12,FALL=16.7,SHARE=.9,SIDE=.5,REST=240,COMB=60 // the fight's own gravity; what neighbours share; the quiet steps before the first picture; how strongly a root keeps its set, 1/s2
 const num=(v,lo,hi,or=0)=>typeof v==='number'&&Number.isFinite(v)?max(lo,min(hi,v)):or
 // What threads lie on: ovals fixed to bones, a little outside the armour. [bone, middle, radii]
 const solids=new Map(),solidOf=kind=>{if(!solids.has(kind)){const B=build[kind],M=marks(kind),oro=kind==='oro',[rx,ry,rz]=B.ribs,[hx,hy,hz]=B.hip,J=joints(kind),q=B.leg,long=(J.hipB[1]-J.kneeB[1])/2
   solids.set(kind,[['head',[M.skull[0],M.skull[1]-.01,M.skull[2]],[.212*M.scale[0],.225,.250*M.scale[2]]],['chest',[0,.46,-.01],[rx+.03,ry,rz+.055]],['chest',[0,.86,-.02],[oro?.55:.40,.16,oro?.25:.16]],['pelvis',[0,.02,-.005],[hx+.035,hy+.09,hz+.045]],
-    ...['hipA','hipB'].map(b=>[b,[0,-long,.01],[.165*q,long+.12,.175*q]]),...['kneeA','kneeB'].map(b=>[b,[0,-.36,-.01],[.13*q,.46,.14*q]])].map(([b,c,r])=>({b:BONES.indexOf(b)*7,c,r})))}return solids.get(kind)}
+    ...['hipA','hipB'].map(b=>[b,[0,-long,.01],[.165*q,long+.12,.175*q]]),...['kneeA','kneeB'].map(b=>[b,[0,-.36,-.01],[.13*q,.46,.14*q]])].map(([b,c,r])=>({b:BONES.indexOf(b)*7,c,r})).concat(lies(kind,J.head,BONES.indexOf('head')*7)))}return solids.get(kind)}
 // How far inside the body a point is, in metres; zero outside.
 export function inside(kind,bone,p){let most=0;for(const s of solidOf(kind)){const q=[-bone[s.b+3],-bone[s.b+4],-bone[s.b+5],bone[s.b+6]],l=spin(q,[p[0]-bone[s.b],p[1]-bone[s.b+1],p[2]-bone[s.b+2]]),u=l.map((v,k)=>(v-s.c[k])/s.r[k]),d=hypot(...u);if(d<1)most=max(most,(1-d)*min(...s.r))}return most}
 // How each thread lies when its fighter stands still: found once by letting it settle, then kept as the set of the hair.
@@ -46,7 +47,7 @@ export function makeThreads(kind,seed=1){const comb=combOf(kind)
   const tie=(s,seg)=>{const x=at[s]-at[s-3],y=at[s+1]-at[s-2],z=at[s+2]-at[s-1],l=hypot(x,y,z);if(l<1e-9){at[s]=at[s-3];at[s+1]=at[s-2]-seg;at[s+2]=at[s-1];return}const m=seg/l;at[s]=at[s-3]+x*m;at[s+1]=at[s-2]+y*m;at[s+2]=at[s-1]+z*m}
   function tock(bone){
     tick++;const old=Float64Array.from(at);fix.fill(0);rub.fill(0);hold(bone,1);const w=hypot(...wind)
-    for(const {t,b,soft} of roots){const f=t.hair?1:.8,q=[bone[b+3],bone[b+4],bone[b+5],bone[b+6]]
+    for(const {t,b,soft} of roots){const f=t.air??(t.hair?1:.8),q=[bone[b+3],bone[b+4],bone[b+5],bone[b+6]]
       for(let k=1;k<t.n;k++){const s=(t.slot-SLOTS.threads+k)*3,e=k/(t.n-1)
         // Law: air takes a share of the difference in speed, more the faster it blows; a still room only calms a thread.
         const air=1-exp(-STEP*(2.4+.34*w*f)),h=hash(floor(tick/7),k,t.slot-SLOTS.threads+seed*97)*2-1,gust=h*min(9,w*.16)*e,set=comb?spin(q,[comb[s],comb[s+1],comb[s+2]]):null,keep=COMB*(1-soft*e)

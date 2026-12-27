@@ -3,7 +3,7 @@
 // Rule: only numbers and words from our own short lists ever leave. No name, no chat line, no sentence: what is not on a list is dropped.
 export const SECONDS=10,MOST=60000 // characters: the page's keeping place takes no more than 65536 bytes
 const CODES=['none','round','down','hand','light','busy','far','nothing','mend','full','locked'],PHASES=['fight','slow','mend','over','wait','ko']
-const MOVES=['jump','dodge','quick','heavy','force','grab','guard','beam','sheet','menu','boost','run','lock','give','ask','tag','join','chat','step','blade','hurl','well','pull','push','bear','view','world','wish','mend','before','after','charge','rise','drop','wind','out','chase','blast','parry','slow','hold','again','move']
+const MOVES=['jump','dodge','quick','heavy','force','grab','guard','beam','sheet','menu','boost','run','lock','give','ask','tag','join','chat','step','blade','hurl','well','pull','push','bear','view','world','wish','mend','before','after','charge','rise','drop','wind','out','chase','blast','parry','slow','hold','again','small','big','myself','move']
 const ACTS=['strike','grab','beam','cast','step','throw','hurl','well','pull','push','guard','mend']
 const n=(v,d=2)=>Number.isFinite(v)?+v.toFixed(d):0,list=(v,ok,most)=>Array.isArray(v)?v.filter(ok).slice(0,most):[],one=(v,all)=>all.includes(v)?v:null
 const vec=(v,d)=>Array.isArray(v)?v.slice(0,3).map(x=>n(x,d)):[0,0,0]

@@ -23,5 +23,5 @@ export function wear(view,{phone=false,calm=false,make=makeSkin}={}){
     // A town of a post: put it on, and take it off for good.
     take(grid,near){ours.add(grid);return get().ready(grid,-1,12000,near)},forget(grid){if(ours.has(grid)){ours.delete(grid);mine?.forget(grid)}},warm:()=>void get()
   }
-  view.smooth=skin;view.begin=()=>{mine?.begin();begin()};view.cube=(...a)=>{if(!(on&&mine.lump(...a)))cube(...a)};return skin
+  view.smooth=skin;view.begin=()=>{mine?.begin();begin()};view.cube=(...a)=>on&&mine.lump(...a)?true:cube(...a);return skin
 }

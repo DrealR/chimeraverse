@@ -5,7 +5,7 @@ import {AT,COUNT} from './padmap.mjs'
 import {IN} from './more.mjs'
 const fitted=existsSync(new URL('./fakepage.mjs',import.meta.url));export const only={skip:!fitted&&'it needs the game around it'}
 const {openPage}=fitted?await import('./fakepage.mjs'):{}
-export const GIFT=[AT.l3,AT.r3],JOIN=[AT.cross]
+export const GIFT=[AT.l2,AT.r3],JOIN=[AT.cross]
 let n=0
 export async function people(search,run){
   const named=readFileSync(new URL('./index.html',import.meta.url),'utf8').match(/<html[^>]*data-you="(\w+)"/)?.[1],page=openPage({search,touch:false,wide:1440,tall:900}),doc=globalThis.document;let list=[]

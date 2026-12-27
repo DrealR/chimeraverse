@@ -177,6 +177,7 @@ ${dollFS(MAT)}
  }
  for(int i=0;i<8;i++){if(uLamp[i].w<=0.)continue;vec3 l=uLamp[i].xyz-vL;float d2=dot(l,l),q2=uLamp[i].w;l*=inversesqrt(max(d2,1e-4));float at=q2/(d2+16.);vec3 hl=normalize(l-V);float nh2=max(dot(N,hl),0.),g2=nh2*nh2*(a2-1.)+1.;col+=uLampC[i]*at*(sat(dot(N,l)*.85+.15)*df+min(a2/(g2*g2),9.)*(f0+.02)*.35*max(dot(N,l),0.)+al*.05)*mix(.45,1.,occ);}
  em+=uHue*formGlow*uEmit*(1.-.4*uForm.z); col+=em;col+=(S*.22+up*.35+uHue*.3*daylightBright(up))*pow(max(0.,1.-nv),3.5)*mix(.25,.8,occ)*mix(.35,1.,sat(far/14.))*(wet>0.?0.:1.); // an edge of light, so a fighter stands out from the wall behind
+ vec3 skyT_=max(uDaylightSky[2]*.85+uDaylightSky[3]*.35,vec3(.16,.22,.30));float skyF_=smoothstep(-.25,.75,N.y)*.78+.22*smoothstep(-.2,.8,dot(N,L));col+=skyT_*pow(max(0.,1.-nv),2.4)*skyF_*.62*mix(.45,1.,occ)*(wet>0.?0.:1.);
  ${T.own?`if(uFlip==0.&&uDaylightMore.z>0.&&hem<25.){float rim=daylightRim(normalize(vN)*(gl_FrontFacing?1.:-1.),V);if(${is('hair','brow')})rim*=.33;if(rim>0.)col=daylightApart(col,daylightMeet(daylightBlocks(vL),V,word,up),up,rim);}`:''}
  if(!(col.r>=0.&&col.g>=0.&&col.b>=0.&&col.r+col.g+col.b<1e5))col=al*gather(vec3(0,1,0)); // where a joint folds a corner of skin or cloth, the sums above can have no answer: there it is its own colour in the open sky's light
  oC=vec4(daylightReal(col,6e4),uFlip>0.?1.:0.);}`}

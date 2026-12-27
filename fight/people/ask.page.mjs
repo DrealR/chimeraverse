@@ -5,6 +5,7 @@
 // Rule: nobody goes on a journey because somebody else said so. With two who play, both have to want it.
 import {brand,label,say as named} from '../padmap.mjs'
 import {makeHold,speech} from './hold.mjs'
+import {hear as understand,GO} from './words.mjs'
 const JOBS=['quick','heavy','jump'],BUTTONS=[2,3,0],OFF=[...JOBS,'wind','rise','dodge'],REST=.45,ALONE=.6,AGREE=30 // s the buttons still belong to the talk, s a digit stands alone before it is a pick, s a wish to travel together stays
 const CSS=`body.peopled #free .row{display:none}
 body.glass.glass:not(.alone):is(.talk) #chat.asks{inset:auto auto calc(var(--keys,0px) + max(112px,17vh,var(--over,0px))) 50%;width:min(460px,88vw);height:auto;padding:0;display:block;transform:translateX(-50%);background:none;box-shadow:none;border-radius:0;overflow:visible}
@@ -17,8 +18,8 @@ export function makeAskPage({folks,desk,glass,log,game,doc=globalThis.document,p
   const get=id=>doc.getElementById(id),chat=()=>get('chat'),line=()=>get('line'),css=doc.createElement('style');css.textContent=CSS;doc.head?.append(css)
   let typed=-1,digit=null,shut=-9,looked=-9,armed='',finger=false,swallow=false,pads=-1,trip=null;const todo=[],quiet=[],until=[] // quiet: s. until: that button is still down
   const S=()=>folks.life?.S,Q=()=>game.on()&&folks.on&&S()?.people.length?folks.life.ask??null:null,place=(e,text)=>{if(e&&e.placeholder!==text)e.placeholder=text}
-  const idle=()=>{const c=S()?.chats[typed];return c?'Say anything':''}
-  function tell(q){const p=posts(),alone=!game.shared();q.know({who:[...game.who],play:game.players(),world:game.world(),worlds:3,sisters:game.sisters??[],board:!!desk?.board?.(),homes:alone&&p?.homes?p.homes.map(h=>({id:h.id,name:h.name})):[],post:alone&&!!p?.open,home:p?.home?.world?.id??null,apart:game.apart()})}
+  const idle=()=>{const c=S()?.chats[typed];return c?'Tell '+(Q()?.name?.(c)??'someone'):''}
+  function tell(q){const p=posts(),alone=!game.shared();q.know({who:[...game.who],play:game.players(),world:game.world(),worlds:3,sisters:game.sisters??[],board:!!desk?.board?.(),homes:alone&&p?.homes?p.homes.map(h=>({id:h.id,name:h.name})):[],post:alone&&!!p?.open,home:p?.home?.world?.id??null,apart:game.apart(),alone:alone&&game.players().length<2})}
   const dress=on=>{const c=chat();if(on&&c?.style.setProperty){const r=get('acts')?.getBoundingClientRect?.(),h=page.innerHeight??0;c.style.setProperty('--over',game.touch&&r?.height>1&&r.top>h/2?`${Math.round(h-r.top+10)}px`:'0px')} // above the buttons on glass, however many rows they have
     c?.classList.toggle('asks',on);doc.body.classList.toggle('asking',on);const l=line();if(l){l.dataset.usual??=l.placeholder;place(l,on?idle():l.dataset.usual)}}
   const leave=()=>{typed=-1;digit=null;shut=game.time();const l=line();if(l)l.value='';glass.talk(false)}
@@ -50,6 +51,7 @@ export function makeAskPage({folks,desk,glass,log,game,doc=globalThis.document,p
       if(c.line)log(c.name,c.line);if(game.pad(by))return true
       if(typed>=0&&typed!==by)q.close(typed);typed=by;digit=null;dress(true);doc.body.classList.remove('alone');glass.talk(true);if(game.touch)line()?.blur();return true
     },
+    toLine(){api.takes(false);Q()?.close(game.me());dress(false)},
     // A line somebody sent. True: it was said to a person, and not to the game.
     heard(text){const t=String(text).trim(),by=typed>=0?typed:game.me();if(!t||t[0]==='/'||!Q())return false;digit=null;return S().chats[by]&&/^[1-3]$/.test(t)?pick(by,+t-1):say(by,t)},
     // One of the three lines was tapped.

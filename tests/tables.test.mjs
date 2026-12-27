@@ -8,6 +8,13 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const rules=[
+  ['fight/black-hole-rattle',()=>import('../fight/black-hole-rattle/laws.mjs'),()=>import('../fight/black-hole-rattle/cases.mjs'),new URL('../fight/black-hole-rattle/src/lib.rt',import.meta.url)],
+  ['fight/clearview-rattle',()=>import('../fight/clearview-rattle/laws.mjs'),()=>import('../fight/clearview-rattle/cases.mjs'),new URL('../fight/clearview-rattle/src/lib.rt',import.meta.url)],
+  ['fight/hold-rattle',()=>import('../fight/hold-rattle/laws.mjs'),()=>import('../fight/hold-rattle/cases.mjs'),new URL('../fight/hold-rattle/src/lib.rt',import.meta.url)],
+  ['fight/mend-rattle',()=>import('../fight/mend-rattle/laws.mjs'),()=>import('../fight/mend-rattle/cases.mjs'),new URL('../fight/mend-rattle/src/lib.rt',import.meta.url)],
+  ['fight/size-rattle',()=>import('../fight/size-rattle/laws.mjs'),()=>import('../fight/size-rattle/cases.mjs'),new URL('../fight/size-rattle/src/lib.rt',import.meta.url)],
+  ['fight/true-reach-rattle',()=>import('../fight/true-reach-rattle/laws.mjs'),()=>import('../fight/true-reach-rattle/cases.mjs'),new URL('../fight/true-reach-rattle/src/lib.rt',import.meta.url)],
+  ['fight/up-always-rattle',()=>import('../fight/up-always-rattle/laws.mjs'),()=>import('../fight/up-always-rattle/cases.mjs'),new URL('../fight/up-always-rattle/src/lib.rt',import.meta.url)],
   ['city/join/rattle',()=>import('../city/join/rattle/laws.mjs'),()=>import('../city/join/rattle/cases.mjs'),new URL('../city/join/rattle/src/lib.rt',import.meta.url)],
   ['fight/air-rattle',()=>import('../fight/air-rattle/laws.mjs'),()=>import('../fight/air-rattle/cases.mjs'),new URL('../fight/air-rattle/src/lib.rt',import.meta.url)],
   ['fight/awaken-rattle',()=>import('../fight/awaken-rattle/laws.mjs'),()=>import('../fight/awaken-rattle/cases.mjs'),new URL('../fight/awaken-rattle/src/lib.rt',import.meta.url)],

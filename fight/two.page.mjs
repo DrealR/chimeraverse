@@ -18,6 +18,9 @@ import {sped} from './laps.mjs'
 import {makeRoll} from './layers.mjs'
 const rolls=makeRoll(2)
 import {clearing,crowd,wider,hole,WALL,WIDE} from './clearing.mjs'
+import {sizeOf} from './size.mjs'
+import {makeLockPress} from './lockpress.mjs'
+import {armOf,windowOf,sized} from './size.view.mjs'
 const {hypot,sin,cos,min,max,exp,sqrt,ceil,atan,PI}=Math
 const add=(a,b,k=1)=>a.map((v,i)=>v+b[i]*k),sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0),len=v=>hypot(...v),unit=v=>{const l=len(v)||1;return v.map(x=>x/l)},lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
 const PADS=16,SEATS=8,LEARN=45,TILT=.33 // places in the browser's list, players who may have dropped out, s the first hints stay, s for the tint of speed
@@ -46,7 +49,7 @@ export function makeTwo(game){
   const facing=p=>{const s=game.law(),t=s.f[p.target];return t&&t.side!==p.side?game.body(t.i):s.f.find(o=>o.side!==p.side&&o.within<0)??s.f[game.me()]}
   // ---- the second lens. It has everything of its own that remembers.
   const beside=makeClashLens({calm})
-  let eye,ride,look,dip,reins,place='shoulder',bare=null,shot=null,stood=null,mode='',tilted=[0,0,0],opened=[],roomy=0,stoodAt=null,cut=true
+  const lockPress=makeLockPress();let eye,ride,look,dip,reins,place='shoulder',bare=null,shot=null,stood=null,mode='',tilted=[0,0,0],opened=[],roomy=0,stoodAt=null,cut=true
   function fresh(){eye=makeEye();ride=makeRide({calm});look=makeLook();dip=makeDip();bare=shot=stood=stoodAt=null;mode='';tilted=[0,0,0];opened=game.who.map(()=>0);roomy=0;cut=true
     reins=game.makeReins&&look.take?game.makeReins({calm,touch:false,store:null,page:null,place,say:(t,s)=>say(t,s),name:i=>game.who[i]??'them'}):null}
   const others=(p,at=q=>q.x)=>game.law().f.filter(q=>q.i!==p.i&&!q.out&&!(q.within>=0)).map(q=>({i:q.i,x:at(q),friend:q.side===p.side}))
@@ -60,12 +63,12 @@ export function makeTwo(game){
     const s=game.law(),T=game.trip(),p=game.body(body),o=facing(p),at=q=>lerp(game.prev[q.i],q.x,lag),H=at(p),X=at(o),aspect=game.shape(),lull=game.lull(),pace=game.pace()*lull,sea=game.sea(),wet=!!sea&&!T&&!s.aloft,g=felt;felt=null
     const inside=!T&&!s.aloft&&s.climb?.inside?.[body]!==false;dip.step(dt,wet&&inside?p.x[1]:9,wet&&inside);const low=T||s.aloft||!inside?-1/0:dip.low
     if(g?.view){if(!reins?.next(place==='wide')){place=next(place);reins?.place(place);say(NAMES[place],1.2)}}
-    if(g?.lock)reins?reins.ask('lock'):look.face()
-    if(reins)shot=reins.step(dt,{look,keys:NONE,pad:STILL,rise:0,boost:false,stick:g,inside:true,mine:true,trip:!!T,way:T?.dir,hero:{x:H,v:T?p.v:sped(s.climb,p),face:p.face},thrown:p.down>0||p.heldBy.length>0,busy:!!p.hold||p.out,foes:others(p,at),target:o.i,holds:p.hold?.to??-1,round:game.sight?.of(body)?.k??0,solid:game.solid,low,aspect,shot:shot??bare??first(H,X,p,o,aspect,low),idle:0})??shot
+    if(reins)lockPress(g,game.time(),{on:()=>reins.lock!==null,asks:()=>reins.ask('lock')});else if(g?.lock)look.face()
+    if(reins)shot=reins.step(dt,{look,keys:NONE,pad:STILL,rise:0,boost:false,stick:g,inside:true,mine:true,trip:!!T,way:T?.dir,hero:{x:H,v:T?p.v:sped(s.climb,p),face:p.face},thrown:p.down>0||p.heldBy.length>0,busy:!!p.hold||p.out,foes:others(p,at),target:o.i,holds:p.hold?.to??-1,round:game.sight?.of(body)?.k??0,solid:game.solid,low,aspect,shot:shot??bare??first(H,X,p,o,aspect,low),idle:0,size:T?1:armOf(sizeOf(p))})??shot
     else{
       look.tick(dt);if(g?.look?.[0]||g?.look?.[1])look.turn(g.look[0]*dt,g.look[1]*dt);if(g?.zoom)look.zoom(exp(g.zoom*1.6*dt))
       const h={x:H,v:p.v.map(v=>v*pace),face:p.face},r={x:X,v:o.v.map(v=>v*pace)},to=T?'trip':place;if(to!==mode){if(bare){eye.hold(bare);ride.hold({...bare,anchor:H})}mode=to}
-      if(!bare||lull)bare=T?eye.fly(h,r,dt*lull,T.now,{aspect}):place==='wide'?eye.fight(h,r,dt*lull,{solid:game.solid,aspect,play:true}):ride.step(place,h,r,dt*lull,{solid:game.solid,aspect,low})
+      if(!bare||lull)bare=T?eye.fly(h,r,dt*lull,T.now,{aspect}):place==='wide'?eye.fight(h,r,dt*lull,{solid:game.solid,aspect,play:true,room:max(1,armOf(sizeOf(p)),armOf(sizeOf(o)))}):ride.step(place,h,r,dt*lull,{size:armOf(sizeOf(p)),solid:game.solid,aspect,low})
       shot=look.lay(bare,{dt,lull,hero:H,rival:X,w:1,steady:true,through:true,waits:false,solid:game.solid,low,aspect})
     }
     stood=H;const q=lens({...shot,x:add(base,shot.x)});if(!T){if(inside)Object.assign(q,sunk(q,add(base,shot.x),base[1],dt));rolls.tick(dt);Object.assign(q,rolls.hold(body,q,add(base,H)))}
@@ -75,7 +78,7 @@ export function makeTwo(game){
     const local=sub(q.eye,base),open=opening(shot.wide,aspect,calm?0:kick*lull),ty=game.broadly({tx:open.tx,ty:open.ty}).ty,opens=cut?1:dt,wide=T?0:elbow(local,f,r,ty*aspect,ty,[H,X],opens)
     const C=game.C,speed=T?T.w:len(p.v),fast=T?speed/sqrt(C*C+speed*speed)*.62:min(.9,speed/C);tilted=add(tilted,sub((T?T.dir:unit(p.v)).map(v=>v*fast),tilted),cut||calm?1:1-exp(-dt/TILT));const beta=len(tilted)
     game.sight?.sees(body,s,{eye:local,f,r,ty,up:reins?dotAt(reins,shot,open.ty):0,x:H,dt,locked:reins?.lock??null,at:i=>i===o.i?X:s.f[i].x})
-    return now={p,o,H,X,local,ty,clear:clearing(local,[H,X]),with:{inside,eye:q.eye,f,r,roll:calm?0:shot.lean??0,fov:2*atan(ty),go:beta>1e-6?unit(tilted):[0,0,1],beta:calm?0:beta,see:T?[]:[[H,p.i],[X,o.i]].map(([x,i])=>({at:add(x,[0,.4,0]),r:max(through(i,local,x,opens)*max(4.4,.06*len(sub(x,local))),wide*WIDE),color:game.tint(i).map(c=>c*.5)}))}}
+    return now={p,o,H,X,local,ty,clear:clearing(local,[sized(H,sizeOf(p)),sized(X,sizeOf(o))]),with:{inside,eye:q.eye,f,r,roll:calm?0:shot.lean??0,fov:2*atan(ty),go:beta>1e-6?unit(tilted):[0,0,1],beta:calm?0:beta,see:T?[]:[[H,p.i],[X,o.i]].map(([x,i])=>({at:add(x,[0,.4,0]),r:max(through(i,local,x,opens)*max(4.4*windowOf(i===p.i?sizeOf(p):sizeOf(o)),.06*len(sub(x,local))),wide*WIDE),color:game.tint(i).map(c=>c*.5)}))}}
   }
   const NONE=new Set(),STILL=Object.freeze({x:0,y:0}),first=(H,X,p,o,aspect,low)=>ride.step('shoulder',{x:H,v:p.v,face:p.face},{x:X},0,{solid:game.solid,aspect,low})
   // Through the surface of the sea with whoever it follows, as the first lens does (undersea.mjs).

@@ -47,7 +47,7 @@ export function drawPull(pen,from,to,hue,k,{time=0,calm=false,wide=1}={}){
 export function makeFallen(people){
   const N=people.length,ghosts=[],lamps=[],paths=Array.from({length:N},()=>[]),sweeps=Array.from({length:N},()=>[])
   const ghost=i=>ghosts[i]??={kind:people[i].kind,bones:new Float32Array(slots(people[i].kind)*BONE),rig:{face:{units:new Float32Array(people[i].rig.face.units.length)}},health:new Float32Array(people[i].health.length).fill(1),glow:0,alarm:0,charge:0,index:i,at:[0,0,0],slight:true}
-  const palmOf=(i,h,at,K)=>{const b=people[i].bones,s=WRIST[h];return add(at(i),add(place(b,s),spin(turned(b,s),PALM)),K)}
+  const palmOf=(i,h,at,K)=>{const b=people[i].bones,s=WRIST[h];return add(at(i),add(place(b,s),spin(turned(b,s),PALM),b[s*BONE+3]||1),K)}
   const wristOf=(i,h,at,K)=>add(at(i),place(people[i].bones,WRIST[h]),K)
   return {
     // Where a thing is in this picture, for whoever wants to look at it.

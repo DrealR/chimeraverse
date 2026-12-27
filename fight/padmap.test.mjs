@@ -8,8 +8,8 @@ test('the checked tables and the ones written down by hand agree on every pair o
   for(const bad of [[-1,0],[256,0],[1.5,0],['0',0],[0]])assert.throws(()=>row(...bad),RangeError)
 })
 // Without a button in our layout, and why that loses nothing: the old wheel; pull and push are one press now, the long hand; a power card takes a
-// button of its own when somebody carries one; mend and the wish are in the second set of three, the three over time in the third; the next world and the other fighter are on the pause page.
-const NOWHERE=['force','pull','push','power1','power2','power3','mend','wish','slow','hold','again','world','before','after']
+// button of its own when somebody carries one; mend and the wish are in the second set of three, the three over time in the third, how large you are in the fourth; the next world and the other fighter are on the pause page.
+const NOWHERE=['force','pull','push','power1','power2','power3','mend','wish','slow','hold','again','small','big','myself','world','before','after']
 test('every move says the button that does it, every place in the layout is a move, and no two moves share one',()=>{
   const at=id=>{const l=buttonsOf(id);return job(l.at(-1),l.length<2?0:l[0]===AT.l2?FILL:BLOCK)},placed=Object.values(LAYOUT).flatMap(r=>Object.values(r));for(const id of placed)assert.ok(N[id],id)
   for(const m of MOVES.slice(1))if(m.does&&!m.from){if(!buttonsOf(m.id).length){assert.ok(NOWHERE.includes(m.id),m.id+' has no button');continue}assert.equal(at(m.id),N[m.id],m.id);assert.ok(placed.includes(m.id),m.id)}
@@ -46,6 +46,8 @@ test('L2 takes your three powers and lets go of nothing else: every button does 
 })
 test('the next three powers stand where the first three stood, wherever that is, and a card takes its own place',()=>{
   assert.equal(holding(LAYOUT,SETS[0]),LAYOUT);const second=holding(LAYOUT,SETS[1]);assert.deepEqual([second.load.square,second.load.triangle,second.load.cross],SETS[1]);assert.equal(second.load.r1,'windup');assert.deepEqual(second.alone,LAYOUT.alone);assert.equal(second.block.cross,'step','behind the block it stays')
+  const fourth=holding(LAYOUT,SETS[3]);assert.equal(SETS.length,4);assert.deepEqual([fourth.load.square,fourth.load.triangle,fourth.load.cross],['small','big','myself']);{const was=wear(fourth);try{assert.deepEqual(['small','big','myself'].map(id=>say(id)),['L2 + □','L2 + △','L2 + ✕'])}finally{wear(was)}}
+  for(const id of ['small','big','myself'])assert.ok(move(id).does.length<=60,id)
   const moved=layoutOf({load:{square:'windup'}}),l=holding(moved,SETS[1]);assert.equal(moved.load.r1,'hurl');assert.equal(l.load.r1,SETS[1][0]);assert.equal(l.load.square,'windup')
   const card=holding(LAYOUT,['hurl','power2','step']);assert.equal(card.load.triangle,'power2');assert.equal(card.load.square,'hurl');const was=wear(card);try{assert.equal(say('power2'),'L2 + △');assert.equal(say('well'),'')}finally{wear(was)}
 })

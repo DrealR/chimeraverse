@@ -6,6 +6,8 @@ import {keep as keep_} from './kept.mjs'
 // Rule: every joule of force push, pull, bear pressure, step wake, debris sweep, or extended mend comes out
 // of the caster's own charge, accounting for existing target speed, with exact braced Newton 3rd law recoil.
 import {refusal, reserve_ok} from './force-rattle/laws.mjs'
+import {reach_reason} from './true-reach-rattle/laws.mjs'
+import {MEND_MIN, MEND_REACH_MAX} from './mend.mjs'
 
 const {hypot, min, max, abs, floor, ceil, round, sin, cos, sqrt} = Math
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -53,6 +55,12 @@ export function canAutoSpend(chargeJ, costJ) {
 export function refusalFor({over = false, down = false, busy = false, dim = false, far = false, noHand = false, need = 0} = {}) {
   const state = (over ? 1 : 0) | (down ? 2 : 0) | (busy ? 4 : 0) | (dim ? 8 : 0) | (far ? 16 : 0) | (noHand ? 32 : 0)
   return refusal(state, max(0, min(6, need | 0)))
+}
+
+// Compiled Rattle check (Order R): exact refusal code for Pull/Push/Grab without false "too far".
+export function reachReason({over = false, down = false, noHand = false, lowLight = false, busy = false, dodged = false, situation = 0} = {}) {
+  const flags = (over ? 32 : 0) | (down ? 16 : 0) | (noHand ? 8 : 0) | (lowLight ? 4 : 0) | (busy ? 2 : 0) | (dodged ? 1 : 0)
+  return reach_reason(flags, max(0, min(3, situation | 0)))
 }
 
 // Exact kinetic energy delta for impulse J along dir when target already has relative speed vRel along dir:
@@ -118,7 +126,7 @@ export function makeForce(w) {
   const mem = s.f.map(() => ({
     wasPull: false, wasPush: false, wasStep: false, mended: false, dry: false,
     askPull: false, askPush: false, askGrab: false, askBear: false, askAsk: false, askMend: false,
-    flashAt: -9, pullAt: -9, pushAt: -9, bearStunAt: -9, noAt: -9, lastNo: '',
+    flashAt: -9, bearStunAt: -9, noAt: -9, lastNo: '', look: null,
   }))
 
   // Start fighters with enough light to use any far power on second 1.
@@ -127,50 +135,127 @@ export function makeForce(w) {
   }
   reset()
 
-  // Single shared cone direction used by BOTH refusal checks and debris sweeps.
-  function coneDir(f) {
-    const o = foe(f)
-    return o.i >= 0 && !o.out && o.within < 0 ? unit(sub(o.x, f.x)) : f.face
+  // Look direction first (gaze / free aim / ahead / face), shared by humans and machines alike.
+  function lookDir(f, x) {
+    const raw = x?.gaze ?? (Array.isArray(x?.aim) ? x.aim : null) ?? f.ahead ?? mem[f.i]?.look ?? f.face
+    return unit(raw ?? f.face)
   }
 
-  function hasBrokenNear(f) {
-    for (let n = 0; n < L.n; n++) {
-      if (L.mode[n] !== 0) continue
-      if (hypot(L.x[n * 3] - f.x[0], L.x[n * 3 + 1] - f.x[1], L.x[n * 3 + 2] - f.x[2]) <= MEND_REACH) return true
-    }
-    for (const [i] of home) {
-      if (len(sub(placeOf(i), f.x)) <= MEND_REACH) return true
-    }
-    for (const o of s.f) {
-      if (o.side !== f.side || o.out || o.within >= 0) continue
-      for (const c of o.chips) if (len(sub(c.x, f.x)) <= MEND_REACH) return true
-    }
-    return false
+  function insideSomething(o) {
+    return !!(o && (o.within >= 0 || solid(o.x)))
   }
 
-  function hasLooseInCone(f) {
-    const dir = coneDir(f)
+  function stoneAlong(f, dir, reach = WILL_REACH) {
+    let best = 1e9
     for (let n = 0; n < L.n; n++) {
       if (L.mode[n] !== 0) continue
       const dx = L.x[n * 3] - f.x[0], dy = L.x[n * 3 + 1] - f.x[1], dz = L.x[n * 3 + 2] - f.x[2]
       const d = hypot(dx, dy, dz)
-      if (d > 2 && d <= 80 && (dx * dir[0] + dy * dir[1] + dz * dir[2]) / d > CONE_DOT) return true
+      if (d > 2 && d <= reach && (dx * dir[0] + dy * dir[1] + dz * dir[2]) / d > CONE_DOT && d < best) best = d
     }
     for (const q of s.slabs) {
       if (q.hands?.length) continue
       const d = sub(q.at, f.x), l = len(d)
-      if (l > 2 && l <= 80 && dot(d, dir) / l > CONE_DOT) return true
+      if (l > 2 && l <= reach && dot(d, dir) / l > CONE_DOT && l < best) best = l
+    }
+    return best < 1e9 ? {dist: best} : null
+  }
+
+  // What you look at first, then the foe. Same law for humans and machines.
+  function resolveTarget(f, dir, reach = WILL_REACH) {
+    const d0 = unit(dir ?? f.ahead ?? f.face)
+    const liveFoes = []
+    for (const e of s.f) {
+      if (e === f || e.out || e.side === f.side || pals(f.i, e.i)) continue
+      liveFoes.push(e)
+    }
+    const accessible = [], insideList = []
+    for (const e of liveFoes) {
+      if (insideSomething(e)) insideList.push(e)
+      else accessible.push({e, dist: len(sub(e.x, f.x))})
+    }
+    accessible.sort((a, b) => a.dist - b.dist || a.e.i - b.e.i)
+
+    let lookFoe = null
+    for (const item of accessible) {
+      if (item.dist > reach) continue
+      const toE = unit(sub(item.e.x, f.x))
+      const align = item.dist <= 4 ? 1 : dot(toE, d0)
+      if (align > CONE_DOT && (!lookFoe || align > lookFoe.dot + 0.1 || (abs(align - lookFoe.dot) <= 0.1 && item.dist < lookFoe.dist))) {
+        lookFoe = {...item, dot: align}
+      }
+    }
+    const stone = stoneAlong(f, d0, reach)
+
+    const rawFoe = foe(f)
+    const baseCandidate = (rawFoe && rawFoe.i >= 0 && !rawFoe.out && rawFoe.side !== f.side && !pals(f.i, rawFoe.i))
+      ? rawFoe
+      : (f.target >= 0 && s.f[f.target] && !s.f[f.target].out && s.f[f.target].side !== f.side && !pals(f.i, s.f[f.target].i) ? s.f[f.target] : null)
+
+    if (lookFoe && (!stone || lookFoe.dot > 0.85 || lookFoe.dist <= stone.dist)) return {kind: 'foe', foe: lookFoe.e, dist: lookFoe.dist, dir: d0, situation: 0}
+    if (baseCandidate && !insideSomething(baseCandidate)) {
+      const closeDist = len(sub(baseCandidate.x, f.x))
+      if (closeDist <= 12) return {kind: 'foe', foe: baseCandidate, dist: closeDist, dir: unit(sub(baseCandidate.x, f.x)), situation: 0}
+    }
+    if (stone) return {kind: 'stone', foe: null, dist: stone.dist, dir: d0, situation: 0}
+    if (baseCandidate && !insideSomething(baseCandidate)) {
+      const dist = len(sub(baseCandidate.x, f.x))
+      if (dist <= reach) return {kind: 'foe', foe: baseCandidate, dist, dir: unit(sub(baseCandidate.x, f.x)), situation: 0}
+    }
+    if (accessible.length && accessible[0].dist <= reach) {
+      const best = accessible[0]
+      return {kind: 'foe', foe: best.e, dist: best.dist, dir: unit(sub(best.e.x, f.x)), situation: 0}
+    }
+    if (baseCandidate && !insideSomething(baseCandidate)) {
+      return {kind: 'far', foe: baseCandidate, dist: len(sub(baseCandidate.x, f.x)), reach, dir: d0, situation: 1}
+    }
+    if (accessible.length) {
+      return {kind: 'far', foe: accessible[0].e, dist: accessible[0].dist, reach, dir: d0, situation: 1}
+    }
+    if (baseCandidate && insideSomething(baseCandidate)) {
+      return {kind: 'inside', foe: baseCandidate, dist: 0, dir: d0, situation: 3}
+    }
+    if (insideList.length) {
+      return {kind: 'inside', foe: insideList[0], dist: 0, dir: d0, situation: 3}
+    }
+    return {kind: 'nobody', foe: null, dist: 1e9, dir: d0, situation: 2}
+  }
+
+  function coneDir(f) {
+    return lookDir(f, null)
+  }
+
+  function hasBrokenNear(f) {
+    const reach = MEND_REACH_MAX
+    for (let n = 0; n < L.n; n++) {
+      if (L.mode[n] !== 0) continue
+      if (hypot(L.x[n * 3] - f.x[0], L.x[n * 3 + 1] - f.x[1], L.x[n * 3 + 2] - f.x[2]) <= reach) return true
+    }
+    for (const [i, h] of home) {
+      if (len(sub(placeOf(i), f.x)) <= reach || len(sub(placeOf(h), f.x)) <= reach) return true
+    }
+    for (const q of s.slabs) {
+      if (q.hands?.length || !q.blocks?.length) continue
+      if (len(sub(q.at, f.x)) <= reach) return true
+    }
+    for (const o of s.f) {
+      if (o.side !== f.side || o.out || o.within >= 0) continue
+      for (const c of o.chips) if (len(sub(c.x, f.x)) <= reach) return true
     }
     return false
   }
 
-  function emitNo(f, code, move) {
-    if (!code || !s.flown[f.i]) return
+  function hasLooseInCone(f, dir = coneDir(f)) {
+    return !!stoneAlong(f, dir, WILL_REACH)
+  }
+
+  function emitNo(f, code, move, extra = null) {
+    if (!code) return
     const m = mem[f.i]
     if (s.time - m.noAt < 0.25 && m.lastNo === code + ':' + move) return
     m.noAt = s.time
     m.lastNo = code + ':' + move
-    say('force-no', f.x, {by: f.i, code, move})
+    say('force-no', f.x, {by: f.i, code, move, ...(extra ?? null)})
   }
 
   // Keep at least RESERVE_MJ on seat 0 while Aster is on auto-pilot before the player takes control.
@@ -196,16 +281,35 @@ export function makeForce(w) {
       const pull = x.pull === true, push = x.push === true
       m.dry = (pull || push) && x.gather === true && (f.charge < WILL_MIN || m.dry === true && f.charge < AGAIN)
       f.pull = pull && !m.dry; f.push = push && !m.dry
-      const o = foe(f), far = o.i >= 0 && !o.out && o.within < 0 ? len(sub(o.x, f.x)) : 1e9
+      const dir = lookDir(f, x)
+      m.look = dir
+      if (pull && !m.askPull) {
+        const t = resolveTarget(f, dir, WILL_REACH)
+        const code = reachReason({over, down, lowLight: f.charge < WILL_MIN, busy: joinedIn, situation: t.situation})
+        if (code) {
+          const extra = code === 6 && t.foe ? {to: t.foe.i, who: t.foe.name, far: max(WILL_REACH + 1, round(t.dist)), reach: WILL_REACH}
+            : code === 11 && t.foe ? {to: t.foe.i, who: t.foe.name} : null
+          emitNo(f, code, 'pull', extra)
+        }
+      }
+      if (push && !m.askPush) {
+        const t = resolveTarget(f, dir, WILL_REACH)
+        const code = reachReason({over, down, lowLight: f.charge < WILL_MIN, busy: joinedIn, situation: t.situation})
+        if (code) {
+          const extra = code === 6 && t.foe ? {to: t.foe.i, who: t.foe.name, far: max(WILL_REACH + 1, round(t.dist)), reach: WILL_REACH}
+            : code === 11 && t.foe ? {to: t.foe.i, who: t.foe.name} : null
+          emitNo(f, code, 'push', extra)
+        }
+      }
+      if (x.grab === true && !m.askGrab && !f.hold) {
+        const busy = !!(joinedIn || f.act || f.step || f.handWait > 0)
+        const lostHand = !!f.arms?.lost?.[1]
+        const bothBlades = !lostHand && f.arms?.holds?.[0] >= 0 && f.arms?.holds?.[1] >= 0
+        const offFull = !lostHand && !bothBlades && f.arms?.holds?.[1] >= 0
+        const code = reachReason({over, down, noHand: lostHand, busy: busy || bothBlades || offFull, situation: 0})
+        if (code) emitNo(f, code, bothBlades ? 'grab-both' : offFull ? 'grab-full' : 'grab')
+      }
       if (human) {
-        if (pull && !m.askPull) {
-          const code = joinedIn ? 5 : refusalFor({over, down, dim: f.charge < WILL_MIN, far: far > WILL_REACH && !hasLooseInCone(f), need: NEED.pull})
-          if (code) emitNo(f, code, 'pull')
-        }
-        if (push && !m.askPush) {
-          const code = joinedIn ? 5 : refusalFor({over, down, dim: f.charge < WILL_MIN, far: far > WILL_REACH && !hasLooseInCone(f), need: NEED.push})
-          if (code) emitNo(f, code, 'push')
-        }
         if (x.bear && !m.askBear) {
           const code = joinedIn ? 5 : refusalFor({over, down, dim: f.charge < BEAR_MIN, need: NEED.bear})
           if (code) emitNo(f, code, 'bear')
@@ -219,14 +323,7 @@ export function makeForce(w) {
           const busy = !!(joinedIn || f.seam || f.draw || f.act || f.step || held(f))
           const code = refusalFor({over, down, busy, far: !hasBrokenNear(f), need: NEED.mend})
           if (code) emitNo(f, code, 'mend')
-        }
-        if (x.grab === true && !m.askGrab && !f.hold) {
-          const busy = !!(joinedIn || f.act || f.step || f.handWait > 0)
-          const lostHand = !!f.arms?.lost?.[1]
-          const bothBlades = !lostHand && f.arms?.holds?.[0] >= 0 && f.arms?.holds?.[1] >= 0
-          const offFull = !lostHand && !bothBlades && f.arms?.holds?.[1] >= 0
-          const code = refusalFor({over, down, busy: busy || bothBlades || offFull, noHand: lostHand, need: NEED.grab})
-          if (code) emitNo(f, code, bothBlades ? 'grab-both' : offFull ? 'grab-full' : 'grab')
+          else if (f.charge < MEND_MIN) emitNo(f, 4, 'mend')
         }
       }
       // Pull and Push take the light for themselves, once there is some (dry.mjs). Until then it goes on coming in.
@@ -238,7 +335,7 @@ export function makeForce(w) {
       m.askGrab = x.grab === true
       m.askBear = x.bear === true
       m.askAsk = x.act === 'ask'
-      m.askMend = x.act === 'mend'
+      m.askMend = x.act === 'mend' || (f.mending === true && !x.act && !x.power && !x.stroke && !x.guard && !x.gather && !x.grab && !x.throw && !x.pull && !x.push && !x.placing)
     }
   }
 
@@ -253,19 +350,23 @@ export function makeForce(w) {
     emitNo(f, code, kind)
   }
 
-  function noGrab(f, o, why) {
+  function noGrab(f, o, why, far = null, reach = GRAB_REACH) {
     const lostHand = why === 'hand' && !!f.arms?.lost?.[1]
     const bothBlades = why === 'hand' && !lostHand && f.arms?.holds?.[0] >= 0 && f.arms?.holds?.[1] >= 0
     const offFull = why === 'hand' && !lostHand && !bothBlades && f.arms?.holds?.[1] >= 0
-    const code = refusalFor({
+    const situation = why === 'far' ? 1 : why === 'nobody' ? 2 : why === 'inside' ? 3 : 0
+    const code = reachReason({
       over: s.phase !== 'fight',
       down: f.down > 0,
       noHand: lostHand,
-      busy: bothBlades || offFull,
-      far: why === 'far',
-      need: NEED.grab,
+      busy: why === 'busy' || bothBlades || offFull,
+      dodged: why === 'dodged',
+      situation,
     })
-    emitNo(f, code, bothBlades ? 'grab-both' : offFull ? 'grab-full' : 'grab')
+    const r_ = round(reach)
+    const extra = code === 6 && o ? {to: o.i, who: o.name, far: max(r_ + 1, round(far ?? len(sub(o.x, f.x)))), reach: r_}
+      : (code === 11 || code === 12) && o ? {to: o.i, who: o.name} : null
+    emitNo(f, code, bothBlades ? 'grab-both' : offFull ? 'grab-full' : 'grab', extra)
   }
 
   // Improved Hurl block scan: wider loose radius + downward-biased tower reach so flying above roofs lifts city chunks.
@@ -297,9 +398,9 @@ export function makeForce(w) {
 
   // Sweep loose blocks and slabs in the shared forward cone, charging real light every tick anything moves
   // and multiplying every continuous term by dt (zero frame-rate dependence, zero free energy).
-  function sweepDebris(f, mode, dt, pulse) {
+  function sweepDebris(f, mode, dt, pulse, dirOverride = null) {
     if (f.charge <= 0) return 0
-    const targetDir = coneDir(f)
+    const targetDir = unit(dirOverride ?? coneDir(f))
     const sign = mode === 'push' ? 1 : -1
     const kick = (pulse ? 58 : 110 * dt) * sign
     const lift = (pulse ? (mode === 'push' ? 6 : 4) : (mode === 'push' ? 12 : 8) * dt)
@@ -310,7 +411,7 @@ export function makeForce(w) {
       if (L.mode[n] !== 0 || f.charge - paid < blockCost) continue
       const j = n * 3, dx = L.x[j] - f.x[0], dy = L.x[j + 1] - f.x[1], dz = L.x[j + 2] - f.x[2]
       const d = hypot(dx, dy, dz)
-      if (d < 2 || d > 80) continue
+      if (d < 2 || d > WILL_REACH) continue
       if ((dx * targetDir[0] + dy * targetDir[1] + dz * targetDir[2]) / d <= CONE_DOT) continue
       const scale = 1 / (1 + d / 35)
       L.v[j] += targetDir[0] * kick * scale
@@ -324,7 +425,7 @@ export function makeForce(w) {
     for (const q of s.slabs) {
       if (q.hands?.length || f.charge - paid < slabCost) continue
       const d = sub(q.at, f.x), l = len(d)
-      if (l < 2 || l > 80 || dot(d, targetDir) / l <= CONE_DOT) continue
+      if (l < 2 || l > WILL_REACH || dot(d, targetDir) / l <= CONE_DOT) continue
       const scale = 0.55 / (1 + l / 35)
       q.v = add(q.v, targetDir, kick * scale)
       q.v[1] += lift
@@ -378,10 +479,11 @@ export function makeForce(w) {
         const pulse = active && !m[wasKey]
         m[wasKey] = active
         if (!active) continue
-        const o = foe(f), validFoe = o.i >= 0 && !o.out && o.within < 0 && !pals(f.i, o.i)
-        const d = validFoe ? sub(o.x, f.x) : [0, 0, 0], dist = validFoe ? len(d) : 1e9
-        const movedDebris = sweepDebris(f, mode, dt, pulse)
-        if (validFoe && dist <= WILL_REACH) {
+        const target = resolveTarget(f, m.look ?? f.ahead ?? f.face, WILL_REACH)
+        const o = target.kind === 'foe' ? target.foe : null
+        const d = o ? sub(o.x, f.x) : [0, 0, 0], dist = o ? len(d) : 1e9
+        const movedDebris = sweepDebris(f, mode, dt, pulse, target.dir)
+        if (o && dist <= WILL_REACH) {
           const line = unit(d)
           const dir = mode === 'push'
             ? unit([line[0], line[1] + 0.14, line[2]])
@@ -399,24 +501,14 @@ export function makeForce(w) {
             } else if (pulse && dist < 115 && o.guard < 0) {
               o.down = max(o.down, 0.28)
             }
-            const modeAtKey = mode === 'push' ? 'pushAt' : 'pullAt'
-            const canFlash = s.time - m.flashAt >= FLASH_GAP
-            const modeSwitch = pulse && s.time - m[modeAtKey] >= FLASH_GAP
-            if (canFlash || modeSwitch) {
-              if (canFlash) m.flashAt = s.time
-              m[modeAtKey] = s.time
-              say(mode === 'push' ? 'will-push' : 'will-pull', o.x, {by: f.i, to: o.i, energy: res.paid, far: dist, ...(canFlash ? null : {quiet: true})})
+            if (s.time - m.flashAt >= FLASH_GAP) {
+              m.flashAt = s.time
+              say(mode === 'push' ? 'will-push' : 'will-pull', o.x, {by: f.i, to: o.i, energy: res.paid, far: dist})
             }
           }
-        } else if (movedDebris > 0) {
-          const modeAtKey = mode === 'push' ? 'pushAt' : 'pullAt'
-          const canFlash = s.time - m.flashAt >= FLASH_GAP
-          const modeSwitch = pulse && s.time - m[modeAtKey] >= FLASH_GAP
-          if (canFlash || modeSwitch) {
-            if (canFlash) m.flashAt = s.time
-            m[modeAtKey] = s.time
-            say(mode === 'push' ? 'will-push' : 'will-pull', add(f.x, coneDir(f), 14), {by: f.i, to: -1, energy: WILL_FLOW * dt, far: 14, ...(canFlash ? null : {quiet: true})})
-          }
+        } else if (movedDebris > 0 && s.time - m.flashAt >= FLASH_GAP) {
+          m.flashAt = s.time
+          say(mode === 'push' ? 'will-push' : 'will-pull', add(f.x, target.dir, min(20, target.dist || 14)), {by: f.i, to: -1, energy: WILL_FLOW * dt, far: min(WILL_REACH, target.dist || 14)})
         }
       }
 
@@ -449,40 +541,11 @@ export function makeForce(w) {
         }
       }
 
-      // 5. Extended Mend pull: draws loose rubble and lost armour from 24..62 m into friends.mjs reach,
-      // paying real light, clamping velocity <= 22 m/s, and clearing L.by so drawn pieces cannot hurt anyone.
-      if (live && f.mending && f.charge > 2e5) {
-        if (!m.mended && hasBrokenNear(f)) {
+      // 5. Mend start announcement (friends.mjs + mend.mjs handle exact flight, reach, and joule accounting).
+      if (live && f.mending && f.charge >= MEND_MIN) {
+        if (!m.mended && (hasBrokenNear(f) || f.carries > 0)) {
           m.mended = true
           say('mend', f.x, {by: f.i})
-        }
-        const pieceCost = 1.4e5 * dt
-        let drew = 0, paid = 0
-        for (let n = 0; n < L.n && drew < 8; n++) {
-          if (L.mode[n] !== 0 || f.charge - paid < pieceCost) continue
-          const j = n * 3, dx = f.x[0] - L.x[j], dy = f.x[1] - L.x[j + 1], dz = f.x[2] - L.x[j + 2]
-          const dist = hypot(dx, dy, dz)
-          if (dist <= 24 || dist > MEND_REACH) continue
-          const stepM = min(dist - 23.5, 22 * dt), k = stepM / dist
-          L.x[j] += dx * k; L.x[j + 1] += dy * k; L.x[j + 2] += dz * k
-          L.v[j] = (dx / dist) * 18; L.v[j + 1] = (dy / dist) * 18; L.v[j + 2] = (dz / dist) * 18
-          L.by[n] = 255; L.age[n] = max(L.age[n], 2.0)
-          paid += pieceCost; drew++
-        }
-        for (const o of s.f) {
-          if (o.side !== f.side || o.out || o.within >= 0) continue
-          for (const c of o.chips) {
-            if (f.charge - paid < pieceCost) break
-            const d = sub(f.x, c.x), dist = len(d)
-            if (dist <= 24 || dist > MEND_REACH) continue
-            const stepM = min(dist - 23.5, 22 * dt)
-            c.x = add(c.x, d, stepM / dist); c.still = false
-            paid += pieceCost
-          }
-        }
-        if (paid > 0) {
-          const spend = min(f.charge, paid)
-          f.charge = max(0, f.charge - spend); s.total.paid += spend; s.total.heat += spend * 0.5
         }
       } else {
         m.mended = false
@@ -500,6 +563,7 @@ export function makeForce(w) {
   return  keep_({
     reach: GRAB_REACH,
     reset, reserve, hands, step, hurl, noPower, noGrab, print,
+    pickTarget: (f, x, reach = GRAB_REACH) => resolveTarget(f, lookDir(f, x), reach),
     look: () => ({reach: WILL_REACH, startLight: START_LIGHT, reserveMj: RESERVE_MJ}),
   },()=>({set:[w],held:[s,price,FULL,CELL,X,Y,Z,grid,home,L,solid,mid,free,say,velocity,brace,pals,foe,arms,XZ,mem]}),v_=>{[w]=v_})
 }

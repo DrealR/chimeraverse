@@ -17,6 +17,7 @@ export const SLAM=55,INTO=70                                        // m/s into 
 export const WIND=.8,READY=.3,PAY=3e6,MORE=3e6,NEAR=9,WIDE=6,HALF=.5 // s, s, J, J more for all of it, m, m more, and the share that becomes motion
 export const PARTS=Object.freeze(['up','limp','floor','rise','wind'])
 export const FALL=9.8*1.7,FAR=7,HARD=12,REST=.7 // m/s2, the longest fall in s, m/s that count as a crash at the end of one, and how long whoever is beaten lies there before the city mends
+const AWAKE=4.5 // seconds of the player's clock, across the whole knockout in open flight
 const {hypot,min,max,floor,exp,sqrt}=Math
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],len=a=>hypot(a[0],a[1],a[2]),byte=v=>max(0,min(255,floor(v)))
 // Seconds a blow puts somebody out for. reached: joules, left: 0 to 1 of the plates.
@@ -33,10 +34,11 @@ export function makeDowned({s,left,say,dice:r,step:STEP,velocity,dent=()=>{},sho
   const T={out:0,floored:0,blasts:0,caught:0,longest:0}
   const open=f=>s.phase==='fight'&&!f.out&&!(f.within>=0)&&!f.joined&&!f.step
   const enter=(f,part,need)=>{const d=f.downed;d.part=part;d.t=0;d.need=need;f.down=max(f.down,.2)}
-  const rests=f=>(s.tick-f.downed.rest)*STEP<.25,loose=f=>(f.downed.part===1||f.out)&&!(f.within>=0)&&!f.heldBy?.length&&!(wet(f)>.2),falls=f=>loose(f)&&!s.aloft&&!rests(f),
+  const rests=f=>(s.tick-f.downed.rest)*STEP<.25,loose=f=>(f.downed.part===1||f.out)&&!(f.within>=0)&&!f.heldBy?.length&&!(wet(f)>.2),
+    falls=f=>loose(f)&&!s.aloft&&!rests(f)&&!(s.climb&&f.downed.rest>=0), // bouncing clear cannot start the same fall again
     late=(f,t)=>t>=FAR&&!(t<FAR+3&&f.v[1]<0&&f.x[1]<f.v[1]*-2.5) // long enough, unless they are about to meet the ground
   function fall(f,part,need,cause,by){
-    const d=f.downed;Object.assign(d,{cause,by,lost:0,air:false,held:false,hard:false,rest:-99,presses:0,pressed:s.tick,blows:0,plan:0,next:0});enter(f,part,need);f.act=null;f.guard=-1;f.draw=null;f.combo=0;f.braced=min(f.braced??0,s.time)
+    const d=f.downed;Object.assign(d,{cause,by,began:s.tick,lost:0,air:false,held:false,hard:false,rest:-99,presses:0,pressed:s.tick,blows:0,plan:0,next:0});enter(f,part,need);f.act=null;f.guard=-1;f.draw=null;f.combo=0;f.braced=min(f.braced??0,s.time)
   }
   function up(f){
     const d=f.downed;T.longest=max(T.longest,d.lost);say('wake',f.x,{by:f.i,cause:d.cause,seconds:d.lost,presses:d.presses});Object.assign(d,{part:0,t:0,need:0,held:false,hard:false,free:s.tick+GRACE/STEP})
@@ -107,6 +109,11 @@ export function makeDowned({s,left,say,dice:r,step:STEP,velocity,dent=()=>{},sho
           if(on){const k=exp(-dt*3.2);f.p=[f.p[0]*k,f.p[1],f.p[2]*k];f.v=velocity(f)}d.lie+=((on&&len(f.v)<18?1:0)-d.lie)*(1-exp(-dt*13));continue}
         if(f.downed.fell)Object.assign(f.downed,{fell:0,lay:0,hard:false})
         const d=f.downed;if(!d.part){d.lie=max(0,d.lie-dt*5);continue}
+        // Landing can restart the short recovery clock. It cannot postpone control forever.
+        if(s.climb&&(s.tick-d.began)*STEP>=AWAKE&&open(f)){
+          if(d.part===4&&d.t>=READY)blast(f)
+          up(f);continue
+        }
         d.t+=dt;d.lost+=STEP;const air=falls(f)&&!late(f,d.lost)&&!d.presses;if(air)d.air=true;else if(d.air&&!falls(f)){d.air=false;d.lost=min(d.lost,LONG-1);d.need=max(d.need,d.t+.6)} // the fall is over: what comes now is counted from here
         const over=!open(f),lies=(s.tick-d.rest)*STEP<.25
         const limit=d.part===3?RISE:d.part===4?min(WIND,max(READY,TOTAL-(d.lost-d.t))):d.need,held=d.held||d.part===4&&d.t<READY
@@ -115,7 +122,7 @@ export function makeDowned({s,left,say,dice:r,step:STEP,velocity,dent=()=>{},sho
         if(d.part===1&&to===2){T.floored++;d.hard=false;enter(f,2,LIE)}
         else if(to!==d.part){if(d.part===4)blast(f);if(to===0)up(f);else{enter(f,to,0);say(to===4?'winding':'rising',f.x,{by:f.i})}}
         if(d.part){f.down=max(f.down,.2);if(d.part===2&&d.t<.1&&f.p[1]>f.mass*4)f.p=[f.p[0],f.mass*4,f.p[2]]
-          if(lies){const k=exp(-dt*3.2);f.p=[f.p[0]*k,f.p[1],f.p[2]*k];f.v=velocity(f)} // they skid, and come to rest
+          if(lies&&!f.knock?.ground){const k=exp(-dt*3.2);f.p=[f.p[0]*k,f.p[1],f.p[2]*k];f.v=velocity(f)} // they skid, and come to rest
         }
         const goal=d.part===2?(d.t>d.need-.22?.72:1):d.part===3?.72*max(0,1-d.t/RISE):d.part===4?.3:d.part===1&&lies&&len(f.v)<18?1:0
         d.lie+=(goal-d.lie)*(1-exp(-dt*(d.part===3?22:13)))

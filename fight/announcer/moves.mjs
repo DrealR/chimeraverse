@@ -65,7 +65,10 @@ export const MOVES=Object.freeze([
   row('swap','Your Turn','You trade places with a friend',['tag'],2),
   row('both','Both Together','Two of you hit at the same moment',['beam','quick','heavy'],3),
   row('one','Two As One','You and a friend become one',['join'],3),
-  row('mend','Good As New','Puts a broken building back',['mend'],2)
+  row('mend','Good As New','Puts a broken building back',['mend'],2),
+  // the same matter, packed tight or spread wide
+  row('small','Pocket Storm','Packed tight: quick and hard to hit',['small'],2),
+  row('big','Street Wide','Spread wide: long arms and heavy steps',['big'],2)
 ])
 
 // ---- one more row, from another block or a card
@@ -108,6 +111,7 @@ export function came(e,s,beside=[],list=null){
     case'spring':{const to=e.to>=0?e.to:s?.f?.length===2?1-who:-1;return to>=0?it('echo',to):null} // the one who swung is named, and the one who guarded did it
     case'saber-out':return e.why==='let'?it('away',e.to):null
     case'mend':return it('mend')
+    case'size':return e.to==='small'||e.to==='big'?it(e.to):null
     default:return SAME[e.type]?it(SAME[e.type]):null
   }
 }

@@ -1,0 +1,84 @@
+// Mend hold-ramp and light-gating laws (Order A: Mend you can feel).
+// Bounded, total, zero-loose rules verified across all 65,536 byte pairs per function.
+//
+// Inputs:
+//   hold_sec (u8): whole seconds Mend has been held continuously (0..255).
+//   mode (u8): state enum (0..3):
+//     0  idle (neither holding nor tap-plate recall)
+//     1  dry (insufficient light)
+//     2  tap-plate recall active with light (own or ally armour plates)
+//     3  actively holding Mend in fight with light
+//
+// mend_reach(hold_sec, mode) -> u8 (metres, 0..120):
+//   Holding longer widens reach from 36 m up to 120 m (+14 m/s over 6 s).
+//   Tap-only plate recall reaches 48 m. Idle, dry, or out-of-range gives 0 m.
+#[total]
+pub fn mend_reach(hold_sec: u8, mode: u8) -> u8
+    ensures bound { result ≤ 120 }
+    ensures bad_mode { mode > 3 → result ≡ 0 }
+    ensures idle_or_dry { mode < 2 → result ≡ 0 }
+    ensures tap_reach { mode ≡ 2 → result ≡ 48 }
+    ensures hold_cap { mode ≡ 3 → hold_sec ≥ 6 → result ≡ 120 }
+    ensures hold_ramp { mode ≡ 3 → hold_sec < 6 → result ≡ 36 + hold_sec * 14 }
+{
+    if mode == 3 {
+        if hold_sec >= 6 {
+            120
+        } else {
+            36 + hold_sec * 14
+        }
+    } else if mode == 2 {
+        48
+    } else {
+        0
+    }
+}
+
+// mend_cap(hold_sec, mode) -> u8 (simultaneous building stones in flight, 0..48):
+//   Holding longer brings in more stones at once: 12 at start up to 48 at 4 s+.
+#[total]
+pub fn mend_cap(hold_sec: u8, mode: u8) -> u8
+    ensures bound { result ≤ 48 }
+    ensures not_holding { mode < 3 → result ≡ 0 }
+    ensures bad_mode { mode > 3 → result ≡ 0 }
+    ensures cap_max { mode ≡ 3 → hold_sec ≥ 4 → result ≡ 48 }
+    ensures cap_ramp { mode ≡ 3 → hold_sec < 4 → result ≡ 12 + hold_sec * 9 }
+{
+    if mode != 3 {
+        0
+    } else if hold_sec >= 4 {
+        48
+    } else {
+        12 + hold_sec * 9
+    }
+}
+
+// mend_cone(hold_sec, mode) -> u8 (encoded look-cone cosine floor = round((minCos + 1) * 100), 0..200):
+//   200 means closed (cos > 1).
+//   Starts tight at 145 (cos >= +0.45, directly on the building you look at)
+//   and widens step-by-step to 0 (cos >= -1.0, full surrounding street) by 4 s.
+#[total]
+pub fn mend_cone(hold_sec: u8, mode: u8) -> u8
+    ensures bound { result ≤ 200 }
+    ensures closed_low { mode < 3 → result ≡ 200 }
+    ensures closed_high { mode > 3 → result ≡ 200 }
+    ensures sec0 { mode ≡ 3 → hold_sec ≡ 0 → result ≡ 145 }
+    ensures sec1 { mode ≡ 3 → hold_sec ≡ 1 → result ≡ 125 }
+    ensures sec2 { mode ≡ 3 → hold_sec ≡ 2 → result ≡ 100 }
+    ensures sec3 { mode ≡ 3 → hold_sec ≡ 3 → result ≡ 60 }
+    ensures sec4 { mode ≡ 3 → hold_sec ≥ 4 → result ≡ 0 }
+{
+    if mode != 3 {
+        200
+    } else if hold_sec == 0 {
+        145
+    } else if hold_sec == 1 {
+        125
+    } else if hold_sec == 2 {
+        100
+    } else if hold_sec == 3 {
+        60
+    } else {
+        0
+    }
+}

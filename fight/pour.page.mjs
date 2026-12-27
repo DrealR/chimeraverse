@@ -51,11 +51,12 @@ export function makePour(w){ // w: puppets, tint, calm, touch
   function draw(pen,s,{at,eye,time,met=[]}){
     for(const f of s.f){
       const x=at(f.i);if(!x||f.out)continue;const hue=tint(f.i),p=puppets[f.i],bones=p?.rig?.bones,bone=n=>{const o=SLOTS[n]*BONE;return bones&&o>=0?[x[0]+bones[o],x[1]+bones[o+1],x[2]+bones[o+2]]:null}
+      const helped=.28*(s.twins?.[f.i]?.two?.filter?.(t=>t.pours).length??0) // each who pours with you makes it thicker
       const J=inHands(f),core=heart(f,x),style=styleOf(f.beam)
       if(J>2e5&&!f.pour&&!f.seam){const arms=ARMS.map((a,n)=>{const l=a.map(bone);return l.every(Boolean)?l:[add(x,[0,.45,0]),add(x,right(f),n?.3:-.3),add(core,right(f),n?.35:-.35),add(core,right(f),n?.2:-.2)]});drawLoad(pen,{core,face:f.face,arms,joules:J,grains:f.grains?running(f.grains,s.time):[],hue,eye,time,calm,full:f.load>=.97,style,winds:!!f.wind,shake:min(1,(f.wind?.shake??0)/SHAKE)})}
       const q=f.pour??(f.poured&&s.time-f.poured.over<.4?f.poured:null)
       if(q){const e=reach(s,q,f.i),over=q.over===undefined?0:s.time-q.over,from=q.over===undefined?core:last[f.i]??core;if(q.over===undefined)last[f.i]=core
-        if(!(f.seam)){const pen_=bow(pen,{from,dir:q.dir,far:e.far,wells:s.wells,time:s.time});drawPour(pen_,{from,dir:q.dir,far:e.far,stop:e.stop,flow:q.flow,style:q.how,hue,eye,time,age:q.age,calm,over});if(e.stop&&over<.22)drawLands(pen_,{at:add(from,q.dir,e.far),dir:q.dir,flow:q.flow,hue,eye,time,calm,k:1-over/.22})}}
+        if(!(f.seam)){const pen_=bow(pen,{from,dir:q.dir,far:e.far,wells:s.wells,time:s.time});drawPour(pen_,{from,dir:q.dir,far:e.far,stop:e.stop,flow:Math.min(1.6,q.flow+helped),style:(q.wide??1)===1?q.how:{...q.how,wide:q.how.wide*q.wide},hue,eye,time,age:q.age,calm,over});if(e.stop&&over<.22)drawLands(pen_,{at:add(from,q.dir,e.far),dir:q.dir,flow:q.flow,hue,eye,time,calm,k:1-over/.22})}}
     }
     for(const b of s.beams){
       if(!b.how)continue;const hue=tint(b.by)

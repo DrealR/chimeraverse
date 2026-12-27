@@ -39,7 +39,7 @@ body.seeall #sky,body.seeall #sky2{filter:saturate(.4) brightness(.93)}
 export function makeSee(game){
   let mode=MODES.includes(read(MODE,''))?read(MODE,''):'learning',see=read(SEE,'0')==='1'
   const layers={hands:true,machine:true};try{Object.assign(layers,JSON.parse(read(LAYERS,'{}')))}catch{/* nothing kept */}
-  const players=new Map(),mem={};let styled=false,ring=[],sampled=-9,machine=null,asked=-9,about={},cards=[],fault='',kept='',keptAt=-9,clock=0,cost=0,work=0,gap=16.7,was=0
+  const players=new Map(),mem={};let styled=false,ring=[],sampled=-9,machine=null,fault='',kept='',keptAt=-9,clock=0,cost=0,work=0,gap=16.7,was=0
   try{const k=JSON.parse(read(LEARNT,'{}'));for(const n of [1,2])mem[n]=fresh(k[n],Date.now())}catch{mem[1]={};mem[2]={}}
   const save=()=>write(LEARNT,JSON.stringify(mem))
   const el=(tag,o={})=>Object.assign(doc().createElement(tag),o)
@@ -135,10 +135,6 @@ export function makeSee(game){
   }
   // ---- layer 5: the machine, in one narrow column
   const here=globalThis.location?.pathname?.match(/^\/b\/([^/]+)\//)?.[1]??''
-  async function ask(){
-    try{about=await (await fetch('/__live',{cache:'no-store'})).json();cards=(await (await fetch('/__cards',{cache:'no-store'})).json()).cards.slice(-3).reverse()}catch{/* only what the page knows itself */}
-  }
-  const thrown=new Map()
   function column(s){
     const want=see&&layers.machine&&game.inside()
     if(!want){if(machine)machine.box.style.display='none';return}
@@ -147,17 +143,19 @@ export function makeSee(game){
       const box=el('div',{id:'seemachine'}),lines=el('section'),button=el('button',{type:'button',textContent:'Keep this moment',onclick:keep});box.append(lines,button);doc().body.append(box);machine={box,lines,button,at:-9,sig:''}
     }
     machine.box.style.display='block'
-    for(const c of s.cards?.casts??[])if(c.card?.id){const set=thrown.get(c.card.id)??new Set();set.add(c.n);thrown.set(c.card.id,set)}
     if(clock-machine.at<.5)return;machine.at=clock
-    if(clock-asked>2&&here&&globalThis.fetch){asked=clock;ask()}
-    const card=c=>`${c.id}: ${s.cards?thrown.has(c.id)?`thrown ${thrown.get(c.id).size}`:'ready, not thrown':'not in this version'}`
-    const parts=[['frames',`${round(1000/max(1,gap))} a second · ${gap.toFixed(1)} ms each`],['our work a frame',`${work.toFixed(1)} ms · this view ${cost.toFixed(2)} ms`],['version',here||'this copy'],['note',about.note??'–'],['newest power cards',cards.length?cards.map(card).join(' · '):'none'],['last fault',fault||'none'],['kept',clock-keptAt<8?kept:'–']]
+    const parts=[['frames',`${round(1000/max(1,gap))} a second · ${gap.toFixed(1)} ms each`],['our work a frame',`${work.toFixed(1)} ms · this view ${cost.toFixed(2)} ms`],['version',here||'this copy'],['last fault',fault||'none'],['kept',clock-keptAt<8?kept:'–']]
     const sig=JSON.stringify(parts);if(sig===machine.sig)return;machine.sig=sig
     machine.lines.replaceChildren(...parts.map(([head,text])=>{const d=el('div'),b=el('b',{textContent:head});d.append(b,el('span',{textContent:text}));return d}))
   }
   async function keep(){
     const m=toKeep(ring,{t:game.time(),build:here,here:game.here(),players:players.size,fault});keptAt=clock;kept='keeping…'
-    try{const r=await fetch('/__keep',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({build:here,kind:'fault',moment:m})});kept=r.ok?`yes, ${m.items.length} lines`:'no: this copy keeps nothing'}catch{kept='no: this copy keeps nothing'}
+    try{
+      const link=doc().createElement('a')
+      link.href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/json'}))
+      link.download='moment.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+      kept='download requested'
+    }catch{kept='could not save on this device'}
     keptAt=clock;return m
   }
   if(real()&&globalThis.addEventListener){

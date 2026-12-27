@@ -81,8 +81,8 @@ export const tally=(wins,side)=>[wins[side]??0,Math.max(0,...Array.from(wins,(v,
 export const open=i=>!!kinds&&OPEN.includes(kinds[i])
 
 // ---- the one button that is theirs
-export const KEY='[',CHORD=[10,11] // both sticks pressed in together
-// One pair of hands on a controller. When it is the press of this gift, the reader has decided (pad.mjs): both sticks, or L2 and the right one.
+export const KEY='['
+// One pair of hands on a controller. When it is the press of this gift, the reader has decided (pad.mjs): the right stick while L2 is held.
 // Here it only has to begin while the game listens. True until it is let go.
 export function makeChord(){let held=false,was=false;return (b,g,dt,open=true)=>{const down=g?.own===true;held=down&&(held||open&&!was);was=down;return held}}
 // watching: nobody at the controls, on purpose. Then the same button is the way in, so a key, a finger and a controller all find it.
@@ -101,13 +101,13 @@ export function makeHands({hand,take=()=>{},on=()=>{},ready=()=>true,watching=()
   const typing=e=>/^(INPUT|TEXTAREA)$/.test(e.target?.tagName??''),mine=e=>e.code==='BracketLeft'
   globalThis.addEventListener('keydown',e=>{if(!mine(e)||typing(e)||e.metaKey||e.altKey||e.ctrlKey||!ready())return;e.preventDefault();if(!e.repeat)press(e)});globalThis.addEventListener('keyup',e=>{if(mine(e))lift()});globalThis.addEventListener('blur',lift)
   return {
-    // Both sticks in at once, before anybody else reads this press. `room` is what is around a controller, when that is in the game:
+    // The press of the gift, before anybody else reads it. `room` is what is around a controller, when that is in the game:
     // everybody else at this screen with one has the same move, with their own hands.
     chord(b,g,dt,room=null){
       if(room?.other&&!others){const theirs=new Map(),plain=room.other;others=room.other=function(q,g_,...more){if(!theirs.has(q))theirs.set(q,makeChord());const live=q.pads?.live;if(q.hand)q.hand.own=theirs.get(q)(live?.b,g_,dt_,!room.page);return plain.call(room,q,g_,...more)}}
       dt_=dt;const down=mineBoth(b,g,dt,ready()&&!room?.page);if(down&&!held){held=true;on();ask()}else if(!down&&held){held=false;hand.own=false}
     },
-    label(id){padded=!!id;small.textContent=id?/xbox|xinput|045e/i.test(id)?'LS + RS':'L3 + R3':KEY},
+    label(id){padded=!!id;small.textContent=id?/xbox|xinput|045e/i.test(id)?'LT + RS':'L2 + R3':KEY},
     mode(){look_.textContent=watching()?`Play as ${name()}`:'Only watch';b.classList.toggle('in',watching())},
     paint(look){if(watching()){const t=`Play as ${name()}`;b.hidden=false;if(shown!==t){shown=t;word.data=t;b.title='Take over from here'}b.style.setProperty('--full','1');b.classList.add('ready');b.classList.remove('on');return}
       b.hidden=!look;if(!look)return;if(look.name!==shown){shown=look.name;word.data=look.name;b.title=(look.brother?THROW:OWNS[look.kind]).tells}

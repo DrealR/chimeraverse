@@ -19,20 +19,20 @@ async function visit(run,search=''){
   g.open();try{return await run(p)}finally{page.close()}
 }
 const words=p=>p.page.$?.('caption')?.textContent??globalThis.document.getElementById('caption').textContent
-test('the page of every move names the press',()=>{for(const s of ['left','right'])assert.match(table(s),/Both sticks clicked together: your own gift/)})
-test('who opens the game is the one with this gift, and both sticks make two more, drawn and whole',only,()=>visit(p=>{
+test('the page of every move names the press',()=>{assert.match(table('right'),/R3.{0,200}your own gift/is);assert.doesNotMatch(table('left')+table('right'),/Both sticks clicked/)})
+test('who opens the game is the one with this gift, and L2 and the right stick make two more, drawn and whole',only,()=>visit(p=>{
   assert.equal(named,'reemy');p.hold(3,[]);p.hold(3,[AT.cross]);p.hold(3,[]);p.calm();assert.equal(p.g.me,0);assert.equal(p.g.arena.s.twins[0].gift,true);assert.equal(p.g.people[0].kind,'reemy');assert.equal(p.g.arena.own(0).name,'Two more of you')
-  p.hold(20,[]);const at=()=>p.g.arena.s.twins[0].two.map(t=>p.g.view.flesh.list.filter(b=>b.kind==='reemy'&&Math.hypot(...b.at.map((v,k)=>v-t.x[k]))<2.6).length);p.hold(4,[AT.l3,AT.r3]);p.hold(50,[]);assert.deepEqual(p.twins(0),[BESIDE,BESIDE]);
+  p.hold(20,[]);const at=()=>p.g.arena.s.twins[0].two.map(t=>p.g.view.flesh.list.filter(b=>b.kind==='reemy'&&Math.hypot(...b.at.map((v,k)=>v-t.x[k]))<2.6).length);p.hold(4,[AT.l2,AT.r3]);p.hold(50,[]);assert.deepEqual(p.twins(0),[BESIDE,BESIDE]);
   // Other people of the city are drawn too, so only a body where the law has one of them counts.
   const seen=at();assert.ok(seen.every(n=>n>=1),'a body where each of them is: '+seen);for(const b of p.g.view.flesh.list)assert.ok(b.at.every(Number.isFinite))
-  p.hold(4,[AT.l3,AT.r3]);p.hold(120,[]);assert.deepEqual(p.twins(0),[IN,IN]);p.hold(4,[AT.l3,AT.r3]);assert.deepEqual(p.twins(0),[IN,IN],'they rest first')
+  p.hold(4,[AT.l2,AT.r3]);p.hold(120,[]);assert.deepEqual(p.twins(0),[IN,IN]);p.hold(4,[AT.l2,AT.r3]);assert.deepEqual(p.twins(0),[IN,IN],'they rest first')
 }))
 test('the key does the same',only,()=>visit(p=>{
   p.hold(3);p.calm();p.page.down('BracketLeft','[');p.hold(3);p.page.up('BracketLeft','[');p.hold(60);const s=p.twins(0);p.hold(200);assert.deepEqual(s,[BESIDE,BESIDE],'the key [')
 }))
 test('two at one screen: the second player presses too and nothing of the first changes',only,()=>visit(p=>{
-  p.g.two.set(true);p.hold(3,[],[]);p.hold(3,[AT.cross],[]);p.hold(3,[],[]);p.hold(3,[],[AT.cross]);p.hold(3,[],[]);assert.ok(p.g.two.on);p.calm();p.hold(30,[],[]);p.hold(4,[AT.l3,AT.r3],[]);p.hold(60,[],[]);assert.deepEqual(p.twins(0),[BESIDE,BESIDE])
-  p.hold(4,[],[AT.l3,AT.r3]);p.hold(20,[],[]);assert.deepEqual(p.twins(0),[BESIDE,BESIDE]);assert.equal(p.g.view.flesh.list.length>=4,true)
+  p.g.two.set(true);p.hold(3,[],[]);p.hold(3,[AT.cross],[]);p.hold(3,[],[]);p.hold(3,[],[AT.cross]);p.hold(3,[],[]);assert.ok(p.g.two.on);p.calm();p.hold(30,[],[]);p.hold(4,[AT.l2,AT.r3],[]);p.hold(60,[],[]);assert.deepEqual(p.twins(0),[BESIDE,BESIDE])
+  p.hold(4,[],[AT.l2,AT.r3]);p.hold(20,[],[]);assert.deepEqual(p.twins(0),[BESIDE,BESIDE]);assert.equal(p.g.view.flesh.list.length>=4,true)
 }))
 test('a pose turned by hand is the pose of somebody who looks that way',()=>{
   const bones=new Float32Array([1,2,0,1, 0,Math.sin(.3),0,Math.cos(.3)]),to=turned(bones,new Float32Array(8),Math.PI/2);[0,2,-1,1,0,Math.sin(.3+Math.PI/4),0,Math.cos(.3+Math.PI/4)].forEach((v,i)=>assert.ok(Math.abs(to[i]-v)<1e-6,i+': '+to[i]))

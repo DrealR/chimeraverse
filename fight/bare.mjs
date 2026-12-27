@@ -18,7 +18,7 @@ const line=(id,keys,pad,touch,more={})=>Object.freeze({id,keys,pad,touch,fight:f
 export const LINES=Object.freeze([
   line('hit',()=>'Arrow keys to strike',q=>`${q.n.strike} to strike`,()=>'Tap on the right to strike',{fight:true}),
   line('guard',()=>'Hold F to guard',q=>`Hold ${q.n.guard} to guard`,()=>'Hold Guard to guard',{fight:true}),
-  line('walk',()=>'W A S D to walk',()=>'Left stick to walk',()=>'Left thumb to walk'),
+  line('walk',()=>'W A S D to walk',()=>'Left stick to walk',()=>'Left thumb to walk',{when:q=>q.afoot!==false}),
   line('look',()=>'Drag to look around',()=>'Right stick to look around',()=>'Drag on the right to look around'),
   line('fly',()=>'Hold Shift and run. You will lift off',q=>`Run, and hold ${q.n.jump}. You will lift off`,()=>'Push the stick all the way and run. You will lift off',{when:q=>q.canFly}),
   line('powers',()=>'Hold G to see your powers',q=>`Hold ${q.n.all} to see your powers`,null),
@@ -39,7 +39,7 @@ export function makeHelp({store=null,keep=()=>{}}={}){
     // A small word that comes with a thing, such as what the lamp you stand at is for. true: say it. It counts the same way, and never in your first moments here.
     hint(id){if(!may(id)||here<FIRST+GAP)return false;seen={...seen,[id]:(seen[id]??0)+1};save();return true},
     again(){done=new Set;seen={};rested=new Set;now=null;quiet=FIRST;save()},
-    // q: {device:'keys'|'pad'|'touch', fight, canFly, calling, n:names, hush: somebody speaks, a page is open, or the powers are on the glass}
+    // q: {device:'keys'|'pad'|'touch', fight, afoot: false when there is no ground under you, canFly, calling, n:names, hush: somebody speaks, a page is open, or the powers are on the glass}
     step(dt,q){
       here+=dt;if(q.hush)return null
       const l=LINES.find(k=>k.id===now),t=l?text(l,q):null

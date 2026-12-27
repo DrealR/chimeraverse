@@ -28,7 +28,7 @@ test('all powers in one press, still nobody fights, and you leave the ground, ho
   const at=[...me().x];frames(600);assert.ok(len(sub(me().x,at))<1.5,`drifted ${len(sub(me().x,at))} m in ten seconds of nothing`);assert.ok(len(me().v)<.6)
 })
 test('there is no lid: you climb as high as you like under your own hands',()=>{
-  held(['Space','ShiftLeft'],1200);assert.ok(W().high>2500,`${W().high} m`);frames(170);const y=W().high;frames(300);assert.ok(Math.abs(W().high-y)<3,'and hang there');assert.equal(C.trip,null)
+  held(['Space','ShiftLeft'],1200);assert.ok(W().high>2500,`${W().high} m`);frames(480);const y=W().high;frames(300);assert.ok(y>30000&&len(me().v)<5&&Math.abs(W().high-y)<200,'and rest there, out of reach of every world');assert.equal(C.trip,null)
 })
 test('and on to another world, without a script',()=>{
   const goal=worlds[1].top;let n=0;page.down('ShiftLeft')

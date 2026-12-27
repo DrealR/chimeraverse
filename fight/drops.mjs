@@ -17,7 +17,7 @@ import {hypot} from './same.mjs'
 const {min,max,abs,sqrt}=Math
 export const HILT=8,FIST=6,FALL=16,DRAG=.02,BOUNCE=.42,RUB=.72,LIE=.16 // kg, kg, m/s², 1/m, and how high above the ground a hilt lies
 export const HOLDS=720,FELT=3.2,MEET=1.25,FRESH=4 // N s a whole and rested hand holds, N s it feels for each m/s of a blade, how much harder two blades that meet push than one that lands, s it holds tighter after getting one back
-export const PULL=2000,FAR=200,NEARER=70,LONG=1.1,RUSH=170,KEEP=2.2e6,TAKE=3,CATCH=2.6 // N, m, m, s, m/s, J/s, m, m
+export const PULL=2000,FAR=200,NEARER=70,LONG=1.1,RUSH=170,KEEP=2.2e6,TAKE=3,CATCH=2.6,HOME=1.7 // N, m, m, s, m/s, J/s, m, m, s: longer than this nobody waits for what is theirs, however fast they travel
 export const SAW=.75,SLOWLY=.4 // s it goes slower once somebody lost what they held, and how much slower
 export const JOIN=3.5e6,WELD=.7,WRIST=.02 // J and s to join a hand again, m² of a wrist
 export const FOREARM=15,LATE=.16 // plates on one forearm, and how often a body that was hit had its sword arm in the way
@@ -50,7 +50,8 @@ export function drops({s,r,full=4e7,wrists=[118,130],lights,solid=()=>0,open=()=
   function part(t,way,fast,why,by=-1){
     const f=s.f[t.by],h=t.hand,had=energyOf(f),at=t.kind==='hand'?palm(f,t.side):palm(f,h),p0=f.p
     if(t.kind==='saber')f.arms.holds[h]=-1;else f.arms.lost[t.side]=true
-    const v=add(velocity(f),way,fast),p=body({mass:t.mass,v}).p;f.mass-=t.mass;f.p=sub(p0,p);f.v=velocity(f);T.given+=energyOf(f)+energyOf({mass:t.mass,p})-had // the blow, or the arm, gave this much
+    // The hilt leaves with its share of the momentum and the impulse of the blow.
+    const p=add(p0.map(q=>q*t.mass/f.mass),way,fast*t.mass),v=velocity({mass:t.mass,p});f.mass-=t.mass;f.p=sub(p0,p);f.v=velocity(f);T.given+=energyOf(f)+energyOf({mass:t.mass,p})-had // the blow, or the arm, gave this much
     const flat=cross([0,1,0],unit(way));Object.assign(t,{by:-1,from:f.i,x:at,v,d:unit(add(f.face,[0,1,0],.6)),w:add(flat.map(q=>q*(7+6*r())),[r()-.5,r()-.5,r()-.5],5),rest:false,lit:t.kind==='saber',age:0,climb:0,still:0,hot:1,pulled:[]});if(solid(t.x))t.x=[...f.x]
     if(s.f.length===2&&why!=='let')s.linger=max(s.linger??0,t.kind==='hand'?SAW*1.3:SAW) // for both of them alike the world goes slower for a moment, so that anybody can see what just happened
     if(t.kind==='saber'){T.out++;say('saber-out',at,{by,to:f.i,saber:t.n,why,speed:fast})}else{T.cut++;f.arms.hurt=s.time;f.arms.weld=0;say('hand-off',at,{by,to:f.i,side:t.side})}
@@ -85,10 +86,11 @@ export function drops({s,r,full=4e7,wrists=[118,130],lights,solid=()=>0,open=()=
   // ---- calling
   const able=f=>f.down<=0&&!f.out&&!f.act&&!f.hold&&!f.heldBy?.length&&!f.draw&&!f.seam&&!(f.within>=0)&&s.phase==='fight'
   const mine=(f,t)=>t.kind==='saber'?free(f)>=0:t.owner===f.i
-  const may=(f,t)=>!!t&&loose(t)&&mine(f,t)&&right(f,t,s)>0&&len(sub(t.x,f.x))<FAR
+  const yours=(f,t)=>t.kind==='saber'&&t.owner===f.i // what is yours has no far
+  const may=(f,t)=>!!t&&loose(t)&&mine(f,t)&&right(f,t,s)>0&&(yours(f,t)||len(sub(t.x,f.x))<FAR)
   // What a hand would call: what it needs most, then what it faces, then what is nearest.
   function best(f){
-    let b=-1,score=1e9;const bare=!armed(f);for(const t of things){if(!may(f,t))continue;const d=sub(t.x,f.x),l=len(d),front=dot(d,f.face)>-.2*l,q=l+(front?0:400)+((t.kind==='saber')===bare?0:1000);if(q<score){score=q;b=t.n}}
+    let b=-1,score=1e9;const bare=!armed(f);for(const t of things){if(!may(f,t))continue;const d=sub(t.x,f.x),l=len(d),front=dot(d,f.face)>-.2*l,q=l+(front?0:400)+((t.kind==='saber')===bare?0:1000)-(bare&&yours(f,t)?1e9:0);if(q<score){score=q;b=t.n}}
     return b
   }
   // rides: this one is a person, and what is theirs comes the short way. From further than NEARER, or after LONG behind a wall, it steps closer, as a Super Atom does (climb.mjs, draws).
@@ -101,12 +103,14 @@ export function drops({s,r,full=4e7,wrists=[118,130],lights,solid=()=>0,open=()=
   function hear(f,x,person=false){ // what this one asked for on this step: true, or the number of a thing
     const a=f.arms,was=a.calls;a.calls=-1
     if(x===null||x===undefined||x===false||!able(f)){a.weld=0;return}
-    if(person&&x!==true&&things[x]?.owner===f.i&&loose(things[x])&&mine(f,things[x])){a.calls=was;nearer(f,things[x]);a.calls=-1}
     const k=x===true?was>=0&&may(f,things[was])?was:best(f):may(f,things[x])?x:-1;if(k<0){a.weld=0;return}
-    if(f.charge<KEEP/60){if(s.time-a.strained>1){a.strained=s.time;say('strain',f.x,{by:f.i,energy:KEEP})}return}
+    // However it was called, what is theirs comes the short way, and an empty light only makes it slower.
+    const own=person&&things[k].owner===f.i;if(own){a.calls=was;nearer(f,things[k]);a.calls=-1;if(s.time-(a.heard??-9)>.3||a.waits!==k){a.waits=k;a.first=s.time}a.heard=s.time}
+    if(own&&things[k].kind==='saber'&&s.time-a.first>HOME){const t=things[k],h=free(f);t.x=palm(f,h);t.v=[...f.v];reach(f,t,h);return}
+    if(!own&&f.charge<KEEP/60){if(s.time-a.strained>1){a.strained=s.time;say('strain',f.x,{by:f.i,energy:KEEP})}return}
     if(was!==k)a.since=s.time;a.went=!person||things[k].owner!==f.i?null:was===k&&a.went?a.went:[...things[k].v];a.calls=k;f.guard=-1;if(was!==k)say('call',f.x,{by:f.i,thing:k,saber:things[k].kind==='saber'?k:-1})
   }
-  const pay=(f,j)=>{f.charge=max(0,f.charge-j);T.paid+=j}
+  const pay=(f,j)=>{const q=min(f.charge,j);f.charge-=q;T.paid+=q}
   // One force, felt by both ends. The light pays for keeping it up and for all the speed it makes.
   function pull(f,t,dt){
     const goal=palm(f,t.kind==='hand'?t.side:max(0,free(f))),d=sub(goal,t.x),l=len(d),own=rides(t)&&t.owner===f.i,ride=own?sub(f.v,f.arms.went):[0,0,0],most=strength({charge:f.charge,full,far:own?0:l,right:right(f,t,s)})
@@ -134,13 +138,20 @@ export function drops({s,r,full=4e7,wrists=[118,130],lights,solid=()=>0,open=()=
     const nrm=[0,0,0];nrm[k]=t.v[k]>0?-1:1;const e=t.kind==='hand'?.2:BOUNCE;t.v=t.v.map((q,j)=>j===k?(u<2.2?0:-q*e):q*RUB);const roll=cross(nrm,t.v).map(q=>q*1.3);t.w=t.w.map((q,j)=>q*.35+roll[j]*.65)
     if(k!==1)t.climb=.5
   }
+  // A restoring force changes momentum. Adding it to speed can give a loose body more than C.
+  function restore(t,d,k){
+    const b=body(t)
+    b.p=add(b.p,d,k*t.mass)
+    t.v=velocity(b)
+  }
   function fall(t,dt){
     t.age+=dt;t.climb=max(0,t.climb-dt);t.hot=max(0,(t.hot??0)-dt/6)
     if(t.rest){if((s.tick+t.n)%12===0&&!s.aloft&&!blocked(add(t.x,[0,-.5,0]))){t.rest=false;t.lit=t.kind==='saber';t.still=0}else return}
     const own=rides(t),slow=own?1:1/(1+DRAG*len(t.v)*dt);t.v=t.v.map(q=>q*slow);if(!s.aloft)t.v[1]-=FALL*dt;else if(!own)t.v=t.v.map(q=>q*(1-.5*dt))
     for(const w of s.wells??[]){const g=sub(w.at,t.x),l=len(g);t.v=add(t.v,unit(g),900/(1+l*l/90)*dt)}
-    const out=hypot(t.x[0],t.x[2]);if(out>165&&!own){const k=(out-165)*dt*4/out;t.v[0]-=t.x[0]*k;t.v[2]-=t.x[2]*k} // the sea wind turns it back, as it does a body
-    if(s.aloft){const g=sub(t.x,s.aloft.at),l=len(g);if(l>s.aloft.reach)t.v=add(t.v,g,-(l-s.aloft.reach)*dt*6/l)}
+    // The sea belongs to the town. In the moving sky the boundary follows aloft.at.
+    const out=hypot(t.x[0],t.x[2]);if(!s.aloft&&s.climb?.inside?.[t.from]!==false&&out>165&&!own)restore(t,[t.x[0],0,t.x[2]],-(out-165)*dt*4/out) // the sea wind turns it back, as it does a body
+    if(s.aloft){const g=sub(t.x,s.aloft.at),l=len(g);if(l>s.aloft.reach)restore(t,g,-(l-s.aloft.reach)*dt*6/l)}
     t.w=t.w.map(q=>q*(1-.12*dt));t.d=unit(add(t.d,cross(t.w,t.d),dt))
     if(!s.aloft&&t.x[1]>=LIE&&solid(t.x)){ // a wall closed over it. It lies there until somebody calls it, and then it burns its way out
       if(!t.pulled.length){t.v=[0,0,0];t.w=[0,0,0];t.rest=true;t.lit=false;return}

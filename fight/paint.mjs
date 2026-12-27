@@ -154,11 +154,11 @@ export function weave(source,{strokes=false,edges=false,thin=false,slip=false}={
     face('void main(){',`flat out uvec2 vPk;uniform vec3 uPlain;${edges?share_:''}void main(){vPk=a;`);cube('void main(){','flat out uvec2 vPk;void main(){vPk=uvec2(1u<<31,0u);')
   }
   if(edges){ // the card draws the wall a little wider where its line may hang over the edge
-    face('vL=(p-vec3(72.,0.,72.))*2.',`
- if(uPlain.x>0.&&uFlip==0.&&(a.x>>27&15u)>0u){vec3 e=(p-vec3(72.,0.,72.))*2.+uOff;float far=length(e);if(pEdge(far*uPlain.z)>0.){
+    face('vL=(p-vec3(72.,0.,72.))*max(2.,uDistrictCell)',`
+ if(uPlain.x>0.&&uFlip==0.&&(a.x>>27&15u)>0u){vec3 e=(p-vec3(72.,0.,72.))*max(2.,uDistrictCell)+uOff;float far=length(e);if(pEdge(far*uPlain.z)>0.){
   for(int i=0;i<2;i++){float w=i==0?q.x:q.y,o=w>.5?1.:-1.,k=(a.x>>(27+i*2+(w>.5?1:0))&1u)>0u&&dot(e,i==0?U:V)*o>0.?${n_(REACH/2)}:.001; // the other sides lap over by 2 mm, so no crack opens beside a wider card
    p+=(i==0?U:V)*o*k;if(i==0)q.x+=o*k;else q.y+=o*k/(c.y==0.&&f!=2u?2.6:1.);}}} // blocks at the waterline are drawn 1.6 deeper
- vL=(p-vec3(72.,0.,72.))*2.`)
+ vL=(p-vec3(72.,0.,72.))*max(2.,uDistrictCell)`)
   }
   if(strokes||edges||thin){
     cell('void main(){',`${strokes||edges?'flat in uvec2 vPk;':''}uniform vec3 uPlain;${strokes?'uniform sampler2D uSheet;uniform vec4 uBrush;':''}${edges?'uniform sampler2D uRim;'+share_:''}
@@ -172,7 +172,7 @@ ${thin?` al=mix(A.rgb*1.01,al,1.-uPlain.y*smoothstep(.05,.16,pM));
   pO=min(1.,uBrush.x*1.6)*smoothstep(.12,.42,max(abs(b.r),abs(b.a)));al=mix(al,A.rgb*1.01,pO); // thick paint covers the bricks, thin paint lets them through
   al*=max(0.,1.+uBrush.x*.85*b.r)*(1.+uBrush.w*b.a*vec3(.3,.02,-.32));em*=1.+uBrush.x*.5*b.r; // colour: how light, and how warm
   gloss=clamp(gloss+uBrush.y*b.g*(.16+.34*gloss),0.,1.);pB=uBrush.z*b.b;} // shine, and how tight the shine is
-`:''}${edges?` if(uFlip==0.&&uPlain.x>0.&&(vPk.x>>27&15u)>0u){vec3 w=max(fwidth(vL),vec3(1e-5));int na=int(vPk.x>>25&3u);ivec3 at=ivec3(vPk.x&255u,vPk.x>>8&255u,vPk.x>>16&255u);vec3 in_=vL*.5+vec3(72.,0.,72.)-vec3(at);
+`:''}${edges?` if(uFlip==0.&&uPlain.x>0.&&(vPk.x>>27&15u)>0u){vec3 w=max(fwidth(vL),vec3(1e-5));int na=int(vPk.x>>25&3u);ivec3 at=ivec3(vPk.x&255u,vPk.x>>8&255u,vPk.x>>16&255u);vec3 in_=vL/max(2.,uDistrictCell)+vec3(72.,0.,72.)-vec3(at);
   for(int i=0;i<2;i++){int ea=na==0?(i==0?2:1):na==1?(i==0?0:2):i,run=3-na-ea,s=in_[ea]>.5?1:0;if((vPk.x>>(27+i*2+s)&1u)==0u)continue;float d=(s==1?1.-in_[ea]:in_[ea])*2.;if(d>${n_(REACH+.05)})continue; // in metres of wall, never of vUv, which stretches at the waterline
    vec3 e=vec3(ea==0,ea==1,ea==2)*(s==1?1.:-1.);float turn=dot(V,e),amount=pTurn(turn)*pEdge(pM)*uPlain.x;if(amount<=0.)continue;
    int kn=at[na]+int((vPk.x>>24&1u)==0u),ke=at[ea]+s,row=((na<ea?kn*7+ke*13:ke*7+kn*13)+run*5)&31;

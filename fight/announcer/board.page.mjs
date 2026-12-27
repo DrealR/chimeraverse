@@ -32,7 +32,7 @@ const NONE='This device has no voice of its own, so the words stay on the screen
 
 // game: worth, watch, still, left, from the voice that was there before. names(i), tint(i), button(id) and glyph(b,kind) come from the page. ears: fight/hear.mjs.
 export function makeShout({game={},names=i=>`Number ${i+1}`,tint=()=>[1,.9,.75],full=0,ears=null,button=null,glyph=null,wake=()=>{},practice=false,calm=false,touch=false,doc=globalThis.document,synth=mouth(),Utter=globalThis.SpeechSynthesisUtterance??null,store=globalThis.localStorage}={}){
-  const list=makeList(),ear=makeEar(list),teller=makeTeller({moves:list,names,game,full,fills:!practice,own:()=>view?.mine?view.me:-1}),tags=makeTags({practice,calm}),duck=makeDuck(),mix=recall((()=>{try{return store?.getItem(KEPT)}catch{return null}})())
+  const list=makeList(),ear=makeEar(list),teller=makeTeller({moves:list,names,game,full,shouts:true,fills:!practice,own:()=>view?.mine?view.me:-1}),tags=makeTags({practice,calm}),duck=makeDuck(),mix=recall((()=>{try{return store?.getItem(KEPT)}catch{return null}})())
   let recorded=null,line=null,alive=false,t=0,tick=null,last=[],view=null
   const voice=makeVoice({synth,Utter,recorded:q=>recorded?.(q)??null}),keep=()=>{try{store?.setItem(KEPT,JSON.stringify(mix))}catch{}}
   const make=(tag,more={},...kids)=>{const e=doc.createElement(tag);for(const [k,v] of Object.entries(more))k in e?e[k]=v:e.setAttribute(k,v);e.append(...kids);return e},get=id=>doc.getElementById(id)
@@ -60,13 +60,13 @@ export function makeShout({game={},names=i=>`Number ${i+1}`,tint=()=>[1,.9,.75],
     if(!s?.f?.length||!Number.isInteger(s.tick))return;const gone=tick===null?1:s.tick-tick;tick=s.tick;t+=min(12,max(0,gone))*TICK
     for(const c of ear.hear(events,s,t))if(shown(c.who))tags.came({who:c.who,move:c.move,mine:mine(c.who),lead:c.who===view?.me,mark:mine(c.who)?markFor(c.move):null,side:sideOf(c.who,s)})
     if(!alive)return
-    teller.hear(events,s);for(const q of teller.news()){if(q.kind==='call')line=q;voice.say({...q,role:q.kind==='shout'?'fighter':'announcer'},{volume:loud(mix.voices),note:s.f[q.who]?.note})}
+    teller.hear(events,s);for(const q of teller.news()){if(q.kind==='call')line=q;const spoke=voice.say({...q,role:q.kind==='shout'?'fighter':'announcer'},{volume:loud(mix.voices),note:s.f[q.who]?.note});if(spoke&&voice.words&&q.kind==='call')line={...q,say:voice.words}}
   }
   // ---- the row in the sound panel, or a small panel of our own
   const head=make('button',{id:'shout',type:'button',title:'0'}),panel=make('section',{id:'voices',hidden:true},make('h2',{},'Sound levels')),plain=!ears?.levels;let placed=false,opener=null
   const said=make('p'),toggle=make('button',{type:'button'}),sliders={}
   const slide=(k,label)=>{const out=make('output',{},String(mix[k])),input=make('input',{type:'range',min:'0',max:String(STEPS),step:'1'});input.value=String(mix[k]);input.setAttribute('aria-label',label);input.addEventListener('input',()=>set(k,Number(input.value)));input.addEventListener('pointerup',()=>input.blur?.());sliders[k]={input,out};return make('label',{},label,input,out)}
-  function set(k,v){mix[k]=step(v);sliders[k].input.value=String(mix[k]);sliders[k].out.textContent=String(mix[k]);if(k==='voices'&&mix[k]===0)voice.stop();aim=null;keep()}
+  function set(k,v){mix[k]=step(v);sliders[k].input.value=String(mix[k]);sliders[k].out.textContent=String(mix[k]);if(k==='voices'){voice.level?.(loud(mix.voices));if(mix[k]===0)voice.stop()};aim=null;keep()}
   function face(){for(const b of [head,toggle]){b.textContent=mix.on?'Announcer on':'Announcer off';b.setAttribute('aria-pressed',String(mix.on))}said.textContent=synth&&Utter&&(voice.names.length||!voicesKnown())?'':NONE}
   const voicesKnown=()=>{try{return synth.getVoices().length>0}catch{return true}}
   function flip(on=!mix.on){mix.on=!!on;if(!mix.on)voice.stop();voice.quiet(!heard());face();keep();return mix.on}
@@ -83,14 +83,24 @@ export function makeShout({game={},names=i=>`Number ${i+1}`,tint=()=>[1,.9,.75],
   function draw(dt,s,{ok=true,see=()=>null,at=()=>null,me=0,foe=-1,mine:own=false,size={wide:1280,tall:800}}={}){
     if(!placed)furnish();view={see,at,me,foe,mine:own};if(alive&&!ok){teller.clear();voice.stop();line=null}alive=!!ok
     if(s?.f)for(const f of s.f){const g=f&&!f.out&&shown(f.i)?growing(f):null;if(g)tags.hold(f.i,{move:list.get(g.id),k:g.k,mine:mine(f.i),lead:f.i===me,mark:mine(f.i)?markFor(list.get(g.id)):null,side:sideOf(f.i,s)})}
-    paint(dt,s,{see,at,size});voice.quiet(!heard());voice.step(dt)
+    paint(dt,s,{see,at,size});mixStep(dt)
+  }
+  function mixStep(dt){voice.quiet(!heard());voice.step(dt)
     const to=duck.step(dt,voice.talking&&heard(),mix.voices);if(to)low=to;if((to||!aim)&&ears?.room){aim=low;const own_=k=>plain?gain(2.5*(mix[k]-FULL))*(mix[k]>0):1;ears.room({music:low.music*own_('music'),hits:low.hits*own_('hits'),tau:low.tau})}
   }
   let low={music:1,hits:1,tau:.05},column=null
-  return {hear,draw,flip,set,moves:list,
+  let debut=true
+  function arena(id,weight,reset=false,dt=0){
+    if(!placed)furnish()
+    if(debut){debut=false;try{if(JSON.parse(store?.getItem(KEPT)??"null")?.on==null){mix.on=true;face()}}catch{}}
+    if(reset){voice.stop();line=null;alive=false;for(const item of slots.values())item.el.style.opacity=item.shown="0"}
+    mixStep(dt)
+    return false
+  }
+  return {arena,hear,draw,flip,set,moves:list,
     // For the words on the glass (fight/crier.mjs): the next sentence, once. seen: what only the page could see, such as light that leans. busy: other big words are up, so this one is only heard.
     tell(seen=[],busy=false){for(const q of seen)teller.note(q.id,q.who);const q=line;line=null;return busy?null:q},
-    unlock(){voice.unlock()},get on(){return mix.on},get levels(){return {...mix}},get talking(){return voice.talking},get voices(){return voice.names},get low(){return duck.low},practice(on){tags.practice(on)},
+    unlock(){voice.unlock();},get on(){return mix.on},get levels(){return {...mix}},get talking(){return voice.talking},get voices(){return voice.names},get low(){return duck.low},practice(on){tags.practice(on)},
     // Later: (line) => null, or {start(done), stop()} for a line somebody has recorded. line.role is 'fighter' or 'announcer', line.who is who, line.say the words.
     set recorded(f){recorded=typeof f==='function'?f:null},
     options:[{id:'announcer',name:'Announcer',on:()=>mix.on,flip:()=>flip()}]}

@@ -13,6 +13,7 @@ import {fleshVS,fleshFS,paintOf,PAINT,places as formPlaces} from '../../fight/fl
 import {MAT,MATS,SLOTS,slots,stand} from '../../fight/flesh/body.mjs'
 import {makeBodies} from '../../fight/flesh/draw.mjs'
 import {way} from '../../fight/clearing.mjs'
+import {worn} from '../../fight/flesh/wraps/show.mjs'
 import {joints,marks} from '../../fight/flesh/sculpt.mjs'
 export const MOST=10,ROWS=256 // people at once, bones each
 
@@ -98,10 +99,10 @@ export function makeMeshes(gl,{phone=false,flesh=null}={}){
   const self={shards,bones,about,get people(){return people},get grown(){return bodies.grown},ready:kind=>!!bodies.near(kind,2),ask:bodies.ask,
     begin(){people=[]},
     // One body for this moment. Its bones are copied, so the same moment can be drawn again.
-    put(p){if(people.length>=MOST)return;row(p,people.length);people.push({kind:p.kind,i:p.index,at:[...p.at],glow:p.glow,alarm:p.alarm,charge:Math.min(1,Math.max(0,p.charge||0)),feel:Float32Array.from(p.rig.face.units),health:Float32Array.from(p.health),row:people.length})},
+    put(p){if(people.length>=MOST)return;row(p,people.length);people.push({size:p.size??1,kind:p.kind,i:p.index,at:[...p.at],glow:p.glow,alarm:p.alarm,wrap:p.wrap,charge:Math.min(1,Math.max(0,p.charge||0)),feel:Float32Array.from(p.rig.face.units),health:Float32Array.from(p.health),row:people.length})},
     ship(eye,px){gl.activeTexture(gl.TEXTURE0);if(people.length){gl.bindTexture(gl.TEXTURE_2D,bones);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,ROWS*2,people.length,gl.RGBA,gl.FLOAT,data,0)}
-      for(const p of people){const d=Math.hypot(...p.at.map((v,k)=>v-eye[k])),want=(d*px<.0042&&!phone?0:d*px<.024?1:2);p.level=want;for(let l=2;l>=want;l--)bodies.ask(p.kind,l)}},
-    draw(use,prog,...bags){let tri=0;const o=self.aside;for(const p of people){if(o&&Math.hypot(p.at[0]-o[0],p.at[1]-o[1],p.at[2]-o[2])<.6)continue;const m=best(p.kind,p.level??1);if(!m)continue;use(prog,...bags,about[p.kind],{uBones:bones,uRow:p.row,uAt:p.at,uHot:Math.min(1,p.glow+p.alarm*.3),uCharge:p.charge,uFeel:p.feel,uForm:self.form?.[p.kind]??[0,0,0,0],uHealth:p.health});gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.all,m.type,0);tri+=m.triangles}gl.bindVertexArray(null);return tri}}
+      for(const p of people){const d=Math.hypot(...p.at.map((v,k)=>v-eye[k]))/p.size,want=(d*px<.0042&&!phone?0:d*px<.024?1:2);p.level=want;for(let l=2;l>=want;l--)bodies.ask(p.kind,l)}},
+    draw(use,prog,...bags){let tri=0;const o=self.aside;for(const p of people){if(o&&Math.hypot(p.at[0]-o[0],p.at[1]-o[1],p.at[2]-o[2])<.6)continue;const m=best(p.kind,p.level??1);if(!m)continue;use(prog,...bags,about[p.kind],{uBones:bones,uRow:p.row,uAt:p.at,uHot:Math.min(1,p.glow+p.alarm*.3),uCharge:p.charge,uFeel:p.feel,uForm:self.form?.[p.kind]??[0,0,0,0],uHealth:p.health});gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.all,m.type,0);tri+=m.triangles+worn(gl,m,p.wrap)}gl.bindVertexArray(null);return tri}}
   return self
 }
 void SLOTS

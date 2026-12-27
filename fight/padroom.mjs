@@ -1,4 +1,5 @@
 import {fills} from './dry.mjs'
+import {bank} from './breakaway/breakaway.mjs'
 // Everything a controller needs around the fight, for everybody who holds one: the row of hints, the page of moves, the pause, the letters, what you feel in your hands,
 // what happens when it is unplugged, and the check. The fight hands it a few of its own functions (play.mjs) and asks it three things:
 // `tick` once a picture, `turn` when hands become a move, `saw` once a step of the law.
@@ -40,7 +41,7 @@ export function makePadRoom(game,{pads,calm=false,soon=[],search='',checking=/[?
   let theirs=kept(OWN+'.on','1')!=='0';const asks=()=>{try{const v=JSON.parse(kept(OWN,'null'));return v!==null&&typeof v==='object'?v:null}catch{return null}}
   const ownOf=n=>{const v=asks();return layoutOf(v&&Object.hasOwn(v,n)?v[n]:v)},dress=q=>{q.base=theirs?ownOf(q.n):LAYOUT;q.pads.layout=holding(q.base,q.three);if(q===first)wear(q.pads.layout)}
   // The three powers somebody has under L2 now: one of our threes (padmap.mjs, SETS), and a power card wherever they carry one there.
-  function suit(){const c=game.cards?.()??{},l=SETS[Q.set].map((id,i)=>c['power'+(i+1)]?'power'+(i+1):id);if(l.join()!==Q.three.join()){Q.three=l;dress(Q)}}
+  function suit(){const c=game.cards?.()??{},l=SETS[Q.set].map((id,i)=>c['power'+(i+1)]&&id!==SETS[3][i]?'power'+(i+1):id);if(l.join()!==Q.three.join()){Q.three=l;dress(Q)}}
   const everybody=()=>[first,...seats.list],me=()=>Q===first?game.me():Q.body,as=(q,fn)=>{const w=Q,l=wear(q.pads.layout);Q=q;try{return fn()}finally{Q=w;wear(l)}},say=(text,s)=>game.caption(text,s)
   // Windows in the fight are counted in the fight's own time, so they grow with it when practice slows it down.
   let lawAt=NaN;const clock=makeClock(),since=at=>{const d=game.law().time-at;return d>=0?d:Infinity}
@@ -75,13 +76,13 @@ export function makePadRoom(game,{pads,calm=false,soon=[],search='',checking=/[?
   function items(){
     const city=!game.training&&!check;if(going)return ways({me:game.me(),city,home:()=>game.quit(),back:()=>toPlaces(false)})
     const o=game.options()
-    const gift=game.own?.();return [['on','Go on','',close],...(globalThis.chimeraPosts?.rows?.(close)??[]),['places','Places','',()=>toPlaces(true)],['sheet','Every move','',()=>open('sheet')],...(globalThis.chimeraClear?.fights(close)??[]),...(gift?[['own',gift.name,Q.using?Q.kind==='box'?'LS + RS, or LT + RS':'L3 + R3, or L2 + R3':'The key [',()=>{close();game.gift?.()}]]:[]),
+    const gift=game.own?.();return [['on','Go on','',close],...(globalThis.chimeraPosts?.rows?.(close)??[]),['places','Places','',()=>toPlaces(true)],['sheet','Every move','',()=>open('sheet')],...(globalThis.chimeraClear?.fights(close)??[]),...(gift?[['own',gift.name,Q.using?Q.kind==='box'?'LT + RS':'L2 + R3':'The key [',()=>{close();game.gift?.()}]]:[]),
       ...(check?.rows??[]).map(([id,name,value,act])=>[id,name,value,()=>{close();act()}]),
       ...(game.training?[['fly','Fly as somebody else',game.name(),()=>{swap(1);close()}]]:[['world','Next world','',()=>{close();game.leave()}]]),
       ['camera','Camera',game.camera(),()=>{game.nextCamera();paintMenu()}],['chat','Chat','',()=>{close();game.talk(true)}],...(game.wishes()?[['wish','Make a wish','',()=>{close();wish()}]]:[]),
       ['sound','Sound',volume?`${volume} of 10`:'Off',null,d=>{volume=min(10,max(0,volume+d));keep(VOLUME,String(volume));game.sound?.(volume>0);loud();paintMenu()}],
       ['shake','Shaking',calm?'Off: your computer asks for less motion':said(first.buzz.on),()=>{if(calm)return;const on=!first.buzz.wanted;for(const q of everybody())q.buzz.set(on,q.gp);keep(BUZZ,on?'1':'0');if(on)Q.buzz.knock(Q.gp);paintMenu()}],
-      ...[...o,...(globalThis.chimeraLook?.options?.()??[])].map(q=>[q.id,q.name,said(q.on()),()=>{q.flip();paintMenu()}]),
+      ...[...o,...(globalThis.chimeraLook?.options?.()??[])].map(q=>[q.id,q.name,q.id==='streamsetup'?(q.on()?'Close':'Open'):said(q.on()),()=>{q.flip();paintMenu()}]),
       ...(o.some(q=>q.id==='gears')?seats.list.map(q=>['gears'+q.n,`Automatic gears for ${game.named(q.body)}`,said(gearsOf(q.n)),()=>{keep('chimera.gears.'+q.n,gearsOf(q.n)?'manual':'automatic');paintMenu()}]):[]),
       ...(everybody().some(q=>ownOf(q.n)!==LAYOUT)?[['buttons','Buttons',theirs?'Your own':'Ours',()=>{theirs=!theirs;keep(OWN+'.on',theirs?'1':'0');for(const q of everybody())dress(q);paintMenu()}]]:[]),
       ['centre','Sticks drift?','Let go, then press',()=>{centred=Q.pads.centre()?'Done':'Let go of both sticks first';paintMenu()}],['check','Test the controller','',()=>game.go('?pad=check')],
@@ -171,7 +172,7 @@ export function makePadRoom(game,{pads,calm=false,soon=[],search='',checking=/[?
   const reels=f=>{const q=f.fist,t=game.law().time;return !!q&&q.taken>=HANDS.out.from&&(q.reel>0||t-q.takenAt<.3)&&!f.heldBy?.length&&!f.hold&&(f.charge>=4e7*HANDS.out.costs||t>=q.free)}
   // The way round the world carries them (laps.mjs): from here on straight is what they mean (pad.mjs, onward).
   const straight=g=>{if(g.boost&&game.law().climb?.way?.[me()]>0)[g.x,g.y]=onward(g.x,g.y)}
-  const shape=()=>{const s=game.law(),f=s.f[me()],o=game.rival(),arms=game.arms();return {page,trip:game.trip(),force:!!Q.last?.force,sent:sentUp(),down:f.down,reels:reels(f),wakes:game.wakes(),held:(f.heldBy??[]).some(i=>s.f[i]?.hold?.to===f.i&&s.f[i].side!==f.side),holding:f.hold?.to>=0?f.hold.way??'arm':null,lifts:!!f.hold&&!(f.hold.to>=0),seam:!!f.seam,drawing:!!f.draw,cards:game.cards?.(),banks:!!f.bank,loose:!!arms?.wants?.(f),gift:game.own?.()??null,charge:f.charge,low:game.price('beam'),alone:alone(f),far:hypot(...o.x.map((v,i)=>v-f.x[i])),near:hypot(...o.x.map((v,i)=>v-f.x[i]))<230,locked:lockedOn(),reach:18,fresh:Q.began<0?999:game.time()-Q.began,soon:later}}
+  const shape=()=>{const s=game.law(),f=s.f[me()],o=game.rival(),arms=game.arms();return {page,trip:game.trip(),force:!!Q.last?.force,sent:sentUp(),down:f.down,reels:reels(f),escape:Math.min(1,Math.max(0,...(f.heldBy??[]).map(i=>s.f[i]?.hold?.escape??0))),wakes:game.wakes(),held:(f.heldBy??[]).some(i=>s.f[i]?.hold?.to===f.i&&s.f[i].side!==f.side),holding:f.hold?.to>=0?f.hold.way??'arm':null,lifts:!!f.hold&&!(f.hold.to>=0),seam:!!f.seam,drawing:!!f.draw,cards:game.cards?.(),banks:!!f.bank,loose:!!arms?.wants?.(f),gift:game.own?.()??null,charge:f.charge,low:game.price('beam'),alone:alone(f),far:hypot(...o.x.map((v,i)=>v-f.x[i])),near:hypot(...o.x.map((v,i)=>v-f.x[i]))<230,locked:lockedOn(),reach:18,fresh:Q.began<0?999:game.time()-Q.began,soon:later}}
   const drawn=h=>h.keys.map(k=>glyph(k,Q.kind)).join('')
   function paintBar(){
     Q.hints=Q.using&&!check?hints(Q!==first||game.mine()?shape():{page,trip:game.trip(),force:!!Q.last?.force,cards:game.cards?.(),fresh:0,charge:1,low:0,soon:later}):[]
@@ -214,19 +215,17 @@ export function makePadRoom(game,{pads,calm=false,soon=[],search='',checking=/[?
       if(g.pressed.length&&f.down>0){Q.woke=game.law().time+.25;Q.again=true}
       if(g.cast)game.cast()
       // L2 and an arrow: the next three powers. The buttons stay, the names change, and they are said once.
-      const on=(g.asked.includes('powerSetNext')?1:0)-(g.asked.includes('powerSetPrevious')?1:0);if(on)Q.set=(Q.set+on+SETS.length)%SETS.length;suit();if(on)wear(Q.pads.layout) // the signs below are those of the new three, whoever asked
-      if(on)say('Your powers now: '+Q.three.map(id=>`${label(buttonOf(id),Q.kind)} ${game.cards?.()?.[id]??move(id).name}`).join(', '),2.6)
+      const on=(g.asked.includes('powerSetNext')?1:0)-(g.asked.includes('powerSetPrevious')?1:0);const pick=bank(Q.set,on,SETS.length,check?null:game.law().twins?.[me()],Q,me());if(on)Q.set=pick.index;const own=check?.part==='moves'?check.run?.step?.wears:undefined,turns=own!==undefined&&Q.set!==own;if(turns){Q.before??=Q.set;Q.set=own}const back=own===undefined&&Q.before!==undefined;if(back){Q.set=Q.before;Q.before=undefined}suit();if(on||turns||back)wear(Q.pads.layout) // the signs below are those of the new three, whoever asked
+      if(on&&pick.locked)say('Both twins fell. Keep this set until you split again.',2.3);else if(on)say((pick.skipped?'Twin down. Skipped to ':'Your powers now: ')+Q.three.map(id=>`${label(buttonOf(id),Q.kind)} ${game.cards?.()?.[id]??move(id).name}`).join(', '),2.6)
       // R2 is only the hand. The press took hold, so while somebody is in your hands it is no second press, and a blow goes to them (carry, below).
       if(f.hold){if(g.power==='hurl')g.power=null;if(f.hold.to>=0&&g.stroke){Q.blow={what:g.stroke==='next'?'quick':'heavy',at:game.law().time};g.stroke=null}}
       // One click is one press. On the way it is called boost in the air and run on the ground: a new name for the same click is not another one.
       if(g.gear)Q.fresh.push('gear')
       for(const id of g.asked){Q.by[id]=g.by[id];const runs=id==='boost'||id==='run';if(runs&&(g.pressed.includes(AT.l3)||['boost','run'].includes(Q.begun?.id)))Q.went=id;if(Q.fresh.length<16&&(g.gear||!runs))Q.fresh.push(id)}
       if(g.out)Q.outAt=game.law().time
-      if(g.lock&&!reins()){const near=hypot(...gap(f.x,game.rival().x))<230;Q.locked=near&&!Q.locked;if(Q===first)game.face(near);say(!near?'Nobody near':Q.locked?`Locked on ${game.foe()}`:'Lock off',1.2)}
-      // An open hand that found nobody says so. Whether it did is the fight's word, a moment later.
-      if(g.asked.includes('grab')&&!f.hold&&!arms?.wants?.(f))Q.reachAt=game.law().time
-      if(Q.reachAt>0&&(f.hold||f.act?.kind==='grab'))Q.reachAt=-9
-      if(Q.reachAt>0&&since(Q.reachAt)>.4){Q.reachAt=-9;if(!f.hold&&f.down<=0)say('Too far to grab. Get closer',1.4)}
+      if(g.lock&&!reins()){const near=hypot(...gap(f.x,game.rival().x))<8000;Q.locked=near&&!Q.locked;if(Q===first)game.face(near);say(!near?'Nobody near':Q.locked?`Locked on ${game.foe()}`:'Lock off',1.2)}
+      // An open hand's reach and reason come straight from the fight's law (will.mjs / arena.mjs), never a timer.
+      Q.reachAt=-9
       if((g.asked.includes('beam')||g.asked.includes('windup'))&&alone(f)&&!f.seam&&!f.draw&&!game.takes().includes('beam')&&f.charge>=game.price('beam'))say('Nobody to aim at. Hold right on the D-pad to fight',2.2)
       for(const id of ['pull','push','reach'])if(later.includes(id)&&g.asked.includes(id))say(`${move(id).name} ${LATER}`,2.4)
       Q.pressed=[...g.asked];g.asked=g.asked.filter(id=>!QUIET.includes(id)) // done, or answered by the fight itself. Whoever counts what came of a press has nothing to count here
@@ -284,13 +283,19 @@ export function makePadRoom(game,{pads,calm=false,soon=[],search='',checking=/[?
     turn(out){
       if(Q===first&&check?.gives())out.full=true // practice gives you every power. It is not remembered
       const g=Q.last,began=Q.fresh;Q.fresh=[];if(!g||page||check?.walking){Q.opened=false;return out}
-      const f=game.law().f[me()],o=game.rival(),now_=game.law().time,own=game.takes();out.jobs=began;out.on=[...g.on];if(Q!==first)out.auto=gearsOf(Q.n)
+      const f=game.law().f[me()],o=game.rival(),now_=game.law().time,own=game.takes();out.jobs=began;out.on=[...g.on];
+      // An airborne Circle can arrive as Dive before the grab is drawn.
+      // Bind its held state to the existing escape job only during a hostile grip.
+      if(f.heldBy?.some(i=>game.law().f[i]?.hold?.to===f.i&&game.law().f[i].side!==f.side)){
+        const escape=k=>k==='drop'||k==='dodge'?'out':k
+        out.jobs=began.map(escape);out.on=out.on.map(escape)
+      }if(Q!==first)out.auto=gearsOf(Q.n)
       // What began last, whoever asked for it: a controller says it by name, keys and fingers by what they want of the body.
       const wants=Q.using?g.on:asksOf(out),new_=(Q.using?[...Q.went?[Q.went]:[],...began]:wants.filter(id=>!Q.was.includes(id))).filter(id=>!ASIDE.includes(id)).at(-1);Q.was=wants;Q.went=null;if(new_)Q.begun={id:new_,from:Q.using?Q.by[new_]:null,at:now_}
       // Kept down, the blast pours: the next one leaves as soon as the law can take it, for as long as you hold it and have the light.
       // The big beam does the same until another part has it (`windup`). While you are too empty for one, L2, which is still down, goes on filling you.
-      if(g.windup&&!own.includes('windup')&&!f.draw&&f.charge<game.price('beam')&&g.on.includes('charge'))out.gather=true
-      if(g.reach&&fills(f.charge,g.on.includes('charge')))out.gather=true // the long hand with nothing behind it: the light goes on coming in
+      if(g.windup&&!own.includes('windup')&&!f.draw&&f.charge<game.price('beam')&&g.on.includes('charge')&&!g.own)out.gather=true
+      if(g.reach&&!g.own&&fills(f.charge,g.on.includes('charge')))out.gather=true // the long hand with nothing behind it: the light goes on coming in
       if(g.pour&&!out.power&&!own.includes(g.windup?'windup':'beam')&&!f.pour&&!f.draw&&!f.seam&&!f.act&&!f.step&&!f.hold&&f.down<=0&&game.law().phase==='fight'&&f.charge>=game.price('beam'))out.power='beam'
       if(Q.callAt>0){const arms=game.arms(),k=arms&&since(Q.callAt)<COMES&&!f.hold?brings(f,arms):-1;if(k<0)Q.callAt=-9;else if(!out.guard&&!out.grab)out.call=k}
       carry(out,g,began,f,now_);if(Q.opened){Q.opened=false;out.let=true;out.stroke=null}if(g.pull)out.pull=true;if(g.push)out.push=true

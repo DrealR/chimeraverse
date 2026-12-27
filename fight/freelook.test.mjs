@@ -117,7 +117,7 @@ test('a lock takes whoever is in the middle of the view, not whoever is nearest'
   assert.equal(step(fresh(),{...still,lock:true},open({foes:[{i:1,x:[0,40,60]},{i:2,x:[0,40,90]}],target:2}),DT).on,2,'nobody in view: the one the fight means')
 })
 test('a lock with nobody near swings the view behind the body, and keeps the zoom',()=>{
-  const w=open({hero:{x:[0,40,0],v:[0,0,0],face:[1,0,0]},foes:[{i:1,x:[0,40,900]}],target:1});let s=run(fresh(),{...still,zoom:3},w,.02);s=run(s,still,w,1);const ask=s.ask;assert.ok(ask>15)
+  const w=open({hero:{x:[0,40,0],v:[0,0,0],face:[1,0,0]},foes:[{i:1,x:[0,40,9000]}],target:1});let s=run(fresh(),{...still,zoom:3},w,.02);s=run(s,still,w,1);const ask=s.ask;assert.ok(ask>15)
   s=step(s,{...still,lock:true},w,DT);assert.equal(s.lock,false);s=run(s,still,w,1.5);assert.ok(abs(turn(s.yaw,PI/2))<.05,'behind them');assert.equal(s.ask,ask)
 })
 test('a flick goes round everybody near, one at a time, and a slow hand still looks',()=>{
@@ -128,7 +128,7 @@ test('a flick goes round everybody near, one at a time, and a slow hand still lo
 })
 test('a lock lets go when they are gone or far away, and never turns to somebody out of view by itself',()=>{
   const near={i:1,x:[0,40,-60]},back={i:2,x:[0,40,60]};let s=step(fresh(),{...still,lock:true},open({foes:[near,back]}),DT);assert.equal(s.on,1);const gone=step(s,still,open({foes:[back]}),DT);assert.equal(gone.lock,false)
-  assert.equal(step(s,still,open({foes:[back,{i:3,x:[8,40,-50]}]}),DT).on,3,'somebody else in the picture takes over');assert.equal(step(s,still,open({foes:[{i:1,x:[0,40,-400]}]}),DT).lock,false)
+  assert.equal(step(s,still,open({foes:[back,{i:3,x:[8,40,-50]}]}),DT).on,3,'somebody else in the picture takes over');assert.equal(step(s,still,open({foes:[{i:1,x:[0,40,-400]}]}),DT).lock,true,'a long knock never loses them');assert.equal(step(s,still,open({foes:[{i:1,x:[0,40,-9000]}]}),DT).lock,false)
 })
 // Another block may stop the fight, or run it backwards. The camera has its own clock and goes on.
 test('the fight stands still: the hand turns, zooms, locks and flies free all the same, and nothing drifts',()=>{

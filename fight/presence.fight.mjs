@@ -31,6 +31,8 @@ export function might({s,grid,say,dice,FULL}){
     for(let i=0;i<4;i++){const g=wing(r,f.v,at(ask)).gain;if(ask*g<=l*(1+1e-6)&&ask===most)break;ask=min(most,l/g)}
     return max(most*(ask===most?k.fly(f.i,{v:f.v,push:at(ask),mass:f.mass,dt}).gain:(k.fly(f.i,{v:f.v,push:at(ask),mass:f.mass,dt}),1)),0)
   }
+  // How many times harder than on a first flight you push, for a push in m/s² (smooth.mjs plans with it).
+  const gain=(f,push)=>len(push)>1e-9?wing(k.record(f.i),f.v,push.map(v=>v*f.mass)).gain:1
   // How much faster than a first flight your top speed is.
   function top(f){const m=mem[f.i];if(!(s.time-m.seen<EVERY)){m.seen=s.time;m.air=topSpeed(k.record(f.i))/300}return m.air}
   function step(dt){
@@ -54,5 +56,5 @@ export function might({s,grid,say,dice,FULL}){
   // Nothing is outside a skin at that moment, so neither copy shows any. A world visited twice would otherwise light its old picture of you for one step.
   function hand(to){for(const f of s.f){const g=to.s.f[f.i],q=k.leave(f.i);to.might().leave(f.i);f.charge+=q.out;g.charge=f.charge;g.packed=f.packed;f.packed=0;for(const h of [f,g]){h.shown=0;h.rise=1}to.might().learn(f.i,k.record(f.i))}}
   function clear(){for(const f of s.f){f.bear=f.will=false;f.packed=0}}
-  return  keep_({hands,pack,strike,deep,fly,top,step,mind,clear,look:()=>({hand,leave:i=>k.leave(i),frame:k.frame,ledger:k.ledger(),spilled,record:i=>k.record(i),learn:(i,r)=>k.learn(i,flier(r))})},()=>({set:[s,grid,say,dice,FULL,wait,spilled],held:[k,every,mem]}),v_=>{[s,grid,say,dice,FULL,wait,spilled]=v_})
+  return  keep_({hands,pack,strike,deep,fly,gain,top,step,mind,clear,look:()=>({hand,leave:i=>k.leave(i),frame:k.frame,ledger:k.ledger(),spilled,record:i=>k.record(i),learn:(i,r)=>k.learn(i,flier(r))})},()=>({set:[s,grid,say,dice,FULL,wait,spilled],held:[k,every,mem]}),v_=>{[s,grid,say,dice,FULL,wait,spilled]=v_})
 }

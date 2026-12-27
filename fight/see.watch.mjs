@@ -12,7 +12,7 @@ const TESTS=Object.freeze({
   charge:(a,b)=>b.charge>a.charge+1e4,beam:(a,b)=>(b.beams??0)>0||sent(a,b),windup:(a,b)=>(b.beams??0)>0||sent(a,b),guard:(a,b)=>b.guard>=0&&a.guard<0,step:(a,b)=>!!b.step&&!a.step
 })
 // What the law says it did, for the moves whose doing is not seen on the body itself.
-const EVENTS=new Set(['guard','grab','throw','lift','fling','swing','reach','rush','mend','dive','mirror','drive','strain','slip'])
+const EVENTS=new Set(['guard','grab','throw','lift','fling','swing','reach','rush','mend','dive','mirror','drive','strain','slip','size'])
 const UNJUDGED=new Set(['sheet','menu','chat','view','world','wish','lock','before','after','force','give','ask','tag','join'])
 const CODES=Object.freeze([[/next round|round is over/i,'round'],[/you are down/i,'down'],[/hand is gone/i,'hand'],[/too little light|not enough (charge|light)|fill up/i,'light'],[/finish this move/i,'busy'],[/too far/i,'far'],[/nothing (near|to throw)/i,'nothing'],[/nothing broken/i,'mend'],[/both hands|hand is full/i,'full'],[/super atoms?/i,'locked']])
 export const codeOf=words=>CODES.find(([re])=>re.test(words??''))?.[1]??'none'

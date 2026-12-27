@@ -8,6 +8,7 @@ import {energyOf,laws as inkLaws} from './ink.mjs'
 import {whole} from './little.mjs'
 import {painter} from './air-rattle/laws.mjs'
 import {glslOf} from './air/glsl.mjs'
+import {smokeThin} from './clearview.law.mjs'
 const {PI,sqrt,exp,min,max,abs,floor,sin,cos,hypot}=Math
 const clamp=(v,a,b)=>min(b,max(a,v)),step3=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
 
@@ -70,15 +71,16 @@ const X=144,Y=80,Z=144
 // `ready` is a map worked out on another thread, for the same sun. It is taken over, not copied.
 export const makeShade=(grid,sun,ready=null)=>whole(growShade(grid,sun,ready))
 export function* growShade(grid,sun,ready=null){
+  const bay=grid?.district?grid.cell:2,TEXEL=bay/2
   if(!(grid?.cells?.length===X*Y*Z))throw new RangeError('grid')
   const l=hypot(...three(sun,'sun'));if(!(l>1e-6))throw new RangeError('sun')
   const L=Array.from(sun,v=>v/l),A=(()=>{const c=abs(L[1])>.999?[1,0,0]:cross([0,1,0],L),n=hypot(...c);return c.map(v=>v/n)})(),B=cross(L,A);let cells=grid.cells.slice()
-  const lo=[1e9,1e9],hi=[-1e9,-1e9];for(let k=0;k<8;k++){const p=[k&1?144:-144,k&2?160:0,k&4?144:-144];[A,B].forEach((u,i)=>{const v=dot(p,u);lo[i]=min(lo[i],v);hi[i]=max(hi[i],v)})}
+  const lo=[1e9,1e9],hi=[-1e9,-1e9];for(let k=0;k<8;k++){const p=[k&1?72*bay:-72*bay,k&2?80*bay:0,k&4?72*bay:-72*bay];[A,B].forEach((u,i)=>{const v=dot(p,u);lo[i]=min(lo[i],v);hi[i]=max(hi[i],v)})}
   const w=Math.ceil((hi[0]-lo[0])/TEXEL),h=Math.ceil((hi[1]-lo[1])/TEXEL)
   if(ready&&!(ready.w===w&&ready.h===h&&ready.map.length===w*h&&dot(ready.L,L)>.99999))throw new RangeError('sun: this map was made for another one')
   const map=ready?.map??new Float32Array(w*h)
   function ask(i,j){ // from the sun's side, down the line, to the first block
-    const a=lo[0]+(i+.5)*TEXEL,b=lo[1]+(j+.5)*TEXEL,o=[0,1,2].map(k=>(A[k]*a+B[k]*b)/2+(k===1?0:72)),d=L.map(v=>-v/2),far=[X,Y,Z] // o and d in blocks, the walk in metres
+    const a=lo[0]+(i+.5)*TEXEL,b=lo[1]+(j+.5)*TEXEL,o=[0,1,2].map(k=>(A[k]*a+B[k]*b)/bay+(k===1?0:72)),d=L.map(v=>-v/bay),far=[X,Y,Z] // o and d in blocks, the walk in metres
     let t0=-1e9,t1=1e9;for(let k=0;k<3;k++){if(abs(d[k])<1e-9){if(o[k]<0||o[k]>=far[k])return NONE;continue}const p=-o[k]/d[k],q=(far[k]-o[k])/d[k];t0=max(t0,min(p,q));t1=min(t1,max(p,q))}
     if(t0>=t1)return NONE
     const c=[0,1,2].map(k=>clamp(floor(o[k]+d[k]*(t0+1e-7)),0,far[k]-1)),s=d.map(v=>v>0?1:-1),each=d.map(v=>abs(v)<1e-9?1e9:1/abs(v)),next=[0,1,2].map(k=>abs(d[k])<1e-9?1e9:(c[k]+(d[k]>0?1:0)-o[k])/d[k])
@@ -88,14 +90,14 @@ export function* growShade(grid,sun,ready=null){
     }
   }
   if(!ready)for(let j=0;j<h;j++){if(j%4===3)yield;for(let i=0;i<w;i++)map[i+w*j]=ask(i,j)}cells=grid.cells
-  const wide=[A,B].map(u=>abs(u[0])+abs(u[1])+abs(u[2]))
-  return {map,w,h,A,B,L,lo,
+  const wide=[A,B].map(u=>(abs(u[0])+abs(u[1])+abs(u[2]))*TEXEL)
+  return {map,w,h,A,B,L,lo,pitch:TEXEL,
     lit(p){const i=floor((dot(p,A)-lo[0])/TEXEL),j=floor((dot(p,B)-lo[1])/TEXEL);return i<0||j<0||i>=w||j>=h||dot(p,L)>map[i+w*j]-.05},
     // Blocks that broke or came back. Only the lines through them are asked again. rows: what the picture has to send up.
     touch(dirty){
       const todo=new Uint8Array(w*h),rows=[h,-1];let asked=0
       for(const n of dirty){if(!Number.isInteger(n)||n<0||n>=cells.length)throw new RangeError('block')
-        const p=[(n%X-72)*2+1,floor(n/(X*Z))*2+1,(floor(n/X)%Z-72)*2+1],[a,b]=[A,B].map((u,k)=>dot(p,u)-lo[k])
+        const p=[(n%X-71.5)*bay,(floor(n/(X*Z))+.5)*bay,(floor(n/X)%Z-71.5)*bay],[a,b]=[A,B].map((u,k)=>dot(p,u)-lo[k])
         for(let j=max(0,floor((b-wide[1])/TEXEL));j<=min(h-1,floor((b+wide[1])/TEXEL));j++)for(let i=max(0,floor((a-wide[0])/TEXEL));i<=min(w-1,floor((a+wide[0])/TEXEL));i++){
           if(todo[i+w*j])continue;todo[i+w*j]=1;asked++;rows[0]=min(rows[0],j);rows[1]=max(rows[1],j);map[i+w*j]=ask(i,j)}}
       return {asked,rows:asked?rows:[0,0]}
@@ -231,10 +233,10 @@ export function rainAt(f,d,t){
   return 1-left
 }
 // Rule: rain comes down its own line, so whatever stands up that line keeps a place dry. Asked once a frame for sixteen sides of every tube, by the machine that has the city, so a pixel need not.
-export function shelter(f,grid,eye){
+export function shelter(f,grid,eye){const bay=grid?.district?grid.cell:2;
   return Uint16Array.from({length:f.dry.length},(_,k)=>{let bits=0;const s=f.shells[k];if(!s)return 0
     for(let j=0;j<16;j++){const a=(j+.5)/16*2*PI,p=eye.map((v,i)=>v+s.r*(cos(a)*f.u[i]+sin(a)*f.v[i]))
-      for(let t=0;t<400&&p[1]<Y*2;t++){const x=floor(p[0]/2)+72,y=floor(p[1]/2),z=floor(p[2]/2)+72;if(x>=0&&x<X&&y>=0&&z>=0&&z<Z&&grid.cells[x+X*(z+Z*y)]){bits|=1<<j;break}for(let i=0;i<3;i++)p[i]-=f.fall[i]}}
+      for(let t=0;t<400&&p[1]<Y*bay;t++){const x=floor(p[0]/bay)+72,y=floor(p[1]/bay),z=floor(p[2]/bay)+72;if(x>=0&&x<X&&y>=0&&z>=0&&z<Z&&grid.cells[x+X*(z+Z*y)]){bits|=1<<j;break}for(let i=0;i<3;i++)p[i]-=f.fall[i]}}
     return bits})
 }
 
@@ -386,12 +388,12 @@ export function makeAir({seed,step,grid,light,wind=[5,0,2.5],fetch=8000,round=60
       if(held.length>HELD)held=held.slice(-HELD)
     },
     // What stands in the air now. Everything a line or a shader needs, worked out once.
-    frame({now,eye,moving,rain,pix,shutter=1/60,mid=[0,0]}){
+    frame({now,eye,moving,rain,pix,shutter=1/60,mid=[0,0],thin=null}){
       fine(now,'now');three(eye,'eye');const dt=last===null?0:clamp(now-last,0,.25);last=now
       held=held.filter(h=>{const t=now-h.born;return t<40&&(t<1||h.bowl&&t<ringLife(h.bowl)||puffOf(h.e,h.seed,t,wind)||handover(h.e,t)<1)})
       const puffs=[],bowls=[];for(const h of held){const t=now-h.born;if(t<0)continue;const p=puffOf(h.e,h.seed,t,wind);if(p){const far2=Math.pow((p.at[0]-eye[0]),2)+Math.pow((p.at[1]-eye[1]),2)+Math.pow((p.at[2]-eye[2]),2);puffs.push({it:p,weight:min(3,p.thick*p.r)*p.r*p.r/(far2+p.r*p.r)})}
         if(h.bowl&&t<ringLife(h.bowl))bowls.push({it:h,weight:h.bowl.deep*exp(-t/8)/(20+hypot(h.bowl.at[0]-eye[0],h.bowl.at[2]-eye[2]))})}
-      const clouds=few(puffs,Q.clouds).map(([p,k])=>({...p,thick:p.thick*k})),rings=few(bowls,Q.rings).map(([h,k])=>{const t=now-h.born,table=profile(h.bowl,t);for(let i=0;i<table.length;i++)table[i]*=k;return {...h.bowl,table,foam:froth(h.bowl,t)*k}})
+      const clouds=few(puffs,Q.clouds).map(([p,k])=>{let r=p.r,thick=p.thick*k;if(thin){const st=smokeThin(thin(p.at[0],p.at[1],p.at[2],r));r*=st.size;thick*=st.alpha}return {...p,r,thick}}).filter(c=>c.thick>1e-4),rings=few(bowls,Q.rings).map(([h,k])=>{const t=now-h.born,table=profile(h.bowl,t);for(let i=0;i<table.length;i++)table[i]*=k;return {...h.bowl,table,foam:froth(h.bowl,t)*k}})
       const f=rainFrame({mm:rain,wind,moving,gone,shutter,pix,step});gone=(gone+f.speed*dt)%1e5;f.gone=gone;f.cover=rainOf(rain).cover;if(rain)f.dry=shelter(f,grid,eye)
       return {step,t:now,eye:Array.from(eye),pix,sun:L.sun,sunColor:L.sunColor,skyMean,skyAt,lit:shade.lit,mirror:()=>[0,0,0,0],light:L,tint:L.sea??DEEP,bend:round?1/(2*round):0,mid,sea,rings,clouds,rain:f,pock:min(.03,.003*sqrt(rain))}
     }

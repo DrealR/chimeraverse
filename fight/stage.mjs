@@ -9,7 +9,9 @@
 import {flows,LEAN,POWER} from './awaken.bend.mjs'
 import {flower,way,FOLD,HELD} from './sheet.mjs'
 import {caught} from './bloom.mjs'
+import {thick} from './grown.mjs'
 import {veil} from './steam.mjs'
+import {smokeThin} from './clearview.law.mjs'
 import {drawSparks} from './ray.light.mjs'
 const {hypot,min,max,sin,cos,sqrt,exp,log,PI,floor,abs}=Math
 const CLOSE=16 // metres from the lens, inside of which a lamp counts for less
@@ -61,8 +63,8 @@ export function drawSeam(pen,q,{eye=null,tint,calm=false,time=0,close=1,after=q.
   if(!q.gone)for(const l of pen.pressed?.(q)??q.lines){
     const hue=mix(tint(l.id),[2.6,2.3,2],clamp(l.heat)*.35),k=clamp(l.power/1.4e7,.15,1.6),n=l.points.length,m=min(1,k),w=girth(l)*2.4 // a whole beam is as thick as a thrown one, a tired one goes thin
     const h=l.points[0],next=l.points[1]??q.at,d=unit(sub(next,h)),out=stem(n>1?l.points:[h,q.at],d,palm(l.id),{wide:w,clear:1.7,least:.5}),p=out.from
-    const line=pen.light&&n<=2,way=unit(sub(q.at,p)),long=len(sub(q.at,p)),thick=(.16+.62*k)*(l.k??1)
-    if(line&&long>.3){pen.light({kind:k>.75?'full':'held',from:p,dir:way,a:0,b:long,w:thick,hue,k:min(1,.55+.5*m),open:min(1,.2/thick),head:false});drawSparks(pen,{from:p,dir:way,a:1,b:long,w:thick,hue,time:calm?0:time,n:calm?4:12,k:m})}else{
+    const line=pen.light&&n<=2,way=unit(sub(q.at,p)),long=len(sub(q.at,p)),thick=(.6+.9*k)*(l.k??1)
+    if(line&&long>.3){pen.light({kind:k>.75?'full':'held',from:p,dir:way,a:0,b:long,w:thick,hue,k:min(1,.55+.5*m),open:min(1,.62/thick),head:false});drawSparks(pen,{from:p,dir:way,a:1,b:long,w:thick,hue,time:calm?0:time,n:calm?4:12,k:m})}else{
     const soft=out.at.filter((v,i,all)=>v.s>=3&&(i===all.length-1||(all.length-1-i)%2===0));for(let i=1;i<soft.length;i++)pen.glow(soft[i-1].x,soft[i].x,soft[i-1].w*1.9,0,...lit(hue,.22*m)) // the light around it first, so the beam itself stands in front
     lay(pen,out.at,lit(hue,.7*m+.5),1)} // more power is more beam, not more glare
     pen.glow(p,p,1.7,0,...lit(hue,.8*m+.4));pen.lamp(p,240*m,tint(l.id)) // the light it lays on the hand
@@ -164,19 +166,19 @@ export function drawFriends(pen,q,{at,tint,calm=false,time=0}){
     pen.glow(b,b,2.4,3,...lit(red,.6*k))}
 }
 // What a beam left in the air (steam.mjs), the furthest first. shine(x): the light a beam that is still burning lays on it.
-export function drawSteam(pen,puffs,{eye,shine=()=>[0,0,0],air=1}){
-  for(const [d,p] of puffs.map(p=>[len(sub(p.x,eye)),p]).sort((a,b)=>b[0]-a[0])){const a=veil(p)*air*clamp((d-p.size)/14);/* a cloud right before the lens would be the whole picture */if(a>.004)pen.glow(p.x,p.x,p.size,10+p.seed*.9,...shine(p.x),a)}
+export function drawSteam(pen,puffs,{eye,shine=()=>[0,0,0],air=1,thin=null}){
+  for(const [d,p] of puffs.map(p=>[len(sub(p.x,eye)),p]).sort((a,b)=>b[0]-a[0])){const st=smokeThin(thin?thin(p.x[0],p.x[1],p.x[2],p.size):1),a=veil(p)*air*clamp((d-p.size)/14)*st.alpha;/* a cloud right before the lens would be the whole picture */if(a>.004)pen.glow(p.x,p.x,p.size*st.size,10+p.seed*.9,...shine(p.x),a)}
 }
 // A beam, by one, by two who fired as one, or by everyone who lent a light.
 // Rule: a head runs down the line with the body behind it. It opens out of the palm, it is thickest a few steps out, it pushes the air aside at the front, and it hides what is behind it.
 export function drawBeam(pen,b,{tint,calm=false,time=0,palm=()=>null}){
   const k=b.done?max(0,1-b.done*2.2):1;if(k<=0)return
-  const one=tint(b.by),two=Number.isInteger(b.also)?tint(b.also):null,hue=b.crowd?mix(one,[2.2,2,1.6],.7):two?mix(mix(one,two,.5),[2,2,2],.25):one,big=sqrt(b.big??1),a=add(b.from,b.dir,max(0,b.head-150)),z=add(b.from,b.dir,b.head)
+  const one=tint(b.by),two=Number.isInteger(b.also)?tint(b.also):null,hue=b.crowd?mix(one,[2.2,2,1.6],.7):two?mix(mix(one,two,.5),[2,2,2],.25):one,big=thick(b),a=add(b.from,b.dir,max(0,b.head-150)),z=add(b.from,b.dir,b.head)
   const wide=(.55+1.75*(1-Math.exp(-b.head/16)))*k*big,held=b.head<150 // no wider than the hands that make it, then as thick as a body is tall
   const out=held?stem([b.from,z],b.dir,palm(b.by),{wide:wide+.05}):null,whole=out?.at.filter(v=>v.s>=3)??[]
   if(pen.light){ // a quick one is a bolt with a tail, a full one keeps its whole length (ray.light.mjs)
-    const full=!!b.crowd||big>1.12,w=(full?.62:.36)*big*(b.how?.wide??1)*(.55+.45*k),from=out?.from??b.from,way=unit(sub(z,from)),far=len(sub(z,from)),start=max(0,far-(full?150:34*big)),a=min(far-.1,start+(b.done??0)*420)
-    pen.light({kind:full?'full':'quick',from,dir:way,a,b:far,w,hue:two?one:hue,two:two??undefined,k,open:min(1,.2/w),head:!b.done});drawSparks(pen,{from,dir:way,a,b:far,w,hue,time:calm?0:time,n:calm?4:full?20:9,k})
+    const full=!!b.crowd||sqrt(b.big??1)>1.12,w=(full?1.5:.95)*big*(b.how?.wide??1)*(.55+.45*k),from=out?.from??b.from,way=unit(sub(z,from)),far=len(sub(z,from)),start=max(0,far-(full?150:34*big)),a=min(far-.1,start+(b.done??0)*420)
+    pen.light({kind:full?'full':'quick',from,dir:way,a,b:far,w,hue:two?one:hue,two:two??undefined,k,open:min(1,.6/w),head:!b.done});drawSparks(pen,{from,dir:way,a,b:far,w,hue,time:calm?0:time,n:calm?4:full?20:9,k})
     if(out&&b.head<150)pen.glow(out.from,out.from,1.3,0,...lit(hue,.9*k*exp(-b.head/60)))
   }else{
   pen.glow(whole[0]?.x??a,z,2.2*wide+.05,0,...lit(hue,.42*k))

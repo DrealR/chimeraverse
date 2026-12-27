@@ -15,8 +15,8 @@ export function makeImpact({calm=false,phone=false,feel=()=>{},sound=()=>{},say=
   const pairOf=(s,f)=>{const j=f.hold?.to>=0?f.hold.to:f.heldBy?.length?f.heldBy[0]:-1;return j>=0&&s.f[j]?s.f[j]:null}
   const room=()=>{while(hits.length>=most.hits)hits.splice(hits.findIndex(h=>h!==cast?.hit),1)}
   function fell(e,s,me,mine){
-    const f=s.f[e.by];if(!f)return;const o=pairOf(s,f),who=o?[e.by,o.i]:[e.by];if(hits.some(h=>h.kind==='sea'&&h.age<.6&&h.who.some(i=>who.includes(i))))return // two in one hold are one hit, and it is written down once
-    const v=e.speed??hypot(...f.v),J=.5*(f.mass+(o?.mass??0))*v*v,c=crestOf(J);if(!c)return
+    const f=s.f[e.by];if(!f)return;const o=s.f[e.to]??pairOf(s,f),who=o?[e.by,o.i]:[e.by];if(hits.some(h=>h.kind==='sea'&&h.age<.6&&h.who.some(i=>who.includes(i))))return // the blow itself can already have opened the hand
+    const v=e.speed??hypot(...f.v),J=e.to>=0?e.energy:.5*(f.mass+(o?.mass??0))*v*v,c=crestOf(J);if(!c)return
     room();const yours=mine&&who.includes(me),h={kind:'sea',at:[e.at[0],0,e.at[2]],c,who,age:.05,seed:(turn=(turn+.37)%1),lean:[clamp(f.v[0]*.05,-3,3),clamp(f.v[2]*.05,-3,3)],yours,ways:who.map(i=>({i,p:[]})),two:!!o};hits.push(h);for(const i of who)pressed.set(i,{J:J*.5,t:0})
     feel(yours?.35:.15,yours?min(1.1,.35+c.R*.16):.2);if(!yours)return
     still=holdOf(J,'water',calm);if(still)for(const i of who){const x=s.f[i].x;held.set(i,{at:[x[0],max(x[1],-.4),x[2]],off:null,age:0})}

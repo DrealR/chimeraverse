@@ -28,8 +28,8 @@ const ray=`uniform vec3 uEye,uF,uR,uU;uniform vec2 uRes,uJit;uniform float uN,uF
 vec3 way(out float L){vec2 n=gl_FragCoord.xy/uRes*2.-1.+uJit;vec3 r=uF+uR*n.x+uU*n.y;L=length(r);return r/L;}
 `
 export const cityFS=(o={})=>head+(o.count?'#define COUNT\n':'')+'#define LOOSE (uLoose>0.)\nuniform float uLoose;\n'+helpers+form+lots+march+oct+seen+ray+`
-layout(location=0)out uvec4 oG;uniform sampler2D uStart,uSide;uniform int uMost;
-void main(){ivec2 k=ivec2(gl_FragCoord.xy);float z=texelFetch(uStart,k,0).r;if(z>=1.)discard;float L;vec3 d=way(L);float t=texelFetch(uSide,k,0).r>.5?max(uN/(1.-z)*L*.998-.12,0.):0.;
+layout(location=0)out uvec4 oG;uniform sampler2D uStart,uSide;uniform int uMost;uniform float uClose;
+void main(){ivec2 k=ivec2(gl_FragCoord.xy);float z=texelFetch(uStart,k,0).r,L;vec3 d=way(L);bool low=uClose>.5&&d.y<0.;if(z>=1.&&!low)discard;float t=!low&&texelFetch(uSide,k,0).r>.5?max(uN/(1.-z)*L*.998-.12,0.):0.;
  float g,s,m;bool open=uFlip<.5&&window(d,g,s,m)&&g<1.&&s-${WALL}>0.;if(open)t=max(t,s-${WALL});
  Hit h;if(!march(uEye,d,t,2e4,uMost,1.,open,h))discard;vec3 p=uEye+d*h.t;if(uFlip>.5&&p.y<-.3)discard;
  settle(p,max(h.t*uPx,.0012),h);{float b=dot(h.n,d);if(b>-.02)h.n=normalize(h.n-d*(b+.02));}

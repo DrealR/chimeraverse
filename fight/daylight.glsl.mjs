@@ -102,7 +102,7 @@ vec2 daylightFolk(vec3 p,vec3 n){ // what the people leave of the sun and of the
   return o;
 }
 float daylightTurn(){return daylightSpin>=0.?daylightSpin:fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uDaylightMore.y);}
-vec3 daylightBlocks(vec3 at){return at*.5+vec3(uDaylightSize.x,0,uDaylightSize.z)*.5;}
+vec3 daylightBlocks(vec3 at){return at/max(2.,uDaylightSun.z)+vec3(uDaylightSize.x,0,uDaylightSize.z)*.5;}
 vec3 daylightMirror(vec3 at,vec3 d){daylightLeft=uDaylightStep.w;return daylightMeet(daylightBlocks(at),d,0u,daylightSky(vec3(d.x,abs(d.y),d.z)));}
 float daylightSun(vec3 at){vec3 o=daylightBlocks(at);if(uDaylightSun.x<=0.)return 0.;daylightLeft=max(daylightLeft,6);uint w=daylightRead(ivec3(floor(o)));uint k=(w&255u)!=0u?0u:w>>21&3u;if(k!=0u)return k==1u?1.:0.;DaylightHit h;return daylightWalk(o,uDaylightSky[0],true,w,h)?0.:1.;}
 float daylightGlint(float a,float nh,float lh,float k){a=max(a*a,.0004)+uDaylightSun.y*.5;float e=nh*nh*(a*a-1.)+1.;return min(24.,a*a/(e*e)*.25/(lh*lh)*k);}
@@ -154,7 +154,7 @@ export function make(gl,day){
   // Every number the shader needs beside its two pictures.
   function uniforms({step=STEPS.wide,turn=0,gain=0}={}){
     const c=day.card,s=day.sky,folk=c.folk(),stands=c.stands(),[,e,f]=c.rim()
-    return {uDaylightPaint:paint,uDaylightSky:flat([s.sun,s.sunColor,s.zenith,s.toward,s.away,s.ground,e,f],24),uDaylightSun:[s.up?1:0,c.disc,0,c.main()],uDaylightStep:[step.first,step.more,step.faces,step.most],uDaylightMore:[step.dull,turn,gain,0],uDaylightSize:[X,Y,Z,c.top()],
+    return {uDaylightPaint:paint,uDaylightSky:flat([s.sun,s.sunColor,s.zenith,s.toward,s.away,s.ground,e,f],24),uDaylightSun:[s.up?1:0,c.disc,day.bay??2,c.main()],uDaylightStep:[step.first,step.more,step.faces,step.most],uDaylightMore:[step.dull,turn,gain,0],uDaylightSize:[X,Y,Z,c.top()],
       uDaylightFolk:folk.length,uDaylightBody:flat(folk.map(b=>[...b.a,b.r,...b.b,0]),64),uDaylightStand:flat(stands.map(s=>s?[...s.p,1]:[0,0,0,0]),12),uDaylightCube:flat([...stands.map(s=>s?s.cube.flat():Array(18).fill(0)),...c.plain],72)}
   }
   const textures={uDaylightCity:{target:T3,texture:city},uDaylightKept:{target:T2,texture:kept}},places=new Map()

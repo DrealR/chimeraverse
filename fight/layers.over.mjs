@@ -1,6 +1,7 @@
 // Going over from one layer into the other, inside the fight. The law is layers.mjs; here it moves a body and everything that belongs to it.
 import {LAYER,change,high,lean,place,round} from './layers.mjs'
-import {body,velocity} from './clash.mjs'
+import {velocity} from './clash.mjs'
+import {turnTwins} from './more.mjs'
 import {DEEP} from './planet/way-out.mjs'
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],len=v=>Math.hypot(v[0],v[1],v[2])
 // gone: the planet under this town has been broken. There is nothing to be inside of until it is whole again.
@@ -10,9 +11,11 @@ export function layersOf({s,G,S,here,say,gone=()=>false,edge=()=>null}){
   function goes(f,c){
     const at=[...f.x],mates=s.f.filter(o=>o===f||G[o.i].inside===G[f.i].inside&&near(o,at)),t=v=>lean(v,c.d,c.a),put=x=>add(c.to,t(sub(x,at)))
     for(const g of mates){const x=g.x,q=G[g.i]
-      g.p=body({mass:g.mass,v:t(g.v)}).p;g.v=velocity(g);g.face=t(g.face);if(g.act?.dir)g.act={...g.act,dir:t(g.act.dir)};if(g.act?.aim)g.act={...g.act,aim:t(g.act.aim)};if(g.draw?.dir)g.draw={...g.draw,dir:t(g.draw.dir)}
+      g.p=t(g.p);g.v=velocity(g);g.face=t(g.face);if(g.act?.dir)g.act={...g.act,dir:t(g.act.dir)};if(g.act?.aim)g.act={...g.act,aim:t(g.act.aim)};if(g.draw?.dir)g.draw={...g.draw,dir:t(g.draw.dir)}
       for(const k of g.chips){k.x=put(k.x);k.v=t(k.v)}
-      g.jumped=s.tick;g.trail=g.trail.map(p=>[...put(p),p[3]]);g.was=null;if(g.step)g.step={...g.step,to:put(g.step.to)}
+      if(s.twins?.[g.i]?.gift)turnTwins(s.twins[g.i],put,t)
+      if(q.pull)for(const k of ['v','lead','hand'])if(q.pull[k])q.pull[k]=t(q.pull[k])
+      if(q.glide)q.glide={...q.glide,v:t(q.glide.v),a:t(q.glide.a),push:t(q.glide.push)};g.jumped=s.tick;g.trail=g.trail.map(p=>[...put(p),p[3]]);g.was=null;if(g.step)g.step={...g.step,to:put(g.step.to)}
       g.x=put(x);q.inside=c.inside;q.path=null;q.step=null;for(const k of ['nose','aim'])if(Array.isArray(q[k])&&q[k].length===3)q[k]=t(q[k])
       say('layer',g.x,{by:g.i,how:c.how,d:c.d,a:c.a,from:x})}
     const ours=new Set(mates.map(g=>g.i))
@@ -34,6 +37,11 @@ export function layersOf({s,G,S,here,say,gone=()=>false,edge=()=>null}){
     step(){for(const f of s.f){if(f.within>=0){G[f.i].inside=G[f.within].inside;continue} // two in one body are in one place
       if(!G[f.i].inside&&(high(R,f.x)<DEEP||gone(f)))continue;const c=change(here,G[f.i].inside,f.x)??(G[f.i].inside?edge(f):null);if(!c)continue
       if(c.how==='enter'&&s.f.some(o=>o!==f&&!G[o.i].inside&&near(o,f.x)&&tall(o)>here.air*LAYER.out))continue
+      // The line cuts through a group for a moment. Let one person take it over, once.
+      if(c.how==='round'){
+        const lead=s.f[f.heldBy[0]]??(f.hold?f:s.f[S.lead])
+        if(lead&&lead!==f&&G[lead.i].inside&&near(lead,f.x))continue
+      }
       goes(f,c)}S.inside=G.map(g=>g.inside)}
   }
 }

@@ -27,7 +27,7 @@ export function makeWells(w){
   for(const f of s.f){f.star=null;f.starred=0;f.fears=null;f.asked=false}
   const free_=f=>s.phase==='fight'&&f.down<=0&&!f.out&&!f.wind&&!f.pour&&!f.seam&&!f.hold&&!f.step&&!(f.within>=0)&&!f.heldBy?.length
   const lead=(f,o)=>{const d=sub(o.x,f.x);return add(d,o.v,seen(len(d)))}
-  const keep=(f,p)=>[max(-190,min(190,p[0])),f.x[1]<3?p[1]:max(3,min(188,p[1])),max(-190,min(190,p[2]))]
+  const keep=(f,p)=>[p[0],f.x[1]<3?p[1]:max(3,p[1]),p[2]] // over ground it stays above it. Everywhere else it hangs where you look: a power works in every place you can be
   // Where it hangs: along your look, as far as you sent it, and never inside a wall or the ground.
   function hang(f,q){const wall=firstWall(f.x,q.dir,solid,q.far+HANDS.clear);q.at=keep(f,add(f.x,q.dir,max(0,min(q.far,wall-HANDS.clear))));q.wall=wall<q.far+HANDS.clear?wall-HANDS.clear:null}
 
@@ -39,7 +39,7 @@ export function makeWells(w){
   }
   function opens(f){
     const q=f.star;f.star=null;const J=min(q.J,f.charge);if(J<PRICE*.999){say('well-lost',f.x,{by:f.i});return null}
-    f.charge-=J;const m=weightOf(J),o=foe(f),h={by:f.i,at:[...q.at],born:s.time,life:lives(m),m,J,axis:unit([-.42*q.dir[0],1,-.42*q.dir[2]])};s.wells.push(h);say('well',f.x,{by:f.i,...(o.i>=0&&s.f.length>2?{to:o.i}:null),energy:J,place:[...h.at],m});return h
+    f.charge-=J;const m=weightOf(J),o=foe(f),h={by:f.i,at:[...q.at],born:s.time,life:lives(m),m,J,fed:0,homeFed:0,axis:unit([-.42*q.dir[0],1,-.42*q.dir[2]])};s.wells.push(h);say('well',f.x,{by:f.i,...(o.i>=0&&s.f.length>2?{to:o.i}:null),energy:J,place:[...h.at],m});return h
   }
 
   // Before anybody moves: what holding it does to the rest of the body, and what a machine makes of all this.
@@ -112,14 +112,16 @@ export function makeWells(w){
   // The end: it lets go of everything at once.
   function ends(){
     for(const h of s.wells){if(s.time-h.born<=h.life)continue
-      const m=h.m??1,k=cbrt(m),R=26*k;shock(h.at,3.5e6*m,h.by)
-      for(let n=0;n<L.n;n++){const d=[L.x[n*3]-h.at[0],L.x[n*3+1]-h.at[1],L.x[n*3+2]-h.at[2]],l=len(d);if(l<R){const g=60+70*r();for(let q=0;q<3;q++)L.v[n*3+q]+=d[q]/max(1,l)*g}}
-      for(const q of s.slabs){const d=sub(q.at,h.at),l=len(d);if(l<R)q.v=add(q.v,unit(d),50)}
-      for(const f of s.f){const d=sub(f.x,h.at),l=len(d);if(l<30*k){f.p=add(f.p,unit(d),f.mass*(200-5*l/k));if(f.i!==h.by&&!pals(h.by,f.i))struck(f,h,l/k,k)}}
-      say('collapse',h.at,{by:h.by,energy:3.5e6*m,m});h.gone=true}
+      const m=h.m??1,fed=max(0,h.fed??0),homeAdd=max(0,fed-max(0,h.homeFed??0)),k=cbrt(m),R=26*k,burst=3.5e6*m+fed,boost=1+min(1.5,fed/(2*PRICE));shock(h.at,burst,h.by)
+      for(let n=0;n<L.n;n++){const d=[L.x[n*3]-h.at[0],L.x[n*3+1]-h.at[1],L.x[n*3+2]-h.at[2]],l=len(d);if(l<R){const g=(60+70*r())*boost;for(let q=0;q<3;q++)L.v[n*3+q]+=d[q]/max(1,l)*g}}
+      for(const q of s.slabs){const d=sub(q.at,h.at),l=len(d);if(l<R)q.v=add(q.v,unit(d),50*boost)}
+      for(const f of s.f){const d=sub(f.x,h.at),l=len(d);if(l<30*k){f.p=add(f.p,unit(d),f.mass*(200-5*l/k)*boost);if(f.i!==h.by&&!pals(h.by,f.i))struck(f,h,l/k,k)}}
+      if(homeAdd>0&&s.atom)s.atom.home+=homeAdd
+      s.total.returned=(s.total.returned??0)+fed
+      say('collapse',h.at,{by:h.by,energy:burst,fed,m});h.fed=0;h.homeFed=0;h.gone=true}
     s.wells=s.wells.filter(h=>!h.gone)
   }
   function reset(){for(const f of s.f){f.star=null;f.starred=0;f.fears=null}}
-  const print=(mix,h)=>{for(const f of s.f)if(f.star)for(const v of [...f.star.at,f.star.J/1e3])h=mix(h,Math.round(v*1e3));for(const q of s.wells)for(const v of [...q.at,q.m??1])h=mix(h,Math.round(v*1e3));return h}
+  const print=(mix,h)=>{for(const f of s.f)if(f.star)for(const v of [...f.star.at,f.star.J/1e3])h=mix(h,Math.round(v*1e3));for(const q of s.wells)for(const v of [...q.at,q.m??1,(q.fed??0)/1e3,(q.homeFed??0)/1e3])h=mix(h,Math.round(v*1e3));return h}
   return keep_({hands,late,step,stone,body,clock,ends,reset,print,busy:f=>!!f.star},()=>({set:[],held:[s,L,r]}),()=>{}) // its own dice go into every copy of the fight
 }

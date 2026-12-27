@@ -179,5 +179,4 @@ body.roam .padpage{align-content:safe center}
 <form id="talk"><input id="line" autocomplete="off" maxlength="400" placeholder="Say a move, a place, or /oro beam" aria-label="Message"><button>Send</button></form></aside>
 <script>{let n=0;const e=document.getElementById('err'),say=m=>{e.hidden=false;e.textContent=/WebGL2|float colour/.test(m)?m:(globalThis.chimera?'The fight stopped. Reload the page to go on. ':'The fight could not start here. ')+m};addEventListener('error',x=>{if((x.target===window||x.target.tagName==='SCRIPT')&&(!globalThis.chimera||++n>30))say(x.error?.message||x.message||'Part of it did not arrive. Reload the page to try again.')},true);addEventListener('unhandledrejection',x=>{if(!globalThis.chimera)say(String(x.reason?.message||x.reason))})}</script>
 <script type="module" src="./first.mjs"></script>
-<script type="module" src="./play.mjs"></script>
-</body></html>
+<script type="module" src="./play.mjs"></script></body></html>

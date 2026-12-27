@@ -1,0 +1,22 @@
+// The size somebody wants next, one of the law's steps at a time. 20 is their own size, 4 the smallest, 80 the largest.
+// `can` is a set of facts: 1 the small button is held, 2 the big one, 4 back to yourself, 8 nothing keeps you from changing,
+// 16 the town has room for one more step, 32 the light for it is there.
+// Away from your own size needs light, and larger than yourself needs room. The way back needs neither.
+#[total]
+pub fn grow(want: u8, can: u8) -> u8
+    ensures small { 4 ≤ result }
+    ensures large { result ≤ 80 }
+    ensures unknown { 63 < can → result ≡ 20 }
+    ensures kept { (can & 8) ≡ 0 → result ≡ 20 }
+    ensures myself { (can & 4) ≡ 4 → result ≡ 20 }
+{
+    if want < 4 || want > 80 || can > 63 || (can & 12) != 8 {
+        20
+    } else if (can & 3) == 2 {
+        if want < 20 || (want < 80 && (can & 48) == 48) { want + 1 } else { want }
+    } else if (can & 3) == 1 {
+        if want > 20 || (want > 4 && (can & 32) != 0) { want - 1 } else { want }
+    } else {
+        want
+    }
+}

@@ -25,7 +25,7 @@ export function shapeOf({kind='held',a=0,b,w,hue,two=null,k=1,open=.3,head=true,
   return {span:[a,b,head?min(S.behind,long*.7):0,S.tail*long],body:[w,open,S.white,calm?S.lump*.3:S.lump],
     // how far each layer has run by now, kept small so that it stays sharp however long the page is open
     run:[frac(t*run/(31*S.base)),frac(t*run*1.45/(13*S.base)),(t*run*.42*turn)%TAU,(t*run*.8*lump)%TAU],
-    coil:[threads,turn,S.coil[2],S.coil[3]],more:[S.haze,head&&S.head?w*S.head:0,clip(k),S.rough*own.rough],lump,base:S.base,hue,two:two??mix(hue,PALE,.22),world:S.world*clip(k)*pow(clip(w,.2,1.6),.7)}
+    coil:[threads,turn,S.coil[2],S.coil[3]],more:[S.haze,head&&S.head?w*S.head:0,clip(k),S.rough*own.rough],lump,grow:kind==='world'?0:kind==='quick'?.5:clip(3.4/Math.max(w,.3)-1,0,3)*clip(w/.7),base:S.base,hue,two:two??mix(hue,PALE,.22),world:S.world*clip(k)*pow(clip(w,.2,1.6),.7)*.38}
 }
 // The sparks it leaves behind: thrown off its side, slower than it is, and then they fall.
 export function drawSparks(pen,{from,dir,a=0,b,w,hue,eye,time=0,n=16,k=1}){
@@ -39,11 +39,11 @@ export function drawSparks(pen,{from,dir,a=0,b,w,hue,eye,time=0,n=16,k=1}){
 const head_='#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n'
 export const VS=head_+'out vec2 vN;void main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vN=p;gl_Position=vec4(p,0.,1.);}'
 const EYE='in vec2 vN;out vec4 oC;uniform sampler2D uNoise,uDepth;uniform vec3 uF,uR,uU;uniform float uN;\nfloat away(){return uN/max(1.-texelFetch(uDepth,ivec2(gl_FragCoord.xy),0).r,1e-7);}\n'
-export const RAY_FS=head_+EYE+`uniform vec3 uO,uHue,uTwo;uniform float uPx,uLump,uBase;uniform vec4 uSpan,uBody,uRun,uCoil,uMore;
+export const RAY_FS=head_+EYE+`uniform vec3 uO,uHue,uTwo;uniform float uPx,uLump,uBase,uGrow;uniform vec4 uSpan,uBody,uRun,uCoil,uMore;
 const float TAU=6.2831853;vec3 o,d;float a,b;
 // how thick it is s metres from the hand: it opens out of the palm, comes to its full width a little after its head has passed, and swells where more light runs through
 float rad(float s){float open=mix(uBody.y,1.,1.-exp(-max(s,0.)/(2.4*uBody.x+.5))),late=uSpan.z>0.?mix(.30,1.,smoothstep(0.,1.,(uSpan.y-s)/uSpan.z)):1.,out_=uSpan.w>0.?smoothstep(0.,1.,(s-uSpan.x)/uSpan.w):1.,q=s*uLump-uRun.w;
- return uBody.x*open*late*out_*(1.+uBody.w*(.62*sin(q)+.38*sin(2.*q+1.)));}
+ return uBody.x*(1.+uGrow*(1.-exp(-max(s,0.)/20.)))*open*late*out_*(1.+uBody.w*(.62*sin(q)+.38*sin(2.*q+1.)));}
 // where this line of sight goes in (way -1) or comes out (way 1) of a round thing k times as thick as the beam
 float hit(float k,float way,float least,inout float s){float t=0.;for(int i=0;i<3;i++){float R=max(rad(clamp(s,uSpan.x,uSpan.y))*k,least);t=(-b+way*sqrt(max(0.,b*b-a*(dot(o.xy,o.xy)-R*R))))/a;s=o.z+d.z*t;}return t;}
 // light that stands round it: added up at eight places along the line of sight, by how near each is to the beam. Never more than one, so it never fills the picture.
@@ -114,7 +114,7 @@ export function makeRays({phone=false}={}){
     u=k.use(k.ray);if(u){common(u);gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.enable(gl.SCISSOR_TEST);gl.uniform1f(u.uPx,2*hypot(...bag.u)/bag.H)
       const far=q=>min(len(add(q.from,q.dir,q.a)),len(add(q.from,q.dir,q.b)));for(const q of here.sort((p,q)=>far(q)-far(p))){const S=q.S,box=boxOf({...q,round:max(q.w*6.3+1.9,S.more[1]*4)},bag);if(!box)continue;gl.scissor(...box);stats.dots+=box[2]*box[3]
         const [x,y]=frame(q.dir),z=q.dir,to=v=>[dot(v,x),dot(v,y),dot(v,z)],set=(n,v)=>gl.uniform4f(u[n],...v);gl.uniform3fv(u.uO,to(q.from.map(v=>-v)));gl.uniform3fv(u.uF,to(bag.f));gl.uniform3fv(u.uR,to(bag.r));gl.uniform3fv(u.uU,to(bag.u))
-        set('uSpan',S.span);set('uBody',S.body);set('uRun',S.run);set('uCoil',S.coil);set('uMore',S.more);gl.uniform1f(u.uLump,S.lump);gl.uniform1f(u.uBase,S.base);gl.uniform3fv(u.uHue,light(S.hue));gl.uniform3fv(u.uTwo,light(S.two));gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+        set('uSpan',S.span);set('uBody',S.body);set('uRun',S.run);set('uCoil',S.coil);set('uMore',S.more);gl.uniform1f(u.uLump,S.lump);gl.uniform1f(u.uGrow,S.grow);gl.uniform1f(u.uBase,S.base);gl.uniform3fv(u.uHue,light(S.hue));gl.uniform3fv(u.uTwo,light(S.two));gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
       gl.disable(gl.SCISSOR_TEST)}
     // as it was found: the picture with its depth, and nobody holds on to the depth
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,bag.into);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE)

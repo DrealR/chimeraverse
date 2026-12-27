@@ -40,7 +40,7 @@ vec3 light(vec3 at,vec3 n,vec3 flat_,vec3 v,Matter m,float px,float turn,float n
  c+=mir*fr*mix(1.,ao,.7)*(m.metal>.5?1.15:1.);
  float f;if(nl>0.){float g=ggx(N,v,uSun,max(m.rough,.05),.04+.03*m.clear,f);c+=S*min(g,18.)*mix(vec3(1.),m.color*22.,m.metal)*.9;}
  for(int i=0;i<8;i++){if(uLamp[i].w<=0.)continue;vec3 l=uLamp[i].xyz-lampBy-at;float d2=dot(l,l);l*=inversesqrt(max(d2,1e-4));float q=uLamp[i].w/(d2+16.);c+=uLampC[i]*q*(base*(max(dot(N,l),0.)+.06)+fr*pow(max(dot(r,l),0.),mix(60.,8.,m.rough))*.6*(gloss+.2))*mix(.5,1.,ao);}
- c+=m.glow;return man?parted(c,sky,at,N,v):c;}
+ c+=m.glow;if(man){float sf_=smoothstep(-.25,.75,N.y)*.78+.22*smoothstep(-.2,.8,dot(N,uSun));c+=max(uZen*.85+uHorA*.35,vec3(.16,.22,.30))*pow(max(0.,1.-nv),2.4)*sf_*.62*mix(.45,1.,ao);}return man?parted(c,sky,at,N,v):c;}
 
 // Rule: a person is lit by the flesh law's laws, with the city's own sun, its bounced light and its lamps in place of the flesh law's plain sky.
 vec3 person_(vec3 at,vec3 N,vec3 V,int tag,vec3 al,float rough,float metal,float ao,float sh,float seed,bool own){
@@ -61,6 +61,7 @@ vec3 person_(vec3 at,vec3 N,vec3 V,int tag,vec3 al,float rough,float metal,float
   if(velvet>0.)col+=al*velvet*(S*nl*1.3+up*occ)*pow(max(0.,1.-nv),3.)*1.5;
  }
  for(int i=0;i<8;i++){if(uLamp[i].w<=0.)continue;vec3 l=uLamp[i].xyz-lampBy-at;float d2=dot(l,l),q=uLamp[i].w/(d2+16.);l*=inversesqrt(max(d2,1e-4));vec3 h=normalize(l-V);float n2=max(dot(N,h),0.),g2=n2*n2*(a2-1.)+1.;col+=uLampC[i]*q*(clamp(dot(N,l)*.85+.15,0.,1.)*df+min(a2/(g2*g2),9.)*(f0+.02)*.35*max(dot(N,l),0.)+al*.05)*mix(.45,1.,occ);}
+ if(!own&&!eye){float sf_=smoothstep(-.25,.75,N.y)*.78+.22*smoothstep(-.2,.8,dot(N,uSun));col+=max(uZen*.85+uHorA*.35,vec3(.16,.22,.30))*pow(max(0.,1.-nv),2.4)*sf_*.62*mix(.45,1.,occ);}
  return own?col:parted(col,up,at,N,V);}
 
 // ---- rooms. A pane is lit by the block it stands in, so the lights are the same lights.

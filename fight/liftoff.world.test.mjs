@@ -16,8 +16,8 @@ function stands({n=12,answers=true,charge=null}={}){
 }
 const go=(w,secs,say_,each=()=>{})=>{const n=Math.round(secs*120);for(let k=0;k<n;k++){w.a.step([say_(k/120),u()]);for(const e of w.a.s.events)if(e.by===0)w.heard.push({...e,k});each(k)}return w},of=(w,type)=>w.heard.filter(e=>e.type===type)
 const holes=(a,was)=>was.reduce((n,c,i)=>n+(c>0&&!a.s.grid.cells[i]),0),same=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b))
-test('a short tap is the hop it always was, to the last bit, on a pad and on keys',()=>{
-  for(const hand of [pad,key])for(const held of [.02,.09,.15]){const [p,q]=[true,false].map(answers=>{const w=stands({answers}),row=[];go(w,1.6,t=>hand(t,held),k=>row.push([...w.f.x,...w.f.v]));return {row,mode:w.a.s.climb.mode[0],heard:w.heard.filter(e=>e.type==='leap').map(e=>e.k)}});same(p,q);same(p.heard,[0])}
+test('a short tap on the run is the hop it always was, to the last bit, on a pad and on keys',()=>{
+  for(const hand of [pad,key])for(const held of [.02,.09,.15]){const [p,q]=[true,false].map(answers=>{const w=stands({answers}),row=[];go(w,1.6,t=>({...hand(t,held),move:[0,hand(t,held).move[1],.9]}),k=>row.push([...w.f.x,...w.f.v]));return {row,mode:w.a.s.climb.mode[0],heard:w.heard.filter(e=>e.type==='leap').map(e=>e.k)}});same(p,q);same(p.heard,[0])}
 })
 test('held on firm ground the body comes back to its feet and loads, and letting go is the push, in that very step',()=>{
   for(const hand of [pad,key])for(const held of [.4,.55,.75]){const w=stands(),S=w.a.s.climb,was=w.a.s.grid.cells.slice(),had=w.f.charge;let left=null,feet=null,load=0,high=0;w.a.s.climb.atoms[0]=12

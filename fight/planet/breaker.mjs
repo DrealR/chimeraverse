@@ -11,6 +11,7 @@ import {tick,gone,pierce,COLUMNS,TURN,WHITE,BACK} from './crack.mjs'
 import {LOAD,PRICE,styleOf} from '../pour.law.mjs'
 import {carried} from './ride.mjs'
 import {FREE,PUSH,wants,weak,nudge} from './way-out.mjs'
+import {makeToll,meetsGuest} from './toll.mjs'
 const {min,max,hypot,floor,sin,sqrt,abs}=Math
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>hypot(a[0],a[1],a[2]),unit=a=>{const l=len(a);return l>1e-9?a.map(v=>v/l):[0,0,1]},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const odd=n=>{const v=sin(n*127.1+3.7)*43758.5453;return v-floor(v)}
@@ -19,13 +20,18 @@ export const BESIDE=2.6 // radii from its middle: where you hang when it is gone
 export const nothingBroken=n=>Array.from({length:n},()=>null)
 
 export function makeBreaker(w){
-  const {s,say,opt,home=0,grid,free,chip,shock,rise,clash,release=()=>{},still=()=>{},tough=()=>1,CELL,X,Y,Z,BITE}=w
+  const {s,say,opt,home=0,grid,free,chip,shock,rise,clash,release=()=>{},still=()=>{},tough=()=>1,full=()=>1,sore=70,CELL,X,Y,Z,BITE}=w
   const worlds=opt.worlds,zero=opt.zero??(()=>worlds[home].top),owns=opt.owns??(()=>true),sky=!!s.aloft
   s.endless=[];s.broken=opt.broken??nothingBroken(worlds.length);s.lasts={paid:0,bodies:0,blocks:0,worlds:0,flown:0,back:0,lost:0,given:0,flying:0};for(const f of s.f){f.last=null;f.heals=-1}
   const book=s.lasts,centre=k=>sub(worlds[k].at,zero()),machine=f=>!!s.minds[f.i]&&!s.flown[f.i],inTown=p=>abs(p[0])<X*CELL/2&&abs(p[2])<Z*CELL/2&&p[1]>=0&&p[1]<Y*CELL
   const cx=v=>floor(v/CELL+X/2),cy=v=>floor(v/CELL),cz=v=>floor(v/CELL+Z/2),peek=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<X&&y<Y&&z<Z?grid.get(x,y,z):0
   const within=f=>!!rise?.state.S.inside?.[f.i],truly=e=>rise?.line?.(e.by,e.from,e.dir)??e // inside a world or outside it (layers.mjs), and a line as it really runs
   const near=k=>sky||k!==home?max(.12,1/(1+max(0,len(centre(k))-worlds[k].R)/16000)):1
+  const toll=makeToll({s,say,chip,shock,full,sore,white:WHITE,inside:within,real:f=>within(f)&&rise?.line?rise.line(f.i,f.x,[0,1,0]).from:f.x}),guests=opt.guests??[] // what a break costs (toll.mjs)
+  // The big beam at a guest's world: it ends on the skin.
+  const holds=(by,at,m,dir,energy)=>say('world-holds',at,{by,name:m.g.name,centre:m.at,R:m.g.R,dir:[...dir],energy,strength:min(1,energy/3e7)})
+  function rests(dt){for(const b of s.beams){if(b.done||b.wait||!(b.head>0)||!b.from||f_(b))continue;const r=truly(b),m=meetsGuest(r,guests,zero(),pierce);if(m&&b.head>=m.d){b.done=dt;holds(b.by,add(b.from,b.dir,m.d),m,b.dir,b.energy??0)}}}
+  const f_=b=>within(s.f[b.by]??{}) // from inside a world's air no beam of this kind gets that far
   // How far below somebody the first floor is.
   function over(x){
     if(sky)return 1e9;if(s.f.some(f=>f.x===x&&within(f)&&hypot(x[0],x[2])>150))return max(0,x[1]-1.5)
@@ -53,7 +59,7 @@ export function makeBreaker(w){
   }
   // ---- before anyone moves. Called once before the climb reads the hands and once after the beams have. The second time a machine may step aside.
   function hands(u,late=false){
-    for(const f of s.f){const l=f.last,x=u[f.i];if(!l||!x)continue;if(!late)l.push=!machine(f)&&(wants(x.move)||!!x.boost||!!x.jobs?.boost||!!x.jobs?.jump)
+    for(const f of s.f){const l=f.last,x=u[f.i];if(!l||!x)continue;if(!late){l.push=!machine(f)&&(wants(x.move)||!!x.boost||!!x.jobs?.boost||!!x.jobs?.jump);l.askedUp=!machine(f)&&(x.move[1]>.35||!!x.jobs?.jump||!!x.jobs?.rise||Array.isArray(x.jobs)&&(x.jobs.includes('jump')||x.jobs.includes('rise'))||Array.isArray(x.on)&&(x.on.includes('jump')||x.on.includes('rise')))}
       if(l.phase==='pours'||l.phase==='all'){if(!late)u[f.i]={...x,move:x.move.map(v=>v*.25),boost:false,power:null}}
       else if(l.phase==='hush'||l.phase==='sends')u[f.i]={...x,...idle(x),move:[0,0,0],gather:false}
       else if(l.phase==='empty')u[f.i]={...x,...idle(x),...weak(x,l.age,{slow:EMPTY.slow,late,run:rises(f),up:rises(f)||!!f.swim?.low}),gather:l.age>1&&x.gather===true}
@@ -101,12 +107,12 @@ export function makeBreaker(w){
     for(const f of s.f){const k=f.heals;f.heals=-1;const q=k>=0?s.broken[k]:null;if(!q||q.mend!=null)continue;const J=min(f.charge,GIVES*dt);if(!q.given)say('world-gift',f.x,{by:f.i,world:k,strength:near(k)});f.charge-=J;q.given=(q.given??0)+J;book.given+=J}
     for(const e of s.endless)if(!e.over)flies(e,dt)
     if(s.endless.some(e=>e.over)){for(const e of s.endless)if(e.over){takes(e,e.energy,'flown');if(!e.kept&&s.atom)s.atom.home+=e.J};s.endless=s.endless.filter(e=>!e.over)}
-    if(owns(s))sorrow(dt)
+    rests(dt);if(owns(s))sorrow(dt)
   }
 
   // ---- on its way
   function flies(e,dt){
-    e.age+=dt;const was=e.far;e.far=head(e.age);e.tail=max(0,head(e.age-e.lasts))
+    e.age+=dt;const was=e.far;e.far=head(e.age);if(e.stop===undefined){const r=truly(e),m=meetsGuest(r,guests,zero(),pierce);if(m&&e.far>=m.d){e.stop=m.d;holds(e.by,add(e.from,e.dir,m.d),m,e.dir,e.energy)}}if(e.stop!==undefined)e.far=min(e.far,e.stop);e.tail=max(0,head(e.age-e.lasts))
     const f=s.f[e.by];if(was<460&&answered(e,f,was))return
     for(const o of s.f){if(o.i===e.by||o.out||o.within>=0||e.hit.includes(o.i)||f&&o.side===f.side)continue
       const v=sub(o.x,e.from),t=dot(v,e.dir);if(t<max(-1,e.tail)||t>e.far)continue;const off=sub(v,e.dir.map(q=>q*t));if(len(off)>WIDE+1)continue
@@ -114,15 +120,15 @@ export function makeBreaker(w){
     if(!sky)town(e,was)
     for(const k of worlds.keys()){
       if(e.met[k]>1)continue;const at=centre(k),R=worlds[k].R,r=truly(e),p=pierce(r.from,r.dir,at,R-1);if(!p||p[1]<30)continue
-      if(e.met[k]===0&&e.far>=p[0]){e.met[k]=1;const a=add(e.from,e.dir,p[0]);if(!s.broken[k]){say('through',a,{what:'ground',by:e.by,world:k,took:0,left:e.energy,dir:[...e.dir],strength:near(k)});if(k===home&&!sky)shock([a[0],max(0,a[1]),a[2]],2.6e6,e.by)}}
+      if(e.met[k]===0&&e.far>=p[0]){e.met[k]=1;const a=add(e.from,e.dir,p[0]);if(!s.broken[k]){say('through',a,{what:'ground',by:e.by,world:k,took:0,left:e.energy,dir:[...e.dir],strength:near(k),centre:at,R});takes(e,toll.first(e,a,k),'bodies');if(k===home&&!sky)shock([a[0],max(0,a[1]),a[2]],2.6e6,e.by)}}
       if(e.met[k]===1&&e.far>=p[1]){e.met[k]=2;if(s.broken[k])continue
         const way=p[1]-p[0],T=worldTakes(way,R),a=add(e.from,e.dir,p[0]),b=add(e.from,e.dir,p[1]);if(e.energy<T){takes(e,T,'worlds');e.over=true;continue}
         const took=takes(e,T,'worlds');if(!breaks(way,R))continue
         say('through',a,{what:'world',by:e.by,world:k,took,left:e.energy,dir:[...e.dir],out:b,strength:near(k)})
-        s.broken[k]={age:0,mend:null,given:0,k,by:e.by,hole:unit(sub(add(r.from,r.dir,p[0]),at)),out:unit(sub(add(r.from,r.dir,p[1]),at)),took:null,wings:null}
+        s.broken[k]={age:0,mend:null,given:0,k,by:e.by,J:took,hole:unit(sub(add(r.from,r.dir,p[0]),at)),out:unit(sub(add(r.from,r.dir,p[1]),at)),took:null,wings:null}
         say('world-cracks',a,{by:e.by,world:k,out:b,centre:at,R,white:WHITE,strength:near(k)})}
     }
-    if(e.energy<DEAD||e.far>OUT&&e.tail>OUT*.5)e.over=true
+    if(e.energy<DEAD||e.far>OUT&&e.tail>OUT*.5||e.tail>=(e.stop??1e9))e.over=true
   }
   function strikes(e,o,off){
     const g=o.guard>=0,took=takes(e,bodyTakes(e.energy)*(g?.5:1),'bodies'),side=len(off)>.3?unit(off):unit(cross(e.dir,abs(e.dir[1])<.9?[0,1,0]:[1,0,0]))
@@ -178,6 +184,7 @@ export function makeBreaker(w){
           for(const f of s.f){const d=[f.x[0]-c.x,0,f.x[2]-c.z],l=hypot(d[0],d[2]);if(l>c.r+5||f.x[1]>70||f.out)continue;f.p=add(add(f.p,[0,1,0],f.mass*30),l>.1?unit(d):[1,0,0],f.mass*17);f.down=max(f.down,.25)}}
         if(gone(q))for(const f of s.f)if(!within(f)&&!f.out)drifts(f,q,at,worlds[k].R,dt)
       }
+      if(what==='breaks')toll.breaks(q,{here,R:worlds[k].R});toll.step(q,k,at,worlds[k].R,here);if(what==='whole')toll.shut(q)
       if(what==='breaks')say('world-breaks',top,{by:q.by,world:k,centre:at,R:worlds[k].R,here,strength:near(k)})
       if(what==='mends')say('world-mends',top,{by:-1,world:k,centre:at,how:q.how,lasts:BACK,strength:near(k)})
       if(what==='whole'){s.broken[k]=null;if(s.atom)s.atom.home+=q.given;if(rise?.state.worlds?.[k])rise.state.worlds[k].R=worlds[k].R;if(here)for(const f of s.f)if(!within(f)&&len(sub(f.x,at))<worlds[k].R-90)lands(f,q);say('world-whole',top,{by:-1,world:k,strength:near(k)})}

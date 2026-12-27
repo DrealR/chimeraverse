@@ -43,6 +43,7 @@ export const TABLE=Object.freeze({
   // fighting or not
   near:26,                           // m: in calm a blow this near to somebody is meant for them
   comes:160,                         // m: call somebody out from further than this and they step out of the light beside you
+  sore:14,forgets:4,                 // plates you break on somebody who only lives here before it is a fight, whatever broke them (one thing breaks 13 at most, so one accident is none), and s without a chip after which that is forgotten
   hush:1.2,                          // s after a fight ends in which a blow already on its way does not start it again
   away:60,awayFor:1.6,gone:400,      // m, s, m: this far, for this long, steering away, and the fight is over. Past the last one it is over at once
   heal:.15                           // s for each plate that comes back while nobody fights

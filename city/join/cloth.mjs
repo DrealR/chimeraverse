@@ -3,6 +3,8 @@
 // Rule: the skin's plan reads the whole city once and says what was built. A break takes squares off the finished wall and adds a torn layer
 //       (../skin/tear.mjs). What this adds: the fight mends its city, so a wall whose blocks are back is the finished wall again, to the last byte.
 // Mass: a tower that comes down in one piece. It keeps its own windows, floors and torn edge while it falls.
+import {homes} from '../../fight/smooth-city/law.mjs'
+import {linings} from '../../fight/smooth-city/rooms.mjs'
 import {plan} from '../skin/plan.mjs'
 import {openTears,tear,pieces} from '../skin/tear.mjs'
 import {makeDress,STRIDE} from '../skin/dress.mjs'
@@ -41,10 +43,11 @@ export function makeCloth({X,Y,Z,cells,look}){
   return {
     plan:M,grid,open,shown:f=>!bare[f],get broken(){return broken},
     // The whole city: the finished walls, and the lamps and masts that stand on them.
-    all(){
+    all(remember=false){
       const of=Array.from({length:n},()=>[]),walls=[],layers=[];for(const f of fronts)of[M.chunkOf(fcell[f])].push(f)
-      for(let k=0;k<n;k++){const l=of[k];if(l.length){const part={start:new Uint32Array(l.length),count:new Uint8Array(l.length)},o=mason.wall(dress(l,{part}),l,part),index=small(o.index,o.points);l.forEach((f,j)=>{start[f]=part.start[j];count[f]=part.count[j]});whole[k]=index;live[k]=index.slice();walls.push({k,data:o.data.slice(),index:index.slice()})}
+      for(let k=0;k<n;k++){const l=of[k];if(l.length){const part={start:new Uint32Array(l.length),count:new Uint8Array(l.length)},o=mason.wall(dress(l,{part}),l,part),index=small(o.index,o.points);l.forEach((f,j)=>{start[f]=part.start[j];count[f]=part.count[j]});whole[k]=index;live[k]=index.slice();walls.push({k,data:o.data.slice(),index:index.slice(),...(remember?{homes:homes(l,fcell,part)}:{})})}
         if(knobs[k].length||rods[k].length||cranes.standing(k).length)layers.push(layer(k))}
+      if(remember)layers.push(...linings(M,dress))
       return {walls,layers}
     },
     // Blocks that went (0), came back, or came to rest where nothing stood (1). Says which part of each finished wall to write again, and which torn layers are new.

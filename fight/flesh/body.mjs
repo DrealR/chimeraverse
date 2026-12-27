@@ -148,7 +148,7 @@ const shin=kind=>{const d=body(kind),end=joints(kind).ankleB[1]-.02;return (x,y,
 // ------------------------------------------------------------- everything, at one level
 const FINE=[1,2.05,4.75]
 function make(kind,level){
-  if(KIN[kind]?.doll){const M=mould(kind,level);forge(M,kind,level);dress(M,kind,level,{J:joints(kind),SLOTS});return M.done()} // a finished doll: nothing is sculpted
+  if(KIN[kind]?.doll){const M=mould(kind,level);forge(M,kind,level);dress(M,kind,level,{J:joints(kind),SLOTS,T:threads(kind)});return M.done()} // a finished doll: nothing is sculpted
   const J=joints(kind),K=marks(kind),B=build[kind],f=FINE[level],M=mould(kind,level),H=J.head,far=J.shoulderB[0],oro=kind==='oro',g=B.hand,edge=hem(kind)
   const side=far+.26*(oro?1.35:1),deep=oro?.66:.44,low=J.ankleB[1]+.02,top=J.shoulderB[1]+(oro?.42:.34),s=.0340*f*(oro?1.26:1)
   {const n=above(anatomy(kind),net(shin(kind),through(lines(-side,side,s),{rows:level===2?[J.wristB[0],J.ankleB[0]].flatMap(v=>[-v,v]):[],ramps:[]},s*.36),lines(J.ankleB[1]-.06,top,s),lines(-deep,max(deep,.56),s),{steep:4}),.0065,(x,y,z)=>edge(x,y,z)>.02);M.add('body',n,{mat:MAT.body,edge:along(edge,body(kind)),who:hold(kind)})}

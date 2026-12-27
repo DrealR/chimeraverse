@@ -26,16 +26,16 @@ export function makeHot(){
   }
 }
 // Draw it. x: where they are drawn. pen: glow, shell and lamp. out: spark and puff, and r for chance.
-export function drawHot(pen,hot,x,v,{time=0,i=0,dt=0,out=null,calm=false,gain=1}={}){ // gain: a lens that has to hold two people sees less of it
+export function drawHot(pen,hot,x,v,{time=0,i=0,dt=0,out=null,calm=false,gain=1,size=1}={}){ // gain: a lens that has to hold two people sees less of it
   const k=hot.k,bright=(e,m)=>e.map(z=>z*m*gain);if(k<.02&&!hot.road.length)return
   const sp=hypot(...v),d=sp>1?v.map(c=>c/sp):[0,1,0],c=ember(k),run=clamp((sp-SCORCH*.7)/SCORCH),n=1+(calm?0:.1*sin(time*17+i*3)),R=hot.road
   // the road behind: a hot thread in a wide soft glow, thin and red where it is oldest
-  for(let j=0;j<R.length;j++){const a=R[j],b=R[j+1]?.p??x,u=1-a.age/ROAD,q=a.k*u*u,e=ember(q);if(q<.015)continue;pen.glow(a.p,b,.5+1.5*u,0,...bright(e,q*.75));pen.glow(a.p,b,.1+.5*u,1,...bright(e,min(1,q*1.5)))}
+  for(let j=0;j<R.length;j++){const a=R[j],b=R[j+1]?.p??x,u=1-a.age/ROAD,q=a.k*u*u,e=ember(q);if(q<.015)continue;pen.glow(a.p,b,(.5+1.5*u)*size,0,...bright(e,q*.75));pen.glow(a.p,b,(.1+.5*u)*size,1,...bright(e,min(1,q*1.5)))}
   if(k<.02)return
-  if(run>.02){pen.shell(add(x,d,.5),2.1*n,c,1.35*k*run*gain);pen.glow(add(x,d,1.2),add(x,d,-9*n),1.5,0,...bright(c,.8*k*run))} // the air they push in front of them
-  pen.glow(x,x,2.2+.5*run,0,...bright(c,.42*k)) // and the glow that stays on them
+  if(run>.02){pen.shell(add(x,d,.5*size),2.1*n*size,c,1.35*k*run*gain);pen.glow(add(x,d,1.2*size),add(x,d,-9*n*size),1.5*size,0,...bright(c,.8*k*run))} // the air they push in front of them
+  pen.glow(x,x,(2.2+.5*run)*size,0,...bright(c,.42*k)) // and the glow that stays on them
   pen.lamp?.(x,360*k*gain,c)
   if(!out)return
-  for(let m=hot.drops(dt);m-->0;){const s=out.any(1);out.spark(add(x,s,1.1),add(add(v.map(z=>z*.55),d,-30*run),s,9),.45+.5*out.r(),.045,c.map(z=>z*1.1),1.4,9)}
+  for(let m=hot.drops(dt);m-->0;){const s=out.any(1);out.spark(add(x,s,1.1*size),add(add(v.map(z=>z*.55),d,-30*run),s,9),.45+.5*out.r(),.045,c.map(z=>z*1.1),1.4,9)}
   if(run<.6&&out.r()<dt*26*k)out.puff(add(x,out.any(.8)),[v[0]*.15,2.2,v[2]*.15],.7,2.6,1.1,[.5,.47,.45],.16*k)
 }

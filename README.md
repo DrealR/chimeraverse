@@ -163,7 +163,7 @@ To try one at a time: `node --test tests/copy.test.mjs` checks that every file t
 
 GNU AGPL, version 3 or later. Play it, copy it, change it, make your own. If you share a changed version, or run one online for other people, offer them your source code too, under the same license. That way it stays open for everybody. What you send in here comes under the same license. See [LICENSE](LICENSE).
 
-Versions up to December 25, 2026 came out under MIT and stay that way. See [LICENSE-MIT.md](LICENSE-MIT.md).
+Earlier versions came out under MIT and stay that way. See [LICENSE-MIT.md](LICENSE-MIT.md).
 
 ## Thanks
 

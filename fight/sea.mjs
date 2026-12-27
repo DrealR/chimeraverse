@@ -1,4 +1,6 @@
 import {keep as keep_} from './kept.mjs'
+import {sizeOf,tall} from './size.mjs'
+import {energyOf} from './clash.mjs'
 // The water a town stands in, as something you can be knocked into and fight in.
 // Nothing here draws and nothing here reads a clock. Off unless an arena is opened with {seas:true}.
 //
@@ -53,7 +55,7 @@ export function flowAt(p,wells,out=[0,0,0]){
 export function makeSea({s,rock,velocity,say,dice:r,step:STEP,gravity=14}){
   const now=f=>f.sea,B=SEA.wide,floorOf=(x,z)=>stone(x,z)?1.5:SEA.bed+1.5
   const stone=(x,z)=>rock(x,z)||rock(x-B,z)||rock(x+B,z)||rock(x,z-B)||rock(x,z+B)||rock(x-B,z-B)||rock(x+B,z-B)||rock(x-B,z+B)||rock(x+B,z+B)
-  for(const f of s.f)f.sea={wet:0,at:[...f.x],dark:false,since:0,heat:0,hunt:0,rest:0,told:-99}
+  for(const f of s.f)f.sea={wet:0,at:[...f.x],dark:false,since:0,heat:0,hunt:0,rest:0,told:-99,impact:-1,paired:false,float:false}
   const waves=[],stream=[0,0,0],sunk=[]
   const deep=p=>p[1]<0&&p[1]>=SEA.bed&&!rock(p[0],p[2])
   const alone=f=>f.within>=0||!!f.joined
@@ -72,7 +74,8 @@ export function makeSea({s,rock,velocity,say,dice:r,step:STEP,gravity=14}){
     swing:(f,shape)=>swings(shape,now(f).wet)*(now(f).dark?.6:1),
     reach:f=>1-(now(f).dark?.6:.25)*now(f).wet, // steam wraps the blade, and it is shorter for it
     // After the city has had its say: the surface, the quays under it, the bed, and the water itself.
-    move(f,dt,{met,ground,by=-1}={}){
+    move(f,dt,o){const t=tall(f);if(!t)return this.moves(f,dt,o);f.x=[f.x[0],f.x[1]-t,f.x[2]];const wet=this.moves(f,dt,o);f.x=[f.x[0],f.x[1]+t,f.x[2]];return wet},
+    moves(f,dt,{met,ground,by=-1}={}){
       const q=now(f),was=q.wet,from=q.at;let limp=f.down>0
       if(min(from[1],f.x[1])<1.5){ // near or under the surface: go the way again, one step at a time, against the stone under the town
         const way=sub(f.x,from),n=max(1,ceil(len(way)/.8)),go=way.map(v=>v/n);let p=[...from]
@@ -81,7 +84,7 @@ export function makeSea({s,rock,velocity,say,dice:r,step:STEP,gravity=14}){
           for(const a of [1,0,2]){if(!go[a])continue
             const to=[...p];to[a]+=go[a];const low=floorOf(to[0],to[2]);if(to[1]>=low){p=to;continue}
             const speed=abs(f.v[a]),sign=go[a]<0?1:-1
-            if(a===1){p[1]=low;ground?.();met?.(1,1,abs(f.v[1]));if(f.p[1]<0)f.p[1]*=-(low>0?.25:.1)}
+            if(a===1){p[1]=low;ground?.(low);met?.(1,1,abs(f.v[1]));if(f.p[1]<0)f.p[1]*=-(low>0?.25:.1)}
             else if(to[1]>=low-1){to[1]=low;p=to;continue} // the edge of a broken quay: up onto it
             else{met?.(a,sign,speed);f.p[a]*=-.1}
             go[a]=0;f.v=velocity(f)
@@ -89,12 +92,30 @@ export function makeSea({s,rock,velocity,say,dice:r,step:STEP,gravity=14}){
         }
         f.x=p
       }
-      const over=!stone(f.x[0],f.x[2]);let wet=(over||f.x[1]<0)&&s.climb?.inside?.[f.i]!==false?share(f.x[1]):0
+      const over=!stone(f.x[0],f.x[2]);let wet=(over||f.x[1]<0)&&s.climb?.inside?.[f.i]!==false?share((f.x[1]+tall(f))/sizeOf(f)):0
+      // A skim is contact too. Tell the body before the bounce lifts it clear.
+      if(wet>0&&f.downed?.part===1)f.downed.rest=s.tick
+      if(wet>was)q.impact=s.tick
+      if(!wet&&!f.swim)q.float=false // a bob can lift the whole body clear for a moment
+      else if(wet&&!was&&!limp&&s.climb?.fall?.[f.i])q.float=true
       if(was===0&&wet>0&&limp&&over&&skips(f.v)){ // a flat fall, and off again
         const speed=len(f.v);f.p=[f.p[0]*.82,-f.p[1]*.7,f.p[2]*.82];f.x[1]=SEA.tall/2;wet=0;f.v=velocity(f);say('skip',f.x,{by:f.i,speed})
       }
-      if(wet>was){const v=len(f.v),k=slam(f.mass,was,wet);f.p=f.p.map(x=>x*k)
-        if(was<.5&&wet>=.5||was===0&&f.x[1]<0){if(v>8&&s.tick-q.told>18){q.told=s.tick;say('splash',[f.x[0],0,f.x[2]],{by:f.i,speed:v,energy:.5*f.mass*v*v})}q.since=s.time}}
+      // A heavy pair may take longer than the ordinary splash delay to enter together.
+      if(!wet&&(was||f.v[1]>=0))q.paired=false
+      if(wet>was){const v=len(f.v),k=slam(f.mass,was,wet)
+        // A grip hits as soon as the first body meets water. Waiting for half immersion
+        // can miss the very impulse that opens the hand. Each body still takes its own drag.
+        if(s.climb&&!was&&!q.paired&&f.v[1]<-8&&s.tick-q.told>18){
+          const h=f.hold?.to>=0?f.hold:s.f[f.heldBy[0]]?.hold
+          const o=h&&s.f[h.by===f.i?h.to:h.by]
+          if(o&&o.v[1]<-8&&!o.sea.wet&&!stone(o.x[0],o.x[2])){
+            q.paired=o.sea.paired=true;q.told=o.sea.told=s.tick
+            say('splash',[f.x[0],0,f.x[2]],{by:f.i,to:o.i,speed:v,energy:energyOf(f)+energyOf(o)})
+          }
+        }
+        f.p=f.p.map(x=>x*k)
+        if(was<.5&&wet>=.5||was===0&&f.x[1]<0){if(v>8&&!q.paired&&s.tick-q.told>18){q.told=s.tick;say('splash',[f.x[0],0,f.x[2]],{by:f.i,speed:v,energy:.5*f.mass*v*v})}q.since=s.time}}
       else if(was>=.5&&wet<.5&&f.v[1]>6)say('surface',[f.x[0],0,f.x[2]],{by:f.i,speed:len(f.v)})
       if(wet>0){
         const u=flowAt(f.x,s.wells,stream),m=f.mass,v=velocity(f),k=slowed(hypot(v[0]-u[0],v[1]-u[1],v[2]-u[2]),dt,m,wet)
@@ -123,10 +144,13 @@ export function makeSea({s,rock,velocity,say,dice:r,step:STEP,gravity=14}){
     },
     // The city mends: what lies on the bed comes up again.
     rise(L,room){for(let k=0;k<150&&sunk.length&&L.n<room;k++){const [id,home,x,z]=sunk.pop(),n=L.n++;L.id[n]=id;L.home[n]=home;L.age[n]=0;L.mode[n]=1;L.by[n]=255;L.x.set([x,SEA.bed+1,z],n*3);L.v.set([0,0,0],n*3)}},
-    step(dt,lit=()=>true){
+    step(dt,lit=()=>true,hands){
       for(const f of s.f){const q=now(f);q.heat=0
         if(q.wet<=0){q.dark=false;continue}
+        // Let the water lift a quiet drop. The blade goes dark until the next action.
+        if(q.float&&(f.act||f.draw||f.guard>=0||f.hold||hands&&(len(hands[f.i].move)>.05||hands[f.i].boost)))q.float=false
         if(!lit(f)||alone(f)){q.dark=false;continue}
+        if(q.float){q.dark=true;continue}
         if(q.dark){if(f.charge>=SEA.relight){q.dark=false;say('kindle',f.x,{by:f.i})}continue}
         const blow=f.act?.kind==='strike',due=WATTS*(blow?SEA.swung:1)*q.wet*dt
         if(f.charge<=due){f.charge=0;q.dark=true;say('douse',f.x,{by:f.i});continue}
@@ -148,7 +172,7 @@ export function makeSea({s,rock,velocity,say,dice:r,step:STEP,gravity=14}){
       return {...u,move:l>1?m.map(v=>v/l):m,boost:u.boost||!goes&&f.x[1]<-6}
     },
     empty(){sunk.length=0}, // what lay on the bed belonged to a town that is gone
-    clear(){waves.length=0;for(const f of s.f)Object.assign(f.sea,{wet:0,at:[...f.x],dark:false,hunt:0,rest:0,heat:0})},
+    clear(){waves.length=0;for(const f of s.f)Object.assign(f.sea,{wet:0,at:[...f.x],dark:false,hunt:0,rest:0,heat:0,since:0,told:-99,impact:-1,paired:false,float:false})},
     print(mix,h){for(const f of s.f)h=mix(mix(h,Math.round(f.sea.wet*1e3)),f.sea.dark?1:0);return mix(h,sunk.length)}
   },()=>({set:[s,rock,velocity,say,r,STEP,gravity],held:[B,waves,stream,sunk]}),v_=>{[s,rock,velocity,say,r,STEP,gravity]=v_})
 }

@@ -6,12 +6,13 @@ const two={tick:1,phase:'fight',f:[{i:0,side:0,x:[0,0,0]},{i:1,side:1,x:[4,0,0]}
 test('every move has a name of one to three words, half a sentence, a button and a size, and no two share a name',()=>{
   const names=new Set
   for(const m of MOVES){assert.match(m.id,/^[a-z]+$/);const n=m.name.split(' ').length;assert.ok(n>=1&&n<=3,m.name);assert.ok(m.name.length<=20,m.name);assert.ok(m.does.length>8&&m.does.length<=60,m.id+' '+m.does.length);assert.ok(!/[—–]/.test(m.name+m.does));assert.ok(m.by.length>=1);assert.ok([1,2,3].includes(m.big));assert.ok(!names.has(m.name),m.name);names.add(m.name)}
-  assert.ok(MOVES.length>=40)})
+  assert.ok(MOVES.length>=42)})
 test('nobody is called he or she anywhere',()=>{for(const m of MOVES)assert.doesNotMatch(m.name+' '+m.does,/\b(he|she|his|her|him|hers)\b/i)})
 test('each thing the fight can say has the right name, and the right one did it',()=>{const L=makeList(),is=(e,id,who=e.by,more=[])=>{const c=came(e,two,[e,...more],L);assert.deepEqual(c,id&&{id,who},JSON.stringify(e));if(id)assert.ok(L.has(id),id)}
   for(const [shape,id] of [['tap','tap'],['left','side'],['right','side'],['up','up'],['down','down'],['triangle','triangle'],['zed','zed'],['circle','circle'],['square','square']])is({type:'swing',by:0,shape},id)
   for(const fist of ['jab','cross','kick','launch','knee','hook','slam','send','spike'])is({type:'fist',by:1,fist},fist)
   for(const [type,id] of [['beam','beam'],['well','well'],['step','step'],['will-pull','pull'],['will-push','push'],['will-bear','bear'],['gather','charge'],['guard','guard'],['dodge','dodge'],['breakout','loose'],['launch','takeoff'],['blast','blast'],['call','home'],['release','everyone'],['tag','swap'],['join','one'],['mend','mend'],['wind','wind']])is({type,by:0},id)
+  is({type:'size',by:0,to:'small'},'small');is({type:'size',by:1,to:'big'},'big');is({type:'size',by:0,to:'own'},null)
   is({type:'grab',by:0,to:1},'got');is({type:'grab',by:0,to:-1},'lift');is({type:'fling',by:0,to:1},'throw');is({type:'fling',by:0,to:-1,kind:'bus'},'deliver')
   is({type:'spring',by:0},'echo',1) // the event names who swung
   is({type:'saber-out',by:1,to:0,why:'let'},'away',0)})

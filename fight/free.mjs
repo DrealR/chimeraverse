@@ -4,6 +4,7 @@
 //       in one line, draws it, and hands your presses over: Fight (or yes, or stop), All powers, Full duel.
 // Mass: the loose Super Atoms and the ones that circle whoever holds them, and the dust under quick feet. No pictures are loaded.
 import {TABLE,needs} from './climb.mjs'
+import {upStopLine} from './up-always.mjs'
 import {arrows} from './callpad.mjs'
 import {makeTrace} from './run.trace.mjs'
 import {makeAnswer} from './liftoff.view.mjs'
@@ -86,7 +87,7 @@ export function makeFree({get,doc=document,body=doc.body,who,me,rival,touch=fals
     if(hypot(...o.move)>.2||o.stroke||names?.length)moved=true
     // On a controller two arrows, held: down calls all your powers, right calls the other one out or ends the fight. Nobody else needs them here.
     // Pressed short they are the call for light and becoming one, as everywhere (callpad.mjs).
-    if(P){const arrow=o.act==='ask'||o.act==='join'?o.act:null,q=arrows(long[f.i],{arrow,time:clock,all:S.atoms[f.i]>=TABLE.most&&S.wings[f.i],calling:!!f.call,busy:!!(o.stroke||o.power||o.guard||o.act&&!arrow||o.jobs?.some(k=>k!=='ask'&&k!=='join')),push:hypot(...o.move)>.2});long[f.i]=q.memory;if(q.press)press(q.press);if(arrow||q.act)o.act=q.act}
+    if(P){const arrow=o.act==='ask'||o.act==='join'?o.act:null,q=arrows(long[f.i],{arrow,time:clock,all:S.atoms[f.i]>=TABLE.most&&S.wings[f.i],calling:!!f.call,busy:!!(o.stroke||o.power||o.guard||o.act&&!arrow||o.jobs?.length),push:hypot(...o.move)>.2});long[f.i]=q.memory;if(q.press)press(q.press);if(arrow||q.act)o.act=q.act}
     // One button for every blow (a controller's trigger) means the next blow of the chain. With up held, or just off the ground, the launcher.
     if(o.stroke&&!S.blade[f.i]&&(cuts.includes(o.stroke)))o.stroke=o.move[1]>.3||clock-jumped<.3?UP:o.move[1]<-.3?DOWN:TAP
     if(o.move[1]>.3)jumped=clock
@@ -117,6 +118,8 @@ export function makeFree({get,doc=document,body=doc.body,who,me,rival,touch=fals
     else if(e.type==='dodge'||e.type==='dodged'){for(let i=0;i<14*few;i++)spark(at,any(12),.3,.05,hue.map(v=>v*2.2),2,0);if(e.type==='dodged'&&mine)chime([880,1174.66],.05,.05,.5)}
     else if(e.type==='breakout'){ringPuffs(at,[0,1,0],18,.8);flash(at,220,hue.map(v=>v*1.5),.35);for(let i=0;i<30*few;i++)spark(at,any(22),.45,.06,hue.map(v=>v*2.4),1.6,0);play({...e,type:'spring',energy:3e6},s);if(mine)say('You broke out',1.2)}
     else if(e.type==='rush'){for(let i=0;i<14*few;i++)spark(at,add(any(5),[0,-8,0]),.35,.05,hue.map(v=>v*2.2),2,0);play({...e,type:'swing',speed:70,energy:3e6},s)}
+    else if(e.type==='wings'&&e.open){ringPuffs(add(at,[0,-1.2,0]),[0,1,0],14,.7);for(let i=0;i<16*few;i++)spark(at,add(any(9),[0,-14,0]),.5,.05,hue.map(v=>v*2.2),1.6,0);play({...e,type:'spring',energy:2e6},s)}
+    else if(e.type==='wings'){for(let i=0;i<26*few;i++)spark(add(at,any(.9)),add(any(6),[0,17,0]),.7,.05,hue.map(v=>v*2.4),1.1,0);play({...e,type:'swing',speed:38,energy:9e5},s);if(mine&&!told.fell){told.fell=1;say('You let go of the sky. Jump to catch yourself',2.6)}}
     else if(e.type==='steady'){puff(add(at,[0,-1.4,0]),any(1),.4,1.6,.5,dust,.2)}
     else if(e.type==='takeoff'){ringPuffs(add(at,[0,-1.5,0]),[0,1,0],26,.9);flash(at,s.climb?.legs?.[e.by]?.till>s.time?80:260,hue.map(v=>v*1.4),.5);for(let i=0;i<40*few;i++)spark(at,add(any(16),[0,-10,0]),.8,.06,hue.map(v=>v*2.4),1.4,4);play({...e,type:'sonic'},s)
       if(mine){chime([293.66,440,587.33,880],.09,.09,2.4);say(e.first?'You are flying. Let go and you hover':'Flying',e.first?4:1.6)}}
@@ -133,6 +136,7 @@ export function makeFree({get,doc=document,body=doc.body,who,me,rival,touch=fals
     else if(e.type==='comes'){flash(at,300,hue.map(v=>v*1.6),.5);for(let i=0;i<40*few;i++)spark(at,any(16),.7,.06,hue.map(v=>v*2.4),1.4,0)}
     else if(e.type==='lap'){if(mine){chime([440,587.33,880],.05,.06,1);say(e.n===1?'Once around the world':e.n===2?'Twice around the world':`${e.n} times around the world`,1.8)}}
     else if(e.type==='shore'){if(mine)say('The town. Jump',1.1)}
+    else if(e.type==='up-stop'){if(mine){const l=upStopLine(e);if(l)say(l,1.8)}}
     else if(e.type==='asks')say(`${rival()} wants to spar. Say yes, or walk on`,3.4)
     else return answer.hear(e,s,out,play)
     return true

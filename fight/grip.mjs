@@ -7,7 +7,7 @@
 // comes loose: tug early and it is a lump, go on and the whole of it breaks off at its foot. No clock and no dice.
 import {keep as keep_} from './kept.mjs'
 import {KNOCK,aims} from './knock.mjs'
-import {GRIP,STATES,comes,costs,far0,next,poseOf,quick,spring,sways,tiltOf,tugs,wants} from './grip.law.mjs'
+import {GRIP,STATES,comes,costs,drags,leaves,far0,next,poseOf,quick,spring,sways,tiltOf,tugs,wants} from './grip.law.mjs'
 const {hypot,max,min,floor}=Math,CLOSE=.93,MOST=26e3,LEAST=2e5,SENDS=62,FIRM=30 // CLOSE: cos 21°, that is them you look at. MOST: blocks in one piece (measured, README). SENDS: m/s that a push adds to something light. FIRM: m/s of a hit that breaks pieces off what you hold
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>hypot(...a)
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],flat=v=>{const l=hypot(v[0],v[2]);return l>1e-6?[v[0]/l,0,v[2]/l]:[1,0,0]}
@@ -48,18 +48,20 @@ export function makeGrip(w){
   // Never a place before it, or it would come back at you.
   function sees(f,dir,at){const least=max(6,dot(sub(at,f.x),dir)+10);let far=least;for(;far<GRIP.reach;far+=1)if(solid(add(f.x,dir,far)))break;const o=foe(f);if(o.i>=0&&!o.out){const d=sub(o.x,f.x),l=dot(d,dir);if(l>least&&l<far&&len(add(d,dir,-l))<max(4,l*.06))far=l}return max(least,min(far,130))}
   // Your own weight against its weight: you go the other way when it leaves your hand. Feet hold most of it.
-  function back(f,q,dir){const k=min(KNOCK.kick,q.mass*len(q.v)/f.mass)*(f.onFoot?1-KNOCK.feet:1);f.p=add(f.p,dir,-f.mass*k)}
+  function back(f,q,dir){const more=f.onFoot?len(q.v):max(0,dot(sub(q.v,f.v),dir)),k=min(KNOCK.kick,q.mass*more/f.mass)*(f.onFoot?1-KNOCK.feet:1);f.p=add(f.p,dir,-f.mass*k)}
+  // Off it goes along your look: you give it its swing and your throw, and your own speed stays in it.
+  function gives(f,q,g,more){const own=f.onFoot?null:f.v,w=len(own?sub(q.v,own):q.v)+more,s=own?leaves(own,g.dir,w):w,v=aims({eye:f.x,look:g.dir,far:sees(f,g.dir,spot(q,g.c)),from:spot(q,g.c),speed:s||w,g:GRIP.g});return s?v:add(v,own)}
   function opens(f,why){ // whatever it does now, it goes on doing
     const g=f.grip,q=g?.piece;if(!q)return;g.piece=null
     q.hands=q.hands.filter(i=>i!==f.i);q.clear=s.time+.6;q.age=0;q.firm=0;q.by=f.i;q.spin=dot([g.w[0],0,g.w[1]],q.way);f.opened=s.time
-    if(g.dir&&why==='open'&&len(q.v)>14){q.v=aims({eye:f.x,look:g.dir,far:sees(f,g.dir,spot(q,g.c)),from:spot(q,g.c),speed:len(q.v),g:GRIP.g});back(f,q,g.dir)} // the speed of the swing, and the line you look along
+    if(g.dir&&why==='open'&&len(f.onFoot?q.v:sub(q.v,f.v))>14){q.v=gives(f,q,g,0);back(f,q,g.dir)} // the speed of the swing, and the line you look along
     const sp=len(q.v);if(sp>14)say('fling',q.at,{by:f.i,to:-1,energy:min(2e7,.5*q.mass*sp*sp),speed:sp,blocks:q.blocks.length});else say('slip',f.x,{by:f.i,to:-1,why})
   }
   // What the look falls on: a piece in the air, a thing that stands there, or the wall.
   function finds(f,dir){
     let far=2;for(;far<GRIP.reach;far+=1)if(solid(add(f.x,dir,far)))break
     let best=null,least=Infinity;for(const q of s.slabs){if(q.hands?.length||!q.blocks.length)continue;const d=sub(q.at,f.x),l=dot(d,dir);if(l<3||l>min(GRIP.reach,far+8))continue;const off=len(add(d,dir,-l)),room=max(5,min(26,q.tall*.5));if(off<room&&off/room<least){least=off/room;best=q}}
-    const o=foe(f);if(o.i>=0&&!o.out&&!(o.within>=0)&&!pals(f.i,o.i)){const d=sub(o.x,f.x),l=len(d);if(l<reach&&l<far+12&&dot(d,dir)/max(l,1e-6)>CLOSE)return {them:true}}
+    for(const o of s.f){if(o===f||o.out||o.within>=0||o.side===f.side||pals(f.i,o.i))continue;const d=sub(o.x,f.x),l=len(d);if(l<reach&&l<far+12&&dot(d,dir)/max(l,1e-6)>CLOSE)return {them:true}}
     if(best)return {piece:best}
     if(far>=GRIP.reach){ // nothing on the line itself: whatever is nearest to it
       const side=flat([-dir[2],0,dir[0]]),up=cross(side,dir);for(const a of [.05,.1])for(let k=0;k<8;k++){const w=add(add(dir,side,a*[1,0,-1,0,.7,-.7,.7,-.7][k]),up,a*[0,1,0,-1,.7,.7,-.7,-.7][k]);for(let l=4;l<GRIP.reach*.7;l+=1){const p=add(f.x,w,l);if(solid(p)){const at=cellOf(p);if(at[1]>=1&&grid.get(...at))return {at,p};break}}}
@@ -84,7 +86,7 @@ export function makeGrip(w){
       else if(was===STATES.digs&&now===STATES.holds){const q=tears(f,g.at,comes(g.age));if(q)holds(f,q,g.dir);else g.state=STATES.spent}
       else if(was===STATES.digs&&now===STATES.free&&g.age>.05&&may){const q=tears(f,g.at,comes(g.age));if(q){const back=sub(f.x,q.at),l=len(back),v=min(34,l*.9),n=[back[0]/l*v,back[1]/l*v+7,back[2]/l*v];f.charge=max(0,f.charge-costs(q.mass,q.v,n,0));q.v=n}} // a short press: it comes to you by itself
       else if(was===STATES.holds&&now!==STATES.holds)opens(f,down?'lost':'open')
-      else if(now===STATES.holds&&x.push===true){const q=g.piece,v=aims({eye:f.x,look:g.dir,far:sees(f,g.dir,spot(q,g.c)),from:spot(q,g.c),speed:len(q.v)+SENDS*Math.pow((quick(q.mass)/GRIP.fast),.6),g:GRIP.g}),J=costs(q.mass,q.v,v,0);if(J<=f.charge){q.v=v;back(f,q,g.dir);f.charge-=J;s.total.paid+=J;s.total.heat+=J}opens(f,'sent');g.state=STATES.spent}
+      else if(now===STATES.holds&&x.push===true){const q=g.piece,v=gives(f,q,g,SENDS*Math.pow((quick(q.mass)/GRIP.fast),.6)),J=max(costs(q.mass,q.v,v,0),f.onFoot?0:costs(q.mass,sub(q.v,f.v),sub(v,f.v),0));if(J<=f.charge){q.v=v;back(f,q,g.dir);f.charge-=J;s.total.paid+=J;s.total.heat+=J}opens(f,'sent');g.state=STATES.spent}
       if(g.state===STATES.free)f.grip=null
       u[f.i]={...x,pull:false,push:false}
     }
@@ -96,7 +98,7 @@ export function makeGrip(w){
       const q=g.piece;if(g.state!==STATES.holds||!q||!q.blocks.length)continue
       g.age+=dt;g.held+=dt;q.firm=g.held<.4?1e9:FIRM;g.far=wants(g.far,g.wide,dt)
       const at=spot(q,g.c),to=add(f.x,g.dir,g.far);to[1]=max(to[1],g.low+4) // it hangs over the street and does not drag in it
-      const v=spring(at,q.v,to,q.mass,dt),J=costs(q.mass,q.v,v,v[1]*dt)
+      const own=f.onFoot?null:f.v,v=own?add(spring(at,sub(q.v,own),to,q.mass,dt),own):spring(at,q.v,to,q.mass,dt),J=costs(q.mass,q.v,v,v[1]*dt)+(own?drags(q.mass,len(v),dt):0) // the hand flies with you, so it pulls from where you are going. On your feet it stands in the world
       if(J>f.charge){f.charge=0;opens(f,'dim');g.state=STATES.spent;continue}
       f.charge-=J;s.total.paid+=J;s.total.heat+=J
       const a=[0,1,2].map(k=>(v[k]-q.v[k])/dt);[g.t,g.w]=sways(g.t,g.w,a,q.mass,q.tall,dt)

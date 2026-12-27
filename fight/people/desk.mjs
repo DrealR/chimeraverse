@@ -8,12 +8,13 @@ const SHELF='chimera.said',TOLD='chimera.told'
 export const clean=s=>String(s??'').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g,' ').replace(/\s+/g,' ').trim().slice(0,MOST_WORDS)
 const CSS=`#tell{display:none;flex-direction:column;gap:7px;padding:4px 14px 10px}#chat.tells #tell{display:flex}#chat.tells #tries{display:none}#tell p{margin:0;font:400 14px/1.4 inherit;opacity:.85}#tell button{border:0;border-radius:16px;background:#453439c9;color:inherit;padding:8px 14px;min-height:40px;font:500 14px/1.25 inherit;text-align:left;cursor:pointer}#tell button:last-child{align-self:flex-start;min-height:32px;padding:5px 12px;background:none;opacity:.75}@media(max-height:519px){#tell{padding-bottom:6px;gap:5px}#tell button{min-height:34px;padding:5px 12px}}`
 // folks: the street (page.mjs). at: where you are. by: which body is yours. home: does the server of this computer stand behind the page?
-export function makeDesk({folks,at,by,note,you,doc=globalThis.document,store=null,get=(...a)=>fetch(...a),home=()=>typeof globalThis.chimeraKeep==='function',version='',now=()=>new Date().toISOString()}){
+export function makeDesk({folks,at,by,note,you,doc=globalThis.document,store=null,get=(...a)=>fetch(...a),home=()=>false,version='',now=()=>new Date().toISOString()}){
   let to=null,row=null,last=-1e9,busy=false,was='';const load=k=>{try{const v=JSON.parse(store?.getItem(k)??'[]');return Array.isArray(v)?v:[]}catch{return []}},save=(k,v)=>{try{store?.setItem(k,JSON.stringify(v.slice(-KEEPS)));return !!store}catch{return false}}
   const chat=()=>doc.getElementById('chat'),line=()=>doc.getElementById('line'),tell=()=>{if(row)return row;const css=doc.createElement('style');css.textContent=CSS;doc.head?.append(css);row=doc.createElement('div');row.id='tell';const talk=doc.getElementById('talk');talk.before(row);return row}
   // What is really being built just now. The server of this computer may have a newer list than the version you play.
   async function read(){
-    for(const url of [...home()?['/__work.json']:[],new URL('../work.json',import.meta.url).href]){let v;try{const r=await get(url,{cache:'no-store'});if(!r.ok)continue;v=await r.json()}catch{continue}if(v===null)continue
+    for(const url of [...home()?['/__work.json']:[],new URL('../work.json',import.meta.url).href]){
+      let v;try{const r=await get(url,{cache:'no-store'});if(!r.ok)continue;v=await r.json()}catch{continue}if(v===null)continue
       const odd=folks.build(v,load(TOLD));if(odd.length&&odd.join()!==was){was=odd.join();console.warn('Left out of the list of work:',odd.join(' | '))}if(folks.jobs.length)return true}
     return false
   }

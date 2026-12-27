@@ -16,12 +16,14 @@ import {C} from './clash.mjs'
 import {LAYER} from './layers.mjs'
 import {grip} from './drag.mjs'
 import {FALL,FAR} from './downed.mjs'
+import {FALLS,costs,eases,folded,heat,slows} from './fall.mjs' // hands off you fall, held up you pay, and fast air burns
+import {heavyFactor} from './up-always.mjs'
 export const PULL=Object.freeze({
   g:90,            // m/s² on the ground of a world whose table says gravity 1. Chosen once; the mass is g·gravity·R², and everything below follows
   thick:.5,        // share of the air's height in which the wings carry all of you
   push:.36,        // share of that ground pull your light gives you against a world, with a boost
   sink:1.5,        // s: in control and slow, you sink at most this many seconds' worth of the pull where you are
-  floats:.6,       // while the world has no more of you than this, the air holds you where you are, hands off, for as long as you like
+  floats:.6,       // the share of you a world may have before a slow boost sinks. Hands off is another matter (fall.mjs)
   fast:250,        // m/s: from here on you fly by your speed: your path is bent, not held
   reach:2.6,       // radii from the middle of a world within which a pass by is counted
   least:60,        // m/s: a pass that gave less than this is none
@@ -81,25 +83,26 @@ export function ahead(w,x,v,{steps=150,points=0}={}){
   return {won,low:low-w.R,when,falls:false,points:out}
 }
 // What the hands may add to a speed in one step. v, want: m/s. n: up. full: m/s² they push with. air: 0 to 1. light: m/s² against the pull. down: m/s they may sink. k: how much of you is the world's. hold: m/s² that keep you from sinking faster.
-export function hands({v,want,n,full,dt,air,light,sink,k,boost,hold=0}){
+export function hands({v,want,to=want,n,full,dt,air,light,sink,k,boost,hold=0}){
   let e=sub(want,v);const l=len(e),most=full*dt;if(l>most)e=e.map(c=>c*most/l)
-  const speed=len(v),a=speed>1?v.map(c=>c/speed):null,wl=len(want),d=wl>1?want.map(c=>c/wl):null;let across=[0,0,0]
+  const speed=len(v),a=speed>1?v.map(c=>c/speed):null,wl=len(to),d=wl>1?to.map(c=>c/wl):null;let across=[0,0,0]
   if(a){
     let along=dot(e,a);across=add(e,a,-along)
-    if(boost&&d&&speed>P.fast){if(along<0&&dot(a,d)>.3)along*=1-k} // out here nothing slows you
+    if(boost&&d&&speed>P.fast){if(along<0&&dot(a,d)>.3){const s=len(across);along=along*(1-k)-k*min(-along,s<speed?speed-sqrt(speed*speed-s*s):speed)}} // out here nothing slows you
     e=add(across,a,along)
   }
   // Hands off, you sink no faster than `sink`. What holds you there is as strong as what pulls, so it does the same where everything runs faster.
   const soft=u=>{const low=min(-sink,dot(want,n)),un=dot(u,n);return !boost&&hold&&un<low?add(u,n,min(low-un,hold*dt)):u}
   const up=dot(e,n);if(!(up>0))return soft(add(v,e))
-  const vn=dot(v,n),turn=max(0,dot(across,n))*ease((speed-P.fast*.6)/(P.fast*.6)),holds=vn<-sink&&!(boost&&speed>P.fast&&d&&dot(d,n)<.3)?min(up,-sink-vn):0
+  const vn=dot(v,n),turn=max(0,dot(across,n))*ease((speed-(boost?15:P.fast*.6))/(boost?45:P.fast*.6)),holds=vn<-sink&&!(boost&&speed>P.fast&&d&&dot(d,n)<.3)?min(up,-sink-vn):0
   return soft(add(v,add(e,n,-max(0,up-(full*air+light)*dt-turn-holds))))
 }
 // ------------------------------------------------------------- in the open world
-const fresh=()=>({way:0,won:0,got:0,told:false,owed:0,v:null,by:-1,lead:null,hand:null,aside:0,low:1/0,hot:0,since:-1,from:0,rose:false,out:false,near:-1,last:0})
+const fresh=()=>({way:0,won:0,got:0,told:false,owed:0,v:null,by:-1,lead:null,hand:null,aside:0,low:1/0,hot:0,since:-1,from:0,rose:false,out:false,near:-1,last:0,fold:0,falls:0,pays:0,came:0,tired:false,dive:false,down:0})
+export const DROP=Object.freeze({tap:.2,leans:9,grips:.5}) // s: shorter than this is a tap, longer is coming down slowly. m/s2: how much the stick leans a free fall. Who is at grips with somebody does not let go
 // All it remembers lies in G[i].pull and in S: way (m/s the way carries), glow (0 to 1), fall (who is falling, and how fast), line (what lies ahead). So a moment can be put back whole.
 export function pullOf({s,G,S,T,worlds,home,say,real,steered,velocity}){
-  const here=worlds[home],n_=s.f.length;S.glow=s.f.map(()=>0);S.fall=s.f.map(()=>null);S.line=s.f.map(()=>null);S.pulled=s.f.map(()=>0);if(!S.way)S.way=s.f.map(()=>0)
+  const here=worlds[home],n_=s.f.length;S.glow=s.f.map(()=>0);S.fall=s.f.map(()=>null);S.line=s.f.map(()=>null);S.pulled=s.f.map(()=>0);S.holds=s.f.map(()=>0);S.drops=s.f.map(()=>0);if(!S.way)S.way=s.f.map(()=>0)
   const of=f=>G[f.i].pull??=fresh(),busy=f=>f.within>=0||s.aloft,alive=w=>!(w.R<=0)&&!s.broken?.[worlds.indexOf(w)]
   // Where somebody is, for the pull: which world, which way is up, how high, and how much of them is the world's.
   function place(f){
@@ -107,28 +110,66 @@ export function pullOf({s,G,S,T,worlds,home,say,real,steered,velocity}){
     let j=-1,h=1/0;worlds.forEach((w,i)=>{if(!alive(w))return;const l=len(sub(f.x,w.at))-w.R;if(l<h){h=l;j=i}}) // a world that broke has nobody any more
     if(j<0){const d=sub(f.x,here.at),l=len(d)||1;return {w:here,j:home,h:l-here.R,n:d.map(c=>c/l),k:0,air:0,inside:false}}
     const w=worlds[j],d=sub(f.x,w.at),l=len(d)||1,air=carry(w,h)
-    return {w,j,h,n:d.map(c=>c/l),k:1-air*(f.down>0?0:1-ease((len(f.v)-P.fast)/P.fast)),air,inside:false} // coming by from outside, fast, the thin air does not hold you yet
+    return {w,j,h,n:d.map(c=>c/l),k:1-air*(f.down>0||G[f.i].pull?.dive?0:1-ease((len(f.v)-P.fast)/P.fast)),air,inside:false} // coming by from outside, fast, the thin air does not hold you yet
   }
   const fights=f=>{if(S.mood!=='fight')return 0;let g=0;for(const o of s.f)if(o!==f&&o.side!==f.side&&!o.out&&!(o.down>0))g=max(g,grip(true,len(sub(o.x,f.x))));return g} // two who are at each other hold each other up there
+  const boosts=u=>!!u?.boost&&len(u.move)>.2,weighs=(q,m)=>q.k+(max(q.k,folded(q.w,q.h))-q.k)*m.fold // how much of you the world has: all of it, once your wings are folded
+  // Without a boost: what the air gives is free, what holds you against the pull is light, and hands off you fall.
+  function loose(f,u,w_,q,dt,glide,fade){
+    const m=of(f),k=weighs(q,m)*(1-fights(f)),off=!(len(u.move)>.2);if(!(k>0)&&!m.falls)return glide(w_)
+    const free=off||m.falls>0,w=free?w_:glide(w_,1-k*(1-opens(q)),q.n) // whoever lets go is the world's, and wings that catch a fall catch it with all they have. q.n: up and to the side you push with all you have each
+    const r=runs(f),bill=a=>max(0,a) // moving stays free of light
+    const v=eases({v:f.v,want:w.want,to:w_.want,n:q.n,full:w.pull,dt,k,g:at(q.w,q.h),all:q.inside?undefined:len(pullAt(worlds.filter(alive),f.x)),r,w:q.w,h:q.h,off,catching:m.falls>0,bill}),z=free?fade(v,!off):null
+    return z??{want:v,pull:max(w.pull,len(sub(v,f.v))/dt*1.001),flies:w.flies}
+  }
   // Far out the way runs faster than you do, and the pull with it.
   const runs=f=>{const lead=s.f[S.lead],w=f===lead||len(sub(f.x,lead.x))<LAYER.near?max(0,S.tide||0):0,v=len(f.v);return (1+w)*(1+(v>1?(G[f.i].pull?.way??0)/v:0))}
+  const inWater=f=>f.sea?.wet>=.5||!!G[f.i].swim||!G[f.i].fly&&!!G[f.i].wet
+  const clearFall=(i,m)=>{m.dive=false;m.came=0;m.since=-1;S.fall[i]=null}
+  // One tap of down, with the stick let go and nobody at your throat: the sky lets go of you. A second tap, a jump or a boost, and it has you again.
+  function lets(f,u,m,dt){
+    const i=f.i,mv=u?.move??[0,0,0],g=G[i],down=u?.jobs?.drop||mv[1]<-.5
+    const water=inWater(f),flown=g.fly&&!water,free=!f.hold&&!f.heldBy.length&&!(f.down>0)&&!f.out&&s.phase==='fight'
+    // A lean can change the direction while the button stays down. Time the whole press.
+    const tapped=!down&&m.down>0&&m.down<=DROP.tap&&mv[1]<=.2&&!u?.boost
+    if(!down)m.down=0
+    else if(!flown||!free||u?.boost||f.step||!steered(i)||!m.down&&hypot(mv[0],mv[2])>=.2)m.down=-1
+    else if(m.down>=0)m.down+=dt
+    if(m.dive){
+      if(f.down>0)m.dive=false // the same fall continues, now without the use of your wings
+      else if(!flown||!free){
+        if(!flown&&S.fall[i])say('fallen',f.x,{by:i,speed:max(m.came,S.fall[i].speed),from:m.from,seconds:s.time-m.since,world:here.name,ground:!water,feet:!water})
+        clearFall(i,m)
+      }else if(tapped||u?.boost||u?.jobs?.jump||mv[1]>.2){clearFall(i,m);say('wings',f.x,{by:i,open:true})}
+    }else if(tapped&&flown&&free&&steered(i)&&!f.step&&fights(f)<DROP.grips){
+      const q=place(f);if(alive(q.w)&&at(q.w,q.h)>P.has){m.dive=true;m.since=-1;m.came=0;say('wings',f.x,{by:i,open:false,high:q.h,world:q.w.name})}
+    }
+  }
   const opens=q=>ease((q.w.R+q.h-(q.w.R+free(q.w)))/((q.w.R+free(q.w))*.4)) // free of a world, all your push is your own again
   return {
     place,
     // Climbing, the air gives you no more than it does at the ground. Flat it does, as ever.
     thin(f,m,thin){if(!(thin>1))return thin;const q=place(f),l=len(m);if(!(q.k>0)||!(l>.1))return thin;return 1+(thin-1)*(1-max(0,dot(m,q.n)/l)*q.k*(1-opens(q))*(1-fights(f)))},
     // What the hands ask for, as far as air and light can give it.
-    wish(f,u,w,dt){
+    wish(f,u,w,dt,glide=w=>w,fade=()=>null){
+      // Wings off: what you want is what the fall does with you. Your weight on one side leans it a little.
+      const opening=G[f.i].pull?.dive&&(u?.jobs?.jump||u?.jobs?.rise||u?.move?.[1]>.2)
+      if(G[f.i].pull?.dive&&!opening&&!busy(f)&&!(f.down>0)){const l=hypot(u.move[0],u.move[2]),k=l>.2?DROP.leans*dt/l*min(1,l):0;return {want:add(f.v,[u.move[0]*k,0,u.move[2]*k]),pull:max(300,DROP.leans*2)}}
       if(busy(f)||f.step||w.pull>=2600||f.act?.live||f.down>0||f.heldBy.length)return w
-      const q=place(f);if(!(q.k>0))return w;const k=q.k*(1-fights(f));if(!(k>0))return w
+      const q=place(f);if(!boosts(u))return loose(f,u,w,q,dt,glide,fade);if(!(q.k>0))return glide(w);const k=q.k*(1-fights(f));if(!(k>0))return glide(w)
       const m=of(f),l=len(u.move);let want=w.want
       if(m.lead&&l>.2){const now=unit(u.move);[m.lead,m.aside]=follow(m.lead,m.hand,now,m.aside);m.hand=now;want=turned(want,now,m.lead)}
-      const r=runs(f),boost=!!u.boost&&len(u.move)>.2,g=at(q.w,q.h),v=hands({v:f.v,want,n:q.n,full:w.pull,dt,air:1-k,light:boost?lifts(q.w)*k*r+w.pull*opens(q):w.pull*opens(q)*.2,sink:P.sink*g*ease((k-P.floats)/(1-P.floats))/r,k,boost,hold:1.3*g*k*r})
-      return {want:v,pull:max(w.pull,len(sub(v,f.v))/dt*1.001)}
+      const to=want,z=glide({...w,want},1-k*(1-opens(q)));want=z.want
+      const r=runs(f),boost=!!u.boost&&len(u.move)>.2,g=at(q.w,q.h),asksUp=boost&&dot(to,q.n)>.15*len(to),heavy=heavyFactor(k,g),grav=g*k*r,netBoost=max(P.push*P.g,z.pull*.45)*heavy*k*r
+      const want_=asksUp?add(want,q.n,grav*dt):want,full_=asksUp?max(z.pull,grav+netBoost):z.pull,light_=boost?(asksUp?grav+netBoost:lifts(q.w)*k*r)+w.pull*opens(q):w.pull*opens(q)*.2
+      const v=hands({v:f.v,want:want_,to,n:q.n,full:full_,dt,air:1-k,light:light_,sink:P.sink*g*ease((k-P.floats)/(1-P.floats))/r,k,boost,hold:1.3*g*k*r})
+      return {want:v,pull:max(z.pull,len(sub(v,f.v))/dt*1.001),flies:z.flies}
     },
-    step(dt,hands_){for(const f of s.f){
+    step(dt,hands_,press=dt){for(const f of s.f){
       const m=of(f),i=f.i;if(busy(f)||f.jumped===s.tick&&!m.v){m.v=null;continue}
-      const q=place(f),limp=f.down>0,air=q.air,u=hands_[i],r_=q.w.R+q.h,fight=limp?0:fights(f),k=q.k*(1-fight),moves=G[i].fly||limp||!q.inside,run=runs(f)
+      const u=hands_[i];lets(f,u,m,press)
+      const q=place(f),limp=f.down>0,dive=m.dive,air=q.air,r_=q.w.R+q.h,fight=limp||dive?0:fights(f),flies_=boosts(u)&&!limp,open=!dive&&(limp||flies_||len(u?.move??[0,0,0])>.2),k=dive?1:(limp||flies_?q.k:weighs(q,m))*(1-fight),moves=G[i].fly||limp||!q.inside,run=runs(f)
+      m.fold=flies_?0:m.fold+((open?0:1)-m.fold)*(1-exp(-dt*FALLS.folds));S.holds[i]=m.pays/dt;m.pays=0;if(m.tired&&f.charge>costs(f.mass,at(q.w,q.h)))m.tired=false
       // the pull itself
       let g=[0,0,0]
       if(moves&&k>0&&!f.heldBy.length){
@@ -137,7 +178,9 @@ export function pullOf({s,G,S,T,worlds,home,say,real,steered,velocity}){
       }
       S.pulled[i]=len(g)
       let d=g.map(c=>c*dt*run);const before=f.v
-      if(limp&&air>0&&q.h>0&&(m.since>=0)){const v=len(f.v);d=add(d,f.v,-min(.5,v*air*dt/P.drag))}
+      // The dive already pays drag along its path in tip.mjs. Count the air once.
+      const tipping=!!(G[i].tip?.since>0&&G[i].fly&&steered(i)&&!limp&&!dive&&!f.out&&!inWater(f))
+      if(!flies_&&!tipping&&q.h>0&&(limp?S.fall[i]:moves&&k>0)&&!f.heldBy.length)d=add(d,f.v,-slows(q.w,q.h,len(f.v),dt*run)*(limp?1:k)) // a boost has the air in its top speeds already
       if(d[0]||d[1]||d[2]){const v=len(f.v),w=1/sqrt(1-min(.9999,v*v/(C*C)));f.p=add(f.p,d,f.mass*w);f.v=velocity(f)}
       const v=len(f.v),a=v>1?f.v.map(c=>c/v):null,vn=dot(f.v,q.n)
       // a pass by: what bent the path is counted
@@ -168,15 +211,27 @@ export function pullOf({s,G,S,T,worlds,home,say,real,steered,velocity}){
       if(steers&&vn>40&&q.k>.3)m.rose=true;if(m.rose&&vn<=0){m.rose=false;if(q.k>.3&&q.h<free(q.w)&&v<P.fast)say('held',f.x,{by:i,world:q.w.name,high:q.h,needs:needs(q.w)})}if(q.k<=0)m.rose=false
       // a fall
       const D=f.downed
-      if(limp&&(m.since>=0||q.k>.02)&&at(q.w,q.h)>P.has&&alive(q.w)&&!f.heldBy.length){
-        if(m.since<0){m.since=s.time;m.from=q.h}const was=S.fall[i]?.speed??v
+      if((limp||dive)&&(S.fall[i]||q.k>.02||dive)&&at(q.w,q.h)>P.has&&alive(q.w)&&!f.heldBy.length){
+        if(!S.fall[i]){m.since=s.time;m.from=q.h}const was=S.fall[i]?.speed??v;m.came=max(v,m.came-150*dt) // the speed you came with, also when a roof was first
         S.fall[i]={speed:v,down:-vn,from:m.from,high:q.h,world:q.j}
         if(D?.part===1&&!D.presses&&(vn<0||v<escape(q.w,q.h))&&s.time-m.since<P.waits)D.lost=min(D.lost,FAR-.2) // whom the world has, falls to it: nobody wakes half way who did not ask to
-        if(q.h<4.5||was>60&&v<was*.6){say('fallen',f.x,{by:i,speed:max(was,v),from:m.from,seconds:s.time-m.since,world:q.w.name,ground:q.h<4.5});m.since=-1;S.fall[i]=null}
-      }else if(m.since>=0){m.since=-1;S.fall[i]=null}
-      // the glow: what you brought from outside meets the air
-      if(!q.inside&&q.h<top(q.w)*1.05||limp&&m.since>=0)m.hot=1;else if(q.inside&&(v<P.glow[0]*.7||q.h<8))m.hot=0
-      const warm=m.hot&&vn<0?ease((v-P.glow[0])/(P.glow[1]-P.glow[0])*1.25)*min(1,4*air*(1.25-air)):0;S.glow[i]+=(warm-S.glow[i])*(1-exp(-dt*(warm>S.glow[i]?7:3)));if(S.glow[i]<.002)S.glow[i]=0
+        // A voluntary drop ends in lets(). A body knocked out mid-fall can still meet water first.
+        const wet=inWater(f)||f.sea?.impact===s.tick&&!f.sea.wet,floor=D?.rest===s.tick||f.knock?.ground===s.tick||!f.sea&&q.h<=1.5,rests=m.came>60&&v<m.came*.5
+        if(limp&&(wet||!f.sea?.wet&&(floor||was>60&&v<was*.6||rests))){
+          say('fallen',f.x,{by:i,speed:max(was,v,m.came),from:m.from,seconds:s.time-m.since,world:q.w.name,ground:!wet&&(floor||rests&&q.inside&&q.h<300)})
+          clearFall(i,m)
+        }
+      }else if(S.fall[i]){m.since=-1;S.fall[i]=null}
+      // a fall that the wings have to catch
+      if(limp||dive||flies_||tipping||f.out)m.falls=0;else if(-vn>FALLS.catches&&q.h>q.w.air*FALLS.line)m.falls=max(m.falls,-vn);else if(m.falls&&v<60){say('caught',f.x,{by:i,speed:m.falls,world:q.w.name,high:q.h});m.falls=0};S.drops[i]=m.falls
+      if(q.w.door&&q.h<1.5){f.x=add(f.x,q.n,1.5-q.h);if(vn<0){f.p=add(f.p,q.n,-dot(f.p,q.n));f.v=velocity(f)}} // it is as solid as the others, also for whom its door does not open
+      // the heat of the air
+      // A high entry stays hot through the dense layer. A low drop starts cold.
+      if(-vn>FALLS.comes&&q.h>q.w.air*(FALLS.line+FALLS.soft))m.hot=1
+      else if(-vn<FALLS.comes*.5||inWater(f)||q.h<8)m.hot=0
+      const wet=inWater(f),entry=m.hot?1:ease((v-240)/240),warm=alive(q.w)&&!wet?entry*heat(q.w,q.h,v,m.hot?1:flies_?Math.pow((1-carry(q.w,q.h)),2):k)/100:0
+      if(wet)S.glow[i]=0
+      S.glow[i]+=(warm-S.glow[i])*(1-exp(-dt*(warm>S.glow[i]?FALLS.warms:FALLS.cools)));if(S.glow[i]<.002)S.glow[i]=0
       m.v=f.v
     }
     // everything loose out there falls by the same law

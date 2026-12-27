@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
-import {buttonsOf,AT,COUNT} from './padmap.mjs'
+import {buttonsOf,AT,COUNT,SETS,LAYOUT,holding,wear} from './padmap.mjs'
 import {makeCheck} from './padcheck.mjs'
 const here=existsSync(new URL('./play.mjs',import.meta.url))&&existsSync(new URL('./fakepage.mjs',import.meta.url)),{openPage}=here?await import('./fakepage.mjs'):{}
 const ID='DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)',NONE=[0,0,0,0],UP=[0,-1,0,0]
@@ -19,17 +19,19 @@ async function open(){
   const stand=(far=42)=>{g.arena.arms()?.settle?.();for(const f of g.arena.s.f){g.arena.s.minds[f.i]=false;f.charge=4e7;f.down=0;f.v=[0,0,0];f.p=[0,0,0];cells[f.i].forEach((v,i)=>{f.armour.cells[i]=v});f.x=[f.i===g.me?far/2:-far/2,96,0]}}
   return {page,g,run,at,one,two,stand,felt}
 }
-const skip=!here&&'it needs the fight around it',LONG=new Set(['grab','beam','call','ask','pull','push','bear','mend','guard','charge','boost','rise','drop'])
+const skip=!here&&'it needs the fight around it',LONG=new Set(['grab','beam','call','ask','pull','push','bear','mend','guard','charge','boost','rise','drop','small','big'])
 for(const slow of [1,2.3])test(`the second player does every move with their own controller${slow>1?', in the slow practice too':''}`,{skip},async()=>{
   const {page,g,run:run_,two,one}=await open(),run=(k,on=[],axes=NONE,each)=>run_(k>12?Math.round(k*slow/2)*2:k,[],[on,axes],each);try{
     assert.deepEqual(g.padroom.players,[1,2]);const me2=g.padroom.player(2);assert.notEqual(me2.body,g.me);if(slow>1){g.padroom.clock.start();run_(240)}
     const s=()=>g.arena.s,full=s().f.map(f=>[...f.armour.cells]),failed=[],still=[]
     const put=how=>{s().minds[g.me]=s().minds[me2.body]=false;if(how!=='as it is')g.arena.arms()?.settle?.();for(const f of s().f){f.charge=4e7;f.down=0;f.v=[0,0,0];if(how==='as it is')continue;f.p=[0,0,0];full[f.i].forEach((v,i)=>{f.armour.cells[i]=v})}if(how==='as it is')return;const d={far:42,spent:42,near:8,close:5}[how];two().x=[-d/2,96,0];one().x=[d/2,96,0];if(how==='spent')two().charge=1.2e7}
-    const c=makeCheck({soon:g.padroom.soon})
+    let three=0;const c=makeCheck({soon:g.padroom.soon})
     while(!c.over){
       const q=c.step;if(q.page||q.id==='view'||q.fights||q.press==='eyes'){c.skip();continue} // one picture, one camera: the eyes of the second player come with a picture of their own
+      for(const to=SETS.findIndex(l=>l.includes(q.press));to>=0&&three!==to;three=(three+1)%SETS.length){run(4,[AT.l2,AT.right]);run(4)}
       put(q.set);run(q.set==='as it is'?2:20)
-      const stick=q.press==='stick',on=stick?[]:q.id==='slam'?[AT.r2,AT.triangle]:buttonsOf(q.press),axes=stick||q.leans?UP:NONE,b=f=>({x:[...f.x],v:[...f.v],guard:f.guard,bear:f.bear,hold:!!f.hold,mending:!!f.mending})
+      const theirs=wear(holding(LAYOUT,SETS[three])),stick=q.press==='stick',on=stick?[]:q.id==='slam'?[AT.r2,AT.triangle]:buttonsOf(q.press),axes=stick||q.leans?UP:NONE,b=f=>({size:f.bulk?.at??1,x:[...f.x],v:[...f.v],guard:f.guard,bear:f.bear,hold:!!f.hold,mending:!!f.mending})
+      wear(theirs) // their buttons are read from their own three, the first player's stay as they are
       const look=pic=>{if(pic&&!stick&&me2.asked.length)c.pressed([...me2.asked],0);c.saw({f:b(two()),o:b(one()),yaw:0,camera:'',page:null,trip:!!g.trip,cruise:60},s().events.filter(e=>e.by===me2.body).map(e=>e.type),0);for(const e of s().events)if(e.by===g.me&&/^(swing|draw|beam|grab|step|let|call)$/.test(e.type))still.push(q.id+': '+e.type)}
       if(q.id==='slam')for(let i=0;i<120*slow&&!two().hold;i+=2)run(2,[AT.r2]);else if(on.length>1)run(4,[on[0]]);if(q.id==='windup')run(260,[AT.l2]);if(q.leans)run(4,[],axes);look();if(stick)c.pressed([q.press],0);if(q.press==='ask'&&slow>1){c.skip();continue}
       const time=q.id==='wind'?90:stick||LONG.has(q.id)?140:q.id==='let'?12:10,ok=()=>c.ticked||c.over

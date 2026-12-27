@@ -63,7 +63,7 @@ export function hear(text,names=[],homes=[]){
     const along=ALONG.exec(t)?.[1];if(along){const far=PLACES.find(p=>p.say.test(along));if(far&&(far.world!==undefined||!far.here))return {...out,act:GO,place:far,to:far.name};if(along.split(' ').length<=4)return {...out,act:FOLLOW}}
     const q=TOLD.exec(t),goal=(q?q[1]:t).trim(),grown=home(goal),known=PLACES.find(p=>p.say.test(goal)),who=called.find(([n])=>n===goal)
     if(grown&&(q||plain(grown.name)===goal))return {...out,act:GO,place:{id:'home',name:grown.name,home:grown.id},to:grown.name}
-    if(known&&(q||known.world!==undefined||known.id==='breakwater'))return {...out,act:GO,place:known,to:known.id==='own-world'?(/([\w'\u2019]+(?: own)?(?: little)? \w+)$/.exec(words.replace(/[.!?\s]+$/,''))?.[1]??''):known.name}
+    if(known&&(q||known.world!==undefined||known.door||known.id==='breakwater'))return {...out,act:GO,place:known,to:known.id==='own-world'?(/([\w'\u2019]+(?: own)?(?: little)? \w+)$/.exec(words.replace(/[.!?\s]+$/,''))?.[1]??''):known.name}
     if(q&&who)return {...out,act:GO,who:who[1]};if((q||/world|place|somewhere|anywhere/.test(goal))&&SOON.test(goal))return {...out,act:GO}
     const less=t.replace(HEAD,'');if(less!==t){t=bare(less);continue}const cut=t.replace(TAIL,'');if(cut!==t){t=cut;continue}
     return FAR.test(t)&&goal.split(' ').length<=4&&/^[a-z0-9' -]+$/.test(goal)?{...out,act:GO,to:goal}:out // somewhere nobody has heard of

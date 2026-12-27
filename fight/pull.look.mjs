@@ -2,14 +2,16 @@
 //
 // Rule: it reads what the law says (s.climb: pulled, line, way, glow, fall) and decides nothing.
 // Rule: the thing itself shows it. Air rushes past while there is air. Threads run from you down to the world while it holds you,
-//       and tighten as you slow. A good line past a world lies ahead of you as light. Somebody who falls in is a falling star.
+//       and tighten as you slow. A good line past a world lies ahead of you as light. Whoever comes in fast burns (fall.look.mjs).
 // Mass: lines of light and a handful of sparks. No pictures are loaded. Low down in the air nothing of it is drawn.
 import {ahead,carry,free,needs} from './pull.mjs'
+import {others} from './fall.mjs'
+import {makeBurn} from './fall.look.mjs' // the fire of falling, for everybody
 import {words} from './pace.mjs' // speeds are said the way the number on screen says them
 const {hypot,min,max,sin,cos,PI,round,ceil,floor,sqrt}=Math
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>hypot(a[0],a[1],a[2]),clip=v=>max(0,min(1,v)),smooth=(a,b,x)=>{const t=clip((x-a)/(b-a));return t*t*(3-2*t)}
 const part=v=>v-floor(v),dice=(i,k)=>part(sin(i*127.1+k*311.7)*43758.5453) // the same spread every time
-const GOLD=[1,.74,.34],AIR=[.62,.8,1],DEEP=[.34,.5,1.25],HEAT=[1.7,.62,.17]
+const GOLD=[1,.74,.34],AIR=[.62,.8,1],DEEP=[.34,.5,1.25]
 export const LOOK=Object.freeze({good:320,streaks:26,threads:11,steps:8,far:2600,every:.42,ring:30}) // m/s that make a line worth a word · lines of air · threads, and pieces in each · m from the eye beyond which a body is only its light · s of flight between two rings · m: how wide they are
 // Two directions across a third one.
 export function sides(n){const u=Math.abs(n[1])<.9?[0,1,0]:[1,0,0],a=[u[1]*n[2]-u[2]*n[1],u[2]*n[0]-u[0]*n[2],u[0]*n[1]-u[1]*n[0]],l=len(a)||1,e=a.map(c=>c/l);return [e,[n[1]*e[2]-n[2]*e[1],n[2]*e[0]-n[0]*e[2],n[0]*e[1]-n[1]*e[0]]]}
@@ -29,11 +31,13 @@ export function tells(e,{key='F'}={}){
   return null
 }
 // me(): the body you fly. mine(): somebody flies it. worlds, here(): the table of worlds and the one you belong to. out: how sparks and smoke are made.
-export function makePull({calm=false,few=1,worlds=[],here=()=>0,me=()=>0,mine=()=>true,say=()=>{},chime=()=>{},play=()=>{},key=()=>'F',feel=()=>{},out=null}={}){
-  let shown=false,warned=false,last=-1,rest=0,read=-9
-  const all=()=>{const top=worlds[here()].top;return worlds.map(w=>({name:w.name,R:w.R,air:w.air,gravity:w.gravity??1,at:sub(w.at,top)}))} // read each time: a world made from a post is built again in its old place
+export function makePull({calm=false,few=1,worlds=[],here=()=>0,me=()=>0,mine=()=>true,say=()=>{},chime=()=>{},play=()=>{},key=()=>'F',feel=()=>{},tug=()=>{},desk=()=>null,level=()=>1,out=null}={}){
+  const burn=makeBurn({calm,few,sides,me,mine,say,chime,play,feel,tug,desk,level,out})
+  let shown=false,warned=false,last=-1,read=-9
+  const all=()=>{const top=worlds[here()].top;return [...worlds.map(w=>({name:w.name,R:w.R,air:w.air,gravity:w.gravity??1,at:sub(w.at,top)})),...others(top)]} // read each time: a world made from a post is built again in its old place
   const word=e=>{const t=tells(e,{key:key()});if(t)say(...t)}
   function hear(e,s){
+    if(burn.hear(e,s))return true
     if(!['swung','free','held','fallen'].includes(e.type))return false
     const own=e.by===me()
     if(e.type==='swung'){if(own){word(e);read=s.time;chime(e.gain>600?[293.66,440,587.33,880,1174.66]:[293.66,440,880],.07,.05,1.6);feel(0,.25)}out?.flash(e.at,200,GOLD.map(c=>c*min(2,.6+e.gain/500)),.5)}
@@ -62,19 +66,10 @@ export function makePull({calm=false,few=1,worlds=[],here=()=>0,me=()=>0,mine=()
       let last_=o(0);for(let k=1;k<=S;k++){const p=o(k);view.glow(last_,p,w_,0,...hue.map(c=>c*b*1.25));last_=p}}
     return good
   }
-  // Coming in: a cap of light before the body, heat streaming off it, a tail that you see from the ground.
-  function star(view,x,a,g,eye,t,i){
-    const d=len(sub(x,eye)),big=max(1,d*.017),[p,q]=sides(a),b=g*(calm?.7:.86+.14*sin(t*9+i)*sin(t*5.3))*(1+.7*smooth(200,900,d)),nose=add(x,a,1.1*big) // far off it has a bright sky to stand against
-    view.glow(nose,nose,2.3*big,0,...HEAT.map(c=>c*.75*b));view.glow(nose,nose,.8*big,0,1.9*b,1.35*b,.75*b)
-    view.glow(x,add(x,a,-(26+70*g)*max(1,big*.45)),1.05*big,0,...HEAT.map(c=>c*.34*b));view.glow(x,add(x,a,-(10+30*g)*big),.4*big,0,1.3*b,.72*b,.3*b)
-    if(d>300)return;const n=calm?8:round(16*few)
-    for(let k=0;k<n;k++){const u=k/n*2*PI+.5*sin(t*1.7+k),r=(z)=>big*(.35+1.5*sqrt(z)),l=(5+9*dice(k,8))*(.6+g)*(.8+.2*sin(t*7+k*3)),c=z=>add(add(add(nose,a,-z*l),p,cos(u)*r(z)),q,sin(u)*r(z));view.glow(c(0),c(.3),.2,0,1.5*b,.8*b,.32*b);view.glow(c(.3),c(1),.13,0,...HEAT.map(h=>h*.42*b))}
-  }
   function draw(view,s,at,eye){
-    const C=s.climb;if(!C?.pulled||!worlds.length||s.aloft)return;const t=s.time,W=all(),dt=last<0||t<last||t-last>.2?0:t-last;last=t
+    const C=s.climb;if(!C?.pulled||!worlds.length||s.aloft){burn.hush();return}const t=s.time,W=all(),dt=last<0||t<last||t-last>.2?0:t-last;last=t;burn.draw(view,s,at,eye,dt,LOOK.far)
     for(const f of s.f){
       if(f.within>=0||f.out)continue;const i=f.i,x=at(i);if(!x)continue;const g=C.glow[i]??0,v=len(f.v),a=v>1?f.v.map(c=>c/v):[0,-1,0],d=len(sub(x,eye)),own=i===me()
-      if(g>.015){star(view,x,a,g,eye,t,i);if(own)feel(0,calm?0:.16*g);if(out&&!calm&&dt&&d<300&&(rest+=dt*70*g*few)>1){rest=min(rest%1,1);out.spark(x,add(f.v.map(c=>c*.55),out.any(26)),.55,.07,[2.6,1.1,.35],1.6,0)}}
       if(d>LOOK.far)continue
       const q=near(s,i,x,W,here());if(!q.w||!(q.w.R>0))continue
       const c=carry(q.w,q.h),air=4*c*(1-c),up=dot(f.v,q.n),k=(1-c)*(1-smooth(.75,1.25,q.h/free(q.w)));if(own){if(!(C.line[i]))shown=false;if(!C.fall[i])warned=false}
@@ -87,5 +82,5 @@ export function makePull({calm=false,few=1,worlds=[],here=()=>0,me=()=>0,mine=()
   }
   // How much air is round somebody: 1 low down, 0 out there. No air, no sound.
   function thick(s,i,x=s.f[i].x){if(!worlds.length||s.aloft||!s.climb?.inside)return 1;const q=near(s,i,x,all(),here());return q.w?.R>0?carry(q.w,q.h):1}
-  return {hear,draw,thick,get worlds(){return all()}}
+  return {hear,draw,thick,hush:burn.hush,burns:(s,i)=>s.climb?.glow?.[i]??0,get worlds(){return all()}}
 }

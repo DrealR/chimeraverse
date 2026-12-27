@@ -48,7 +48,8 @@ test('a jump is a jump at once, however long you hold it, and then it is a rise,
   const t=met(),tap=[...hold(t,.05,[0,0,0,0],0),...hold(t,1)];assert.deepEqual(asks(tap),['jump']);assert.ok(tap.filter(o=>o.rise===1).length>=6,'the shortest tap is still a jump')
 })
 test('the round button: leaning it dodges, still in the air it drops, and in a beating it breaks out',()=>{
-  const p=met(),d=hold(p,.3,[1,0,0,0],1);assert.deepEqual(d[0].dodge,[1,0]);assert.ok(d[0].boost&&d[0].x===1);assert.deepEqual(asks(d),['dodge'],'held, it stays the one dodge');assert.ok(!d.at(-1).boost)
+  const p=met();p.over(false,false,0);const d=hold(p,.3,[1,0,0,0],1);assert.deepEqual(d[0].dodge,[1,0]);assert.ok(d[0].boost&&d[0].x===1);assert.deepEqual(asks(d),['dodge'],'on the ground, held, it stays the one dodge');assert.ok(!d.at(-1).boost)
+  const w=met();w.over(false,false,AIR);const e=hold(w,.3,[1,0,0,0],1);assert.deepEqual(asks(e),['dodge','drop'],'in the air, held, the dodge becomes the dive');assert.ok(e.at(-1).rise===-1&&e.at(-1).x===1);assert.deepEqual(asks(hold((w.read([g()],true),w),.1,[1,0,0,0],1)),['dodge'],'and short it stays a dodge')
   const q=met();q.over(false,false,AIR);const o=hold(q,.3,[0,0,0,0],1);assert.ok(o.every(x=>x.rise===-1),'down at once and for as long as you hold it');assert.deepEqual(asks(o),['drop']);assert.equal(q.read([g()],true).rise,0)
   const f=met();f.over(false,false,0);const back=f.read([g([0,0,0,0],1)],true);assert.deepEqual(back.dodge,[0,-1],'on the ground, and still: a step back');assert.equal(back.rise,0)
   const h=met();h.over(false,false,AIR|HIT);const b=h.read([g([1,0,0,0],1)],true);assert.ok(b.out);assert.equal(b.dodge,null);assert.deepEqual(b.asked,['out'])
@@ -94,7 +95,7 @@ test('R1 is one quick blast in the picture it is pressed in, and kept down it po
 test('R2 is only the hand: near or far the press takes hold in the very picture it comes in, once, and nothing else opens on it',()=>{
   // This button used to be a wheel of moves when nobody was close, so a grab there had to wait for tap or hold. R2 is only the hand.
   for(const how of [0,AIR,AIR|HIT]){const p=met();p.over(false,false,how);const l=hold(p,1,[0,0,0,0],7);assert.equal(l[0].power,'hurl','no waiting');assert.deepEqual(asks(l),['grab']);assert.equal(pour(l,o=>o.power),1);assert.ok(l.every(o=>o.hand&&!o.wheel&&o.on.includes('grab')),'down is holding on');const off=p.read([g()],true);assert.ok(!off.hand&&!off.power,'letting go is no second press')}
-  for(const [b,what] of [[2,o=>o.stroke==='next'],[3,o=>Array.isArray(o.stroke)],[0,o=>o.jump],[1,o=>o.rise===-1],[12,o=>o.act==='give'],[11,o=>o.lock]]){const p=met();hold(p,.3,[0,0,0,0],7);let o=p.read([g([0,0,0,0],7,b)],true);if(b===11)o=p.read([g([0,0,0,0],7)],true) // the lock comes at the end of the click (bothsticks.test.mjs)
+  for(const [b,what] of [[2,o=>o.stroke==='next'],[3,o=>Array.isArray(o.stroke)],[0,o=>o.jump],[1,o=>o.rise===-1],[12,o=>o.act==='give'],[11,o=>o.lock]]){const p=met();hold(p,.3,[0,0,0,0],7);let o=p.read([g([0,0,0,0],7,b)],true);
     assert.ok(what(o)&&o.hand&&!o.cast&&!o.power,'button '+b+' is itself with the hand closed')}
 })
 test('under L2 stand your three powers, the long hand, the blade, the camera and the next three, and the light waits only for what drinks it',()=>{

@@ -66,12 +66,13 @@ export function legsOf({s,S,G,T,CELL,X,Z,grid,dig,say,rise,steered,velocity,STEP
       if(m.on){
         const stops=q.by||f.fist?.reel>0||q.wet||f.down>0||u.move[1]<-.3||u.guard
         if(stops){m.on=false;S.load[i]=0;return v}
-        const load=loadOf(now-m.stood);if(!q.up||load>=1||q.sped){off(f,u,q,load);return true}
+        const load=loadOf(now-m.stood),held=q.up||!!u.jobs?.jump;if(now-m.stood<.16&&(!held||q.ml>=L.lean)){m.on=false;S.load[i]=0;return q.on?'hop':v} // a tap, or a step: the hop
+        if(!held||load>=1||q.sped){off(f,u,q,load);return true}
         S.load[i]=load;g.drop=0;m.fell=0;g.on=q.on;if(q.on)g.left=now
         const k=exp(-dt*(q.on?20:12)),vy=q.on?max(-6,min(4,-q.gap*(q.gap<0?9:22))):at[1]+(-min(75,q.gap*15+5)-at[1])*(1-exp(-dt*32))
         moves(f,[at[0]*k,vy,at[2]*k]);f.onFoot=q.on;f.afoot=!q.on;f.gliding=false;f.stride??={distance:0};return true
       }
-      if(q.press&&q.on){const o=s.f[1-i],close=S.mood==='fight'&&o&&len([o.x[0]-f.x[0],o.x[1]-f.x[1],o.x[2]-f.x[2]])<L.near;m.stood=!close&&q.ml<L.lean&&q.sp<L.still&&!q.wet&&!q.by?now:-9}
+      if(q.press&&q.on){const o=s.f[1-i],close=S.mood==='fight'&&o&&len([o.x[0]-f.x[0],o.x[1]-f.x[1],o.x[2]-f.x[2]])<L.near;m.stood=!close&&q.ml<L.lean&&q.sp<L.still&&!q.wet&&!q.by&&!q.sped?now:-9;if(m.stood===now&&!(f.down>0)&&!u.guard&&!(u.move[1]<-.3)&&!(f.fist?.reel>0)){m.on=true;g.hop=-9;return this.step(f,u,dt,q)}} // the legs bend at once
       else if(!q.on&&q.up&&!q.hop&&!q.sped&&m.stood===g.leapt&&now-m.stood<.5&&q.ml<L.lean&&!q.by&&(u.lifts||g.upFor>.2)&&!(q.press&&!u.lifts)){m.on=true;return this.step(f,u,dt,{...q,was:q.on})} // it was held: this is no jump
       return v
     },

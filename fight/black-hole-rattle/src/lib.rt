@@ -1,0 +1,37 @@
+// Schwarzschild black-hole ray-fate classification law (Order E: a black hole that is right).
+// Bounded, total, zero-loose rule verified across all 65,536 byte pairs.
+//
+// For a non-spinning black hole of Schwarzschild edge radius R = 2*G*m/C^2,
+// the critical impact parameter is b_crit = 3*sqrt(3)/2 * R = 2.598... * R (~2.6 R).
+//
+// Inputs:
+//   impact_tenths (u8): floor(b / R * 10), clamped to 0..255
+//     25 means b in [2.5 R, 2.6 R) -> closer than 2.6 R -> falls in
+//     26..35 means [2.6 R, 3.6 R)  -> just outside photon ring -> loops around and exits elsewhere
+//     36..255 means >= 3.6 R       -> farther away -> bends without looping
+//   open_pct (u8): well openness 0..100 (<= 50 opening/closing, > 100 invalid)
+//
+// Output (u8):
+//   0  PASS        (well not open enough or invalid input)
+//   1  FALL_IN     (b < 2.6 R: captured by black hole, joules counted and later returned)
+//   2  LOOP_AROUND (2.6 R <= b < 3.6 R: slingshots around photon ring)
+//   3  BEND        (b >= 3.6 R: gravitational lensing deflection)
+#[total]
+pub fn ray_fate(impact_tenths: u8, open_pct: u8) -> u8
+    ensures bound { result ≤ 3 }
+    ensures closed_low { open_pct ≤ 50 → result ≡ 0 }
+    ensures bad_open { open_pct > 100 → result ≡ 0 }
+    ensures fall_in { open_pct > 50 → open_pct ≤ 100 → impact_tenths ≤ 25 → result ≡ 1 }
+    ensures loop_around { open_pct > 50 → open_pct ≤ 100 → impact_tenths ≥ 26 → impact_tenths ≤ 35 → result ≡ 2 }
+    ensures bend_far { open_pct > 50 → open_pct ≤ 100 → impact_tenths ≥ 36 → result ≡ 3 }
+{
+    if open_pct <= 50 || open_pct > 100 {
+        0
+    } else if impact_tenths <= 25 {
+        1
+    } else if impact_tenths <= 35 {
+        2
+    } else {
+        3
+    }
+}

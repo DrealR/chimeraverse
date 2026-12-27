@@ -5,6 +5,7 @@
 //
 // Rule: which row of the layout a button reads comes from pad-rattle, a checked table of every button and everything else that can be going on.
 // Rule: there is one second table, and L2 opens it. R2 is only the hand. No button does two things at once: under L2 it does what stands there, and nothing else.
+// Rule: R3 is the lock and nothing else, whatever is held or going on, and L2 + R3 is the one gift of whoever you play. Nothing else ever goes there.
 // Rule: a press acts at once. How you stand says which move it is, and still down when the short wait is over (pad.mjs HOLD) it grows into its held move.
 // Rule: a move's id is its name for everybody else (quick, heavy, jump, boost, dodge, rise, drop, grab, beam, guard, lock, zoom). No other file reads a button.
 // Rule: a controller is read by place. However the browser lists it, it leaves here in one order, with its triggers as triggers.
@@ -17,11 +18,11 @@ export const COUNT=18,PAGE=2,CHAT=4,BLOCK=8,FILL=16,OVER=1,LEANS=2,AIR=4,HIT=8,R
 // What a button has no row for it does alone, so Circle is the dodge under L2 too.
 export const LAYOUT=Object.freeze({
   alone:Object.freeze({cross:'jump',circle:'dodge',square:'quick',triangle:'heavy',l1:'guard',l2:'charge',r1:'beam',r2:'grab',l3:'boost',r3:'lock',up:'give',down:'ask',left:'tag',right:'join',create:'sheet',options:'menu',touch:'chat'}),
-  block:Object.freeze({cross:'step',l2:'bear',r3:'glass'}),
+  block:Object.freeze({cross:'step',l2:'bear',down:'glass'}),
   load:Object.freeze({r3:'own',square:'hurl',triangle:'well',cross:'step',r1:'windup',r2:'home',up:'blade',down:'view',right:'powerSetNext',left:'powerSetPrevious'})
 })
 // Your powers come in threes, on the buttons where the first three stand above. Power cards (another block) go before these, card by card.
-export const SETS=Object.freeze([['hurl','well','step'],['mend','bear','wish'],['slow','hold','again']].map(l=>Object.freeze(l)))
+export const SETS=Object.freeze([['hurl','well','step'],['mend','bear','step'],['slow','hold','again'],['small','big','myself']].map(l=>Object.freeze(l)))
 export const KEY=Object.freeze(Object.keys(AT))
 const THUMB=Object.freeze({0:'pick',1:'back',2:'rub',3:'space',12:'north',13:'south',14:'west',15:'east'})
 // Every move, under the number `becomes` knows it by. Where it lives is asked of the layout: `button` and `with` (this button is down first) are
@@ -42,7 +43,7 @@ export const MOVES=Object.freeze([null,
   row('sheet','Back five seconds','Hold: runs backwards'), // the time room takes this button in a fight. Every move, on one page, is under Pause
   row('menu','Pause','Sound, camera, worlds, leave'),
   row('boost','Boost','The way the left stick points, until you let the stick go'),
-  row('lock','Lock on','Click. Again to let go. With nobody near you look ahead'),
+  row('lock','Lock on','Click. Also while you run or boost'),
   row('give','Give light','To the friend beside you',{hold:true}),
   row('ask','Call for light','Hold it, over your head',{hold:true}),
   row('tag','Trade places','With a friend',{hold:true}),
@@ -65,7 +66,7 @@ export const MOVES=Object.freeze([null,
   row('charge','Charge','Hold. Light comes to you at once, twice as fast when you stand still',{hold:true}),
   row('run','Run','On the ground, until you let the stick go',{from:'boost',when:'On the ground'}),
   row('rise','Rise','For as long as you hold it',{hold:true,from:'jump',when:'Hold'}),
-  row('drop','Drop','In the air, with the stick let go',{hold:true,from:'dodge',when:'In the air, still'}),
+  row('drop','Dive','In the air. The longer you hold it, the steeper. Let go and you level out. Tap it with the stick let go and you fall all the way',{hold:true,from:'dodge',when:'In the air, hold'}),
   row('wind','Harder attack','Hold, then let go: it hits harder and breaks a guard. It gathers no light',{hold:true,from:'heavy',when:'Hold, let go'}),
   row('out','Break out','While they hit you or hold you: up, and away from them',{hold:true,from:'dodge',when:'Being hit or held'}),
   row('chase','Chase them up','Just after you sent them up',{from:'boost',when:'Just after a launch'}),
@@ -77,11 +78,14 @@ export const MOVES=Object.freeze([null,
   row('home','Your blade','Tap. It flies to your hand while you move. Tap again to let it go'),
   row('powerSetNext','Next three powers','The names change on the screen'),
   row('powerSetPrevious','The three before','The names change on the screen'),
-  row('own','Your own gift','Both sticks clicked in do it as well'),
-  row('slow','Slow','Time goes slow in a place where you look. You too, if you go in'),
-  row('hold','Hold it','What you look at stops. Press again and it goes on'),
+  row('own','Your own gift','What only you can do. Everybody has one'),
+  row('slow','Slow','Slows foes and shots where you look, not you. What they lose loads a blow'),
+  row('hold','Hold it','Stops what you look at. Hold to keep a thing stopped; tap again to let go'),
   row('again','Again','Tap: back three seconds. Hold: your echo steps out, up to ten seconds late'),
-  row('glass','Looking glass','Twice as close, and who that is. Again: closer. Then it goes away')
+  row('glass','Looking glass','Twice as close, and who that is. Again: closer. Then it goes away'),
+  row('small','Smaller','Hold: packed tight. Quick, hard blows and a short reach',{hold:true}),
+  row('big','Bigger','Hold: spread wide. Long, sweeping blows and heavy steps',{hold:true}),
+  row('myself','Back to yourself','Your own size again. It costs nothing')
 ])
 export const N=Object.freeze(Object.fromEntries(MOVES.flatMap((m,i)=>m?[[m.id,i]]:[])))
 export const move=id=>MOVES[N[id]]

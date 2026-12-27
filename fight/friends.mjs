@@ -8,6 +8,7 @@ import {keep as keep_} from './kept.mjs'
 import * as share from './share.mjs'
 import {materialOf} from './law.mjs'
 import {dice} from './build.mjs'
+import {mendWindow,mendStep,mendPopCost,pickMendBatch,MEND_G,MEND_MIN,MEND_TAP_WINDOW,MEND_BRACE} from './mend.mjs'
 const {min,max,hypot,abs,floor,PI}=Math
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],len=a=>hypot(a[0],a[1],a[2]),unit=a=>{const l=len(a);return l>1e-9?a.map(v=>v/l):[0,0,1]},mid=(a,b)=>a.map((v,k)=>(v+b[k])/2)
 export const ACTS=Object.freeze(['give','ask','tag','join','part','mend','pact','repay','shake'])
@@ -26,7 +27,7 @@ export const ahead=(a,b,to)=>{const m=mid(a,b);return add(m,unit(sub(to,m)),max(
 export function friends(w){
   const {s,FULL,BITE,price,CELL,say,chip,shock,cast,drop,grid,home,L,touch,mid:middle,letBlock,DRAW}=w,r=dice((w.seed^0x7f4a)>>>0),ties=new Map(),left=new Map()
   s.motes=[];s.pacts=[]
-  for(const f of s.f){f.within=-1;f.wish=null;f.giving=-1;f.asking=false;f.mending=false;f.call=null}
+  for(const f of s.f){f.within=-1;f.wish=null;f.giving=-1;f.asking=false;f.mending=false;f.call=null;f.mendHeld=0;f.mendGrace=0;f.mendTapUntil=0;f.mendDryAt=-9;f.mendDryTold=false;f.mendDryCharge=-1;f.mendLook=null}
   const key=(a,b)=>min(a.i,b.i)*64+max(a.i,b.i),tie=(a,b)=>ties.get(key(a,b))??null,bondOf=(a,b)=>tie(a,b)?.r??0
   const kin=(a,b)=>a!==b&&a.side===b.side,here=f=>!f.out&&f.within<0
   const held=f=>f.heldBy.some(i=>s.f[i].side!==f.side),free=f=>here(f)&&s.phase==='fight'&&f.down<=0&&!f.seam&&!f.draw&&!f.act&&!f.step&&!held(f)
@@ -61,7 +62,9 @@ export function friends(w){
       const ok=free(f)&&!x.power&&!x.stroke&&!x.guard,fresh=act!==f.wasAct;f.wasAct=act
       if(f.call&&!(ok&&act==='ask')){throwAll(f,here(f)&&f.down<=0&&s.phase==='fight'&&!held(f));if(x.power==='beam')u[f.i]={...x,power:null}}
       if(act==='ask'&&ok){if(!f.call)start(f);u[f.i]={...x,move:[0,0,0],boost:false,grab:null,throw:null,gather:false};continue}
-      if(act==='mend'&&ok){f.mending=true;u[f.i]={...x,move:x.move.map(v=>v*.45),boost:false,grab:null,throw:null,gather:false};continue}
+      if(act==='mend'&&ok){const started=(f.mendGrace??0)===0&&fresh;f.mendGrace=3;f.mending=true;f.mendLook=x.gaze??f.ahead??f.face;if(started&&(f.chips.length>0||s.f.some(o=>kin(f,o)&&here(o)&&o.chips.length>0&&len(sub(o.x,f.x))<=48)))f.mendTapUntil=s.time+MEND_TAP_WINDOW;u[f.i]={...x,move:x.move.map(v=>v*.45),boost:false,grab:null,throw:null,gather:false};continue}
+      if((f.mendGrace??0)>0&&ok&&!act&&!x.gather&&!x.grab&&!x.throw&&!x.pull&&!x.push&&!x.placing){f.mendGrace--;f.mending=true;if(x.gaze||f.ahead)f.mendLook=x.gaze??f.ahead;u[f.i]={...x,move:x.move.map(v=>v*.45),boost:false,grab:null,throw:null,gather:false};continue}
+      f.mendGrace=0;f.mendHeld=0;f.mendDryTold=false;f.mendDryCharge=-1;if(!here(f)||f.down>0||held(f)||s.phase!=='fight')f.mendTapUntil=0
       if(act==='give'&&ok){const o=mateOf(f,x,'give');if(o){if(f.gaveTo!==o.i){f.gaveTo=o.i;say('give',f.x,{by:f.i,to:o.i})}f.giving=o.i;u[f.i]={...x,move:x.move.map(v=>v*.6),boost:false,gather:false}}continue}
       f.gaveTo=-1
       if(f.joined&&(act==='part'||act==='join'&&fresh)){part(f);continue} // the same key that made one makes two
@@ -97,7 +100,7 @@ export function friends(w){
     if(!u?.ok||u.joules<8e5){const mates=s.f.filter(o=>kin(f,o)),g=share.giveBack(c.light,mates);g.givers.forEach((q,k)=>{mates[k].charge=q.charge});pay(g.back+g.light.shares.reduce((n,q)=>n+q.joules,0));say('scatter',above(f),{by:f.i,count:c.count});return}
     pay(u.back+u.light.shares.reduce((n,q)=>n+q.joules,0));s.atom.home+=u.joules
     const o=w.foe(f),from=above(f),to=add(o.x,o.v,len(sub(o.x,from))/1200),dir=unit(sub(to,from)),energy=u.joules*2.4;f.p=add(f.p,dir,-energy/1200*.5)
-    s.beams.push({by:f.i,from,dir,born:s.time,head:0,energy,done:0,hit:false,crowd:c.count,big:max(.3,min(2.6,energy/(price.beam*2.4)))});say('release',from,{by:f.i,...(o.i>=0?{to:o.i}:null),energy,count:c.count,r:u.r})
+    s.beams.push({by:f.i,from,dir,born:s.time,head:0,energy,paid:u.joules,homePaid:u.joules,done:0,hit:false,crowd:c.count,big:max(.3,min(2.6,energy/(price.beam*2.4)))});say('release',from,{by:f.i,...(o.i>=0?{to:o.i}:null),energy,count:c.count,r:u.r})
   }
   function gives(dt){
     for(const f of s.f){if(f.sip!==undefined&&f.sip<3e6)f.sip=share.breathe(f,dt).sip
@@ -129,8 +132,8 @@ export function friends(w){
       if(d.far-b.head>1200*dt+.1)continue;b.head=d.far;b.wait=true
       const c=s.beams.find(c=>c!==b&&c.duo?.with===b.by&&c.by===d.with&&c.wait&&!c.done);if(!c)continue
       const f=s.f[b.by],o=s.f[c.by],act=q=>({by:q.by,at:q.from,way:q.dir,joules:q.energy,reach:q.duo.far,since:s.time-.1,until:s.time+.1}),p=share.pair(act(b),act(c),tie(f,o));deed(f,o,.2)
-      for(const q of [b,c]){q.duo=null;q.wait=false;if(p)q.energy*=1-p.share}
-      if(!p)continue;s.beams.push({by:f.i,also:o.i,from:p.at,dir:p.way,born:s.time,head:0,energy:p.joules,done:0,hit:false,r:p.r,big:max(.3,min(2.6,p.joules/(price.beam*2.4)))})
+      let paid=0,homePaid=0;for(const q of [b,c]){q.duo=null;q.wait=false;if(p){const qp=q.left??(q.paid??q.energy/2.4),qh=q.homePaid??0;paid+=qp*p.share;homePaid+=qh*p.share;q.energy*=1-p.share;q.left=qp*(1-p.share);if(q.homePaid!=null)q.homePaid=qh*(1-p.share)}}
+      if(!p)continue;s.beams.push({by:f.i,also:o.i,from:p.at,dir:p.way,born:s.time,head:0,energy:p.joules,paid,homePaid,done:0,hit:false,r:p.r,big:max(.3,min(2.6,p.joules/(price.beam*2.4)))})
       for(const q of [b,c])if(q.energy<4e6)q.done=dt
       say('pair',p.at,{by:f.i,with:o.i,energy:p.joules,r:p.r,kind:'beam'})}
   }
@@ -166,29 +169,121 @@ export function friends(w){
   const six=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],coat=[7,13,4]
   const placeOf=i=>{const XZ=grid.X*grid.Z,y=floor(i/XZ),q=i-y*XZ;return [q%grid.X,y,floor(q/grid.X)]}
   const seatOf=(f,c)=>{const side=[f.face[2],0,-f.face[0]];return add(add(add(f.x,side,(c.x-(coat[0]-1)/2)*.24),[0,1,0],(c.y-6)*.24),f.face,(c.z-(coat[2]-1)/2)*.24)}
-  const stands=h=>{const [x,y,z]=placeOf(h);return y===0||six.some(([a,b,c])=>grid.get(x+a,y+b,z+c))}
-  const lay=(f,p)=>{f.charge=p.who.charge;f.p=p.who.p;f.v=p.who.v;pay(p.back)}
+  const stands=h=>{const [x,y,z]=placeOf(h);if(y===0)return true;return six.some(([a,b,c])=>{const nx=x+a,ny=y+b,nz=z+c;if(nx<0||ny<0||nz<0||nx>=grid.X||ny>=grid.Y||nz>=grid.Z)return false;const ni=nx+grid.X*(nz+grid.Z*ny);return grid.cells[ni]!==0&&!home.has(ni)})}
+  const lay=(f,p)=>{f.charge=p.who.charge;f.p=p.who.p;f.v=p.who.v;pay(p.back);if(p.paid>0)s.total.paid+=p.paid}
+  const tellDry=f=>{if(!f.mendDryTold&&s.time-(f.mendDryAt??-9)>=1.0){f.mendDryAt=s.time;say('mend-dry',f.x,{by:f.i})}f.mendDryTold=true;f.mendDryCharge=f.charge}
+  const kiloOf=m=>materialOf(m).density*CELL*CELL*.02
   function mends(dt){
-    let any=false;for(const f of s.f)if(f.mending||f.carries)any=true;if(!any)return
+    let any=false;for(const f of s.f)if(f.mending||f.carries||s.time<(f.mendTapUntil??0))any=true;if(!any)return
+    const brace=w.brace?.()??MEND_BRACE,room=w.room??L.age.length,pullStill=w.pullStill??w.pull
     for(const f of s.f){
-      if(!f.mending){if(f.carries){for(let n=0;n<L.n;n++)if(L.mode[n]===CARRIED&&L.by[n]===f.i){L.mode[n]=0;L.age[n]=0}f.carries=0}continue}
-      let mine=0;for(let n=0;n<L.n;n++)if(L.mode[n]===CARRIED&&L.by[n]===f.i)mine++
-      if(mine<CARRY&&s.tick%6===f.i%6){ // the nearest loose block whose own place is empty and has something beside it to hold on to
-        let best=-1,near=26;for(let n=0;n<L.n;n++){if(L.mode[n]!==0||L.age[n]<.4)continue;const l=hypot(L.x[n*3]-f.x[0],L.x[n*3+1]-f.x[1],L.x[n*3+2]-f.x[2]);if(l<near&&!grid.cells[L.home[n]]&&stands(L.home[n])){near=l;best=n}}
-        if(best<0&&!mine)best=lift(f);if(best>=0){L.mode[best]=CARRIED;L.by[best]=f.i;L.age[best]=0;mine++}
+      const tapOn=s.time<(f.mendTapUntil??0)&&here(f)&&f.down<=0&&!held(f)&&s.phase==='fight'
+      if(!f.mending){
+        if(f.carries){for(let n=0;n<L.n;n++)if(L.mode[n]===CARRIED&&L.by[n]===f.i){L.mode[n]=0;L.age[n]=0}f.carries=0}
+      }else{
+        f.mendHeld=min(30,(f.mendHeld??0)+dt)
+        if(f.mendDryTold&&f.charge>(f.mendDryCharge??-1)+MEND_MIN){f.mendDryTold=false;f.mendDryCharge=-1}
+        const win=mendWindow({held:f.mendHeld,active:true,charge:f.charge,tap:tapOn})
+        let mine=0;for(let n=0;n<L.n;n++)if(L.mode[n]===CARRIED&&L.by[n]===f.i)mine++
+        if(!win.hasLight){
+          let dropped=false
+          for(let n=0;n<L.n;n++)if(L.mode[n]===CARRIED&&L.by[n]===f.i){L.mode[n]=0;L.age[n]=0;dropped=true}
+          f.carries=0;if(dropped)tellDry(f)
+        }else{
+          let dryNow=false
+          if(mine<win.cap&&!f.mendDryTold&&(f.mendHeld<=dt*1.5||s.tick%2===0)){
+            const picks=pickMendBatch({f,look:f.mendLook??f.face,reach:win.reach,minCos:win.minCos,want:min(win.cap-mine,5),grid,home,L,slabs:s.slabs,brokeAt:w.brokeAt,placeOf,middle,stands,spot:w.spot,canLiftMore:L.n<room-16})
+            for(const item of picks){
+              if(mine>=win.cap)break
+              if(item.kind==='loose'){
+                if(item.ref<L.n&&L.mode[item.ref]===0){
+                  const j=item.ref*3,m=L.id[item.ref]&7,h=L.home[item.ref]
+                  const pre=mendStep(f,{x:[L.x[j],L.x[j+1],L.x[j+2]],v:[L.v[j],L.v[j+1],L.v[j+2]],kilos:kiloOf(m),home:middle(...placeOf(h)),mat:m,cell:CELL},dt,{brace,reach:win.reach})
+                  if(!pre.ok){if(pre.dry)dryNow=true;continue}
+                  L.mode[item.ref]=CARRIED;L.by[item.ref]=f.i;L.age[item.ref]=0;mine++
+                }
+              }else if(item.kind==='home'){
+                if(L.n<room-16&&grid.cells[item.ref]&&home.has(item.ref)){
+                  const m=grid.cells[item.ref]&7,h=home.get(item.ref),p0=middle(...placeOf(item.ref)),hPos=middle(...placeOf(h)),kilos=kiloOf(m)
+                  const pre=mendStep(f,{x:p0,v:[0,0,0],kilos,home:hPos,mat:m,cell:CELL},dt,{brace,reach:win.reach})
+                  const liftNeed=kilos*(MEND_G*max(0,hPos[1]-p0[1])+18)
+                  if(!pre.ok||f.charge<pre.paid+liftNeed){if(pre.dry||f.charge<pre.paid+liftNeed)dryNow=true;continue}
+                  if(pullStill(...placeOf(item.ref))&&L.n>0){const idx=L.n-1;L.mode[idx]=CARRIED;L.by[idx]=f.i;L.age[idx]=0;mine++}
+                }
+              }else if(item.kind==='squatter'){
+                if(L.n<room-16&&grid.cells[item.curIdx]&&home.has(item.curIdx)){
+                  const m=grid.cells[item.curIdx]&7,sh=home.get(item.curIdx),p0=middle(...placeOf(item.curIdx)),kilos=kiloOf(m)
+                  if(!grid.cells[sh]&&stands(sh)){
+                    const hPos=middle(...placeOf(sh))
+                    const pre=mendStep(f,{x:p0,v:[0,0,0],kilos,home:hPos,mat:m,cell:CELL},dt,{brace,reach:win.reach})
+                    const liftNeed=kilos*(MEND_G*max(0,hPos[1]-p0[1])+18)
+                    if(!pre.ok||f.charge<pre.paid+liftNeed){if(pre.dry||f.charge<pre.paid+liftNeed)dryNow=true;continue}
+                    if(pullStill(...placeOf(item.curIdx))&&L.n>0){const idx=L.n-1;L.mode[idx]=CARRIED;L.by[idx]=f.i;L.age[idx]=0;mine++}
+                  }else{
+                    const pop=mendPopCost(f,{kilos,v:[0,0,0]},[0,8,0],{brace})
+                    if(!pop.ok){if(pop.dry)dryNow=true;continue}
+                    if(pullStill(...placeOf(item.curIdx))&&L.n>0){const idx=L.n-1;lay(f,pop);L.v[idx*3+1]=8;L.age[idx]=.2}
+                  }
+                }
+              }else if(item.kind==='slab'&&w.shedSlab){
+                const q=s.slabs[item.ref],bi=q?.blocks?.findIndex(b=>b.home===item.homeIdx)??-1
+                if(bi>=0&&L.n<room-16){
+                  const b=q.blocks[bi],m=b.id&7,p0=w.spot(q,b.o),hPos=middle(...placeOf(b.home)),kilos=kiloOf(m)
+                  const pre=mendStep(f,{x:p0,v:[0,0,0],kilos,home:hPos,mat:m,cell:CELL},dt,{brace,reach:win.reach})
+                  const liftNeed=kilos*(MEND_G*max(0,hPos[1]-p0[1])+18)
+                  if(!pre.ok||f.charge<pre.paid+liftNeed){if(pre.dry||f.charge<pre.paid+liftNeed)dryNow=true;continue}
+                  const idx=w.shedSlab(q,bi,f.i);if(idx>=0){L.age[idx]=0;mine++}
+                }
+              }
+            }
+          }
+          for(let n=L.n-1;n>=0;n--){if(L.mode[n]!==CARRIED||L.by[n]!==f.i)continue
+            const j=n*3,m=L.id[n]&7,h=L.home[n],q={x:[L.x[j],L.x[j+1],L.x[j+2]],v:[L.v[j],L.v[j+1],L.v[j+2]],kilos:kiloOf(m),home:middle(...placeOf(h)),mat:m,cell:CELL}
+            const blocked=grid.cells[h]!==0&&!home.has(h)
+            const g=blocked?null:mendStep(f,q,dt,{brace,reach:win.reach});L.age[n]+=dt
+            if(g?.dry){L.mode[n]=0;L.age[n]=0;mine--;dryNow=true;continue}
+            if(!g?.ok||L.age[n]>14){L.mode[n]=0;L.age[n]=0;mine--;continue}
+            if(g.set){
+              if(grid.cells[h]!==0){
+                if(!home.has(h)||L.n>=room||!w.evict){L.mode[n]=0;L.age[n]=0;mine--;continue}
+                const ev=mendPopCost(g.who,{kilos:kiloOf(grid.cells[h]&7),v:[0,0,0]},[0,2,0],{brace})
+                if(!ev.ok){if(ev.dry)dryNow=true;L.mode[n]=0;L.age[n]=0;mine--;continue}
+                if(!w.evict(h)||!letBlock(n)){L.mode[n]=0;L.age[n]=0;mine--;continue}
+                lay(f,{who:ev.who,paid:g.paid+ev.paid,back:g.back+ev.back})
+              }else{
+                if(!letBlock(n)){L.mode[n]=0;L.age[n]=0;mine--;continue}
+                lay(f,g)
+              }
+              mine--;f.fixed=(f.fixed??0)+1;if(s.time-(f.setAt??-1)>.09){f.setAt=s.time;say('set',q.home,{by:f.i,mat:m})}
+            }else{
+              lay(f,g);for(let k=0;k<3;k++){L.x[j+k]=g.piece.x[k];L.v[j+k]=g.piece.v[k]}
+            }
+          }
+          if(dryNow&&mine===0)tellDry(f)
+          f.carries=max(0,mine)
+        }
       }
-      const who=share.choose(f,'mend');f.carries=mine
-      for(let n=L.n-1;n>=0;n--){if(L.mode[n]!==CARRIED||L.by[n]!==f.i)continue
-        const j=n*3,m=L.id[n]&7,h=L.home[n],q={x:[L.x[j],L.x[j+1],L.x[j+2]],v:[L.v[j],L.v[j+1],L.v[j+2]],kilos:materialOf(m).density*CELL*CELL*.02,home:middle(...placeOf(h)),mat:m,cell:CELL}
-        const g=grid.cells[h]?null:share.mend({...who,charge:f.charge,p:f.p,v:f.v,x:f.x},q,dt);L.age[n]+=dt
-        if(!g?.ok||L.age[n]>9){L.mode[n]=0;L.age[n]=0;continue}
-        lay(f,g);if(g.set){letBlock(n);f.fixed=(f.fixed??0)+1;if(s.time-(f.setAt??-1)>.09){f.setAt=s.time;say('set',q.home,{by:f.i,mat:m})}}else for(let k=0;k<3;k++){L.x[j+k]=g.piece.x[k];L.v[j+k]=g.piece.v[k]}
+      // Armour plates: holding Mend puts friends' first then yours; tapping Mend on your own hurt finishes bringing your plates home.
+      if(f.mending||tapOn){
+        const pWin=mendWindow({held:f.mendHeld,active:f.mending,charge:f.charge,tap:tapOn})
+        const pReach=max(48,pWin.reach)
+        if(!pWin.hasLight){
+          if(f.chips.length>0||s.f.some(o=>kin(f,o)&&here(o)&&o.chips.length>0&&len(sub(o.x,f.x))<=pReach))tellDry(f)
+          f.mendTapUntil=0
+        }else{
+          const ordered=[...s.f].sort((a,b)=>f.mending?(a===f)-(b===f):(b===f)-(a===f))
+          let n=0,dryChip=false
+          for(const o of ordered){if(!(o===f||kin(f,o))||!here(o))continue
+            for(let k=o.chips.length-1;k>=0&&n<8;k--){const c=o.chips[k];if(len(sub(c.x,f.x))>pReach||c.age<.12)continue;const to=seatOf(o,c.cell);if(len(sub(to,f.x))>pReach)continue;n++
+              const g=mendStep(f,{x:c.x,v:c.carry??c.v??[0,0,0],kilos:.8,home:to,mat:c.id&7,cell:.19},dt,{brace,reach:pReach,snap:.65})
+              if(g.dry){dryChip=true;break}
+              if(!g.ok)continue
+              c.carried=s.tick;lay(f,g);if(g.set||len(sub(to,c.x))<.65){o.armour.set(c.cell.x,c.cell.y,c.cell.z,c.id);o.chips.splice(k,1);f.fixed=(f.fixed??0)+1;if(o!==f)deed(f,o,.05);if(s.time-(f.setAt??-1)>.09){f.setAt=s.time;say('set',to,{by:f.i,to:o.i,mat:1})}}else{c.x=g.piece.x;c.carry=g.piece.v;c.still=false;c.v=[0,0,0]}}
+            if(dryChip)break}
+          if(dryChip){tellDry(f);f.mendTapUntil=0}
+          else if(!f.mending&&!ordered.some(o=>(o===f||kin(f,o))&&here(o)&&o.chips.some(c=>len(sub(c.x,f.x))<=pReach&&len(sub(seatOf(o,c.cell),f.x))<=pReach)))f.mendTapUntil=0
+        }
       }
-      // Armour too: a friend's first, then your own.
-      let n=0;for(const o of [...s.f].sort((a,b)=>(a===f)-(b===f))){if(!(o===f||kin(f,o))||!here(o))continue
-        for(let k=o.chips.length-1;k>=0&&n<4;k--){const c=o.chips[k];if(len(sub(c.x,f.x))>28||c.age<.3)continue;const to=seatOf(o,c.cell);if(len(sub(to,f.x))>28)continue;n++;c.carried=s.tick
-          const g=share.mend({...who,charge:f.charge,p:f.p,v:f.v,x:f.x},{x:c.x,v:c.carry??[0,0,0],kilos:.8,home:to,mat:c.id&7,cell:.19,of:o.i},dt,o);if(!g.ok)continue
-          lay(f,g);if(g.set||len(sub(to,c.x))<.6){o.armour.set(c.cell.x,c.cell.y,c.cell.z,c.id);o.chips.splice(k,1);f.fixed=(f.fixed??0)+1;if(o!==f)deed(f,o,.05);if(s.time-(f.setAt??-1)>.09){f.setAt=s.time;say('set',to,{by:f.i,to:o.i,mat:1})}}else{c.x=g.piece.x;c.carry=g.piece.v;c.still=false;c.v=[0,0,0]}}}
     }
   }
   // Nothing loose near by: pick up a block that lies in the wrong place.
@@ -221,7 +316,7 @@ export function friends(w){
     if(s.tick%12===0&&ties.size)for(const [k,t] of ties)ties.set(k,share.fade(t,dt*12))
   }
   // The fight is over, or someone is moving bodies by hand: everything borrowed goes back.
-  function clear(){for(const f of s.f){if(f.call)throwAll(f,false);if(f.joined)part(f);f.wish=null;f.giving=-1;f.mending=false;f.duo=null}mends(0);for(const m of s.motes)pay(m.joules);s.motes=[]
+  function clear(){for(const f of s.f){if(f.call)throwAll(f,false);if(f.joined)part(f);f.wish=null;f.giving=-1;f.mending=false;f.mendHeld=0;f.mendGrace=0;f.mendTapUntil=0;f.mendDryAt=-9;f.mendDryTold=false;f.mendDryCharge=-1;f.duo=null}mends(0);for(const m of s.motes)pay(m.joules);s.motes=[]
     for(const q of [...s.pacts]){const h=s.f[q.h],g=share.repay(q.k,share.choose(s.f[q.f],'repay',h),h,q.k.owed);if(g.ok)settle(q,g,'repay');else{s.f[q.f].cap=undefined;s.f[q.f].under=null}}s.pacts=[]}
 
   // ---- a machine friend. It watches the others the way a good friend does.
@@ -257,5 +352,6 @@ export function friends(w){
     wishes:s.f.filter(f=>f.wish&&s.time<f.wish.until).map(f=>({by:f.i,...f.wish})),motes:s.motes,
     pacts:s.pacts.map(q=>({h:q.h,f:q.f,owed:q.k.owed,grip:q.grip})),carried:s.f.filter(f=>f.carries||f.mending).map(f=>f.i)
   })
-  return  keep_({hands,step,beams,waits,aim,sent,landed,spill,broken,clear,mind,look,deed,work,leave,pull:(a,b)=>share.pull(tie(a,b)),bond:(a,b)=>tie(a,b)?.hold?tie(a,b).r:undefined,CARRIED},()=>({set:[w],held:[s,FULL,BITE,price,CELL,say,chip,shock,cast,drop,grid,home,L,touch,middle,letBlock,DRAW,r,ties,left,six,coat]}),v_=>{[w]=v_})
+  const print=(mix,h)=>{for(const f of s.f){h=mix(h,Math.round((f.mendHeld??0)*1e3));h=mix(h,f.mendGrace??0);h=mix(h,f.carries??0);h=mix(h,(s.time<(f.mendTapUntil??0)?1:0)|(f.mendDryTold?2:0))}return h}
+  return  keep_({hands,step,beams,waits,aim,sent,landed,spill,broken,clear,mind,look,deed,work,leave,pull:(a,b)=>share.pull(tie(a,b)),bond:(a,b)=>tie(a,b)?.hold?tie(a,b).r:undefined,CARRIED,print},()=>({set:[w],held:[s,FULL,BITE,price,CELL,say,chip,shock,cast,drop,grid,home,L,touch,middle,letBlock,DRAW,r,ties,left,six,coat]}),v_=>{[w]=v_})
 }

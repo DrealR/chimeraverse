@@ -168,7 +168,7 @@ export function flier(saved){
 }
 // Which of the six this moment belongs to, as shares that add up to one.
 function moment(v,push){
-  const speed=hypot(...v),F=hypot(...push),a=F?(v[0]*push[0]+v[1]*push[1]+v[2]*push[2])/F:0,s=sqrt(max(0,speed*speed-a*a)),turn=speed>0?s*s/(speed*speed)*min(1,speed/20):0,u=min(2,speed/SPEEDS[1])
+  const speed=hypot(...v),F=hypot(...push),a=F?(v[0]*push[0]+v[1]*push[1]+v[2]*push[2])/F:0,s=sqrt(max(0,speed*speed-a*a)),turn=speed>1e-9?s*s/(speed*speed)*min(1,speed/20):0,u=min(2,speed/SPEEDS[1])
   return {F,a:max(0,a),back:max(0,-a),s:a<0?speed:s,turn,at:[max(0,1-u),1-abs(1-u),max(0,u-1)]} // slowing down, the air that meets you does the work
 }
 const heldAir=(r,m)=>{let n=0;for(let i=0;i<3;i++)n+=m.at[i]*(r.along[i]*(1-m.turn)+r.turn[i]*m.turn);return n}

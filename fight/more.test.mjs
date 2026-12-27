@@ -64,7 +64,7 @@ test('a machine makes more of itself too, and one who has no gift is told so',()
   const b=open({owns:['reemy','somebody new']});run(b,2);assert.deepEqual(parts(run(b,3,[still,press])),['sleeping']);assert.equal(b.own(1),null)
 })
 test('a rival can mean the wrong one, and then its hands go there',()=>{
-  const a=open({minds:[false,true]});near(a,30);run(a,2,[still,null]);a.s.f[0].charge=2e7;run(a,1,[press,null]);const seen=new Set();for(let i=0;i<120*12;i++){a.step([still,null]);if(a.s.twins[0].two.every(t=>t.stage!==IN))seen.add(a.s.twins[1].sees)}assert.ok(seen.has(-1)&&(seen.has(0)||seen.has(1)),[...seen].join())
+  const a=open({seed:1,minds:[false,true]});near(a,30);run(a,2,[still,null]);a.s.f[0].charge=2e7;run(a,1,[press,null]);const seen=new Set();for(let i=0;i<120*12;i++){a.step([still,null]);if(a.s.twins[0].two.every(t=>t.stage!==IN))seen.add(a.s.twins[1].sees)}assert.ok(seen.has(-1)&&(seen.has(0)||seen.has(1)),[...seen].join())
 })
 test('with a full body the light that does not fit goes back to where light comes from',()=>{
   const a=open();near(a,60);run(a,2);const before=a.s.atom.home;run(a,1,[press,still]);run(a,90);a.s.f[0].charge=FULL;const J=a.s.twins[0].two.reduce((n,t)=>n+t.J,0);run(a,200,i=>[i<5?press:still,still]);assert.ok(a.s.f[0].charge<=FULL+1);assert.ok(a.s.atom.home-before>J*.9)

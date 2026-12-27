@@ -18,7 +18,7 @@ function drawn(p){if(!list(p,STROKE)||!p.length)return null;const o=[];let last=
 // Everything hands can ask for (arena.mjs `clean`, climb.mjs `asked`, awaken.world.mjs `shape`). once: it happens on the step it is pressed. The rest is held.
 const yes=v=>v===true?true:null,flag=v=>typeof v==='boolean'?v:null,names=v=>list(v,ROWS)?v.filter(name):null,known=v=>name(v)?v:null,who=v=>whole(v,63)?v:null
 const jobs=v=>{if(Array.isArray(v))return names(v);if(!v||typeof v!=='object')return null;const o={};for(const k of ['quick','heavy','jump','run','boost','rise','drop','dodge','out','chase','gear'])if(v[k]===true)o[k]=true;return o}
-const RULES=[['move',three],['boost',yes],['guard',yes],['pouring',yes],['gather',yes],['bear',yes],['own',yes],['will',yes],['pull',yes],['push',yes],
+const RULES=[['move',three],['boost',yes],['guard',yes],['pouring',yes],['gather',yes],['bear',yes],['own',yes],['holding',yes],['will',yes],['pull',yes],['push',yes],['small',yes],['big',yes],['myself',yes,1],
   ['wake',yes,1],['let',yes,1],['dare',yes,1],['quit',yes,1],['call',v=>v===true?true:whole(v,255)?v:null,1],['grab',flag,1],['full',flag,1],['auto',flag],
   ['throw',v=>v===true?true:three(v),1],['lean',v=>v===false?false:num(v)===null||!Number.isFinite(v)?null:Math.max(0,Math.min(2,num(v)))],['tilt',three],['along',three],['gaze',three],['placing',yes],['aim',v=>Array.isArray(v)?three(v):known(v)],
   ['target',who],['mate',who],['give',who],['mend',who],['power',known,1],['act',known,1],['stroke',drawn,1],['jobs',jobs],['on',names]]

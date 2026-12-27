@@ -26,7 +26,7 @@ export function makeWellShow({calm=false,phone=false,r=()=>.5,tint=()=>[1,1,1],p
   function pulls(list,wells,time,dt,k=1){if(wells.length)for(const p of list){const a=pullAt(wells,p.x,time);for(let q=0;q<3;q++)p.v[q]+=a[q]*dt*k}}
 
   function lenses(s,eye){
-    const out=[];for(const w of s.wells){const t=s.time-w.born,g=min(1,t*3)*min(1,(w.life-t)*7),q=lensOf(w.m??1,len(sub(w.at,eye)));out.push({at:w.at,size:max(.1,q.size*g),dark:q.dark,a:1.1*g,g:0,lean:(w.m??1)*openAt(w,t)*(calm?.5:1)})}
+    const out=[];for(const w of s.wells){const t=s.time-w.born,g=min(1,t*3)*min(1,(w.life-t)*7),q=lensOf(w.m??1,len(sub(w.at,eye)));out.push({at:w.at,size:max(.1,q.size*g),dark:q.dark,a:1.1*g,g:0,lean:(w.m??1)*openAt(w,t)*(calm?.5:1),axis:w.axis??[0,1,0]})}
     for(const f of s.f)if(f.star){const q=lensOf(f.star.m,len(sub(f.star.at,eye)),.55*smooth(0,.4,f.star.age));out.push({at:f.star.at,size:max(.1,q.size),dark:.02,a:.12,g:0,lean:.10*f.star.m*smooth(0,.4,f.star.age)*(calm?.5:1)})}
     return out
   }
@@ -53,7 +53,7 @@ export function makeWellShow({calm=false,phone=false,r=()=>.5,tint=()=>[1,1,1],p
     if(t<w.life-.2)for(let n=mine;n<want&&n<mine+(calm?2:9);n++){const q=r()*2*PI,R=a*(.55+1.9*sqrt(r())),out=add(add(add([0,0,0],e,cos(q)*R),f,sin(q)*R),axis,(r()-.5)*R*.16);motes.push({w,x:add(w.at,out),v:swirl(w,out).map(v=>v*(.82+.2*r())),age:0,life:.8+1.5*r(),size:.05+.10*r()*r()})}
     // The disc itself: each strand goes round as fast as the law says for its place, so the inner ones overtake the outer ones. The side that comes toward you is brighter (Doppler).
     const M=phone?7:calm?9:15,N=phone?7:10,mid=a*.62;for(let n=0;n<M;n++){const u=(n+.5)/M,z0=(n*.618)%1,R=a*(.20+1.05*u*u+.05*z0),turn=(calm?.25:1)*sqrt(gAt(m,R)/R)*t+n*2.4,long=1.5+1.1*z0,hot=smooth(mid*1.5,mid*.3,R),c=mix(mix(WARM,hue.map(v=>v*1.35),.6),HOT,hot);let was=null
-      for(let k=0;k<=N;k++){const q=turn-long*(1-k/N),r_=R*(1+.10*(1-k/N)),p=add(add(add(w.at,e,cos(q)*r_),f,sin(q)*r_),axis,sin(q*2+n)*a*.02);if(was){const go=unit(sub(p,was)),near=1+.55*dot(go,unit(sub(eye,p))),z=max(a*(.010+.016*z0),len(sub(p,eye))*.0011);view.glow(was,p,z,5,...c.map(v=>v*g*near*(k/N)*(.35+.65*hot)*.8))}was=p}}
+      for(let k=0;k<=N;k++){const q=turn-long*(1-k/N),r_=R*(1+.10*(1-k/N)),p=add(add(add(w.at,e,cos(q)*r_),f,sin(q)*r_),axis,sin(q*2+n)*a*.02);if(was){const go=unit(sub(p,was)),near=1.5+.5*dot(go,unit(sub(eye,p))),z=max(a*(.010+.016*z0),len(sub(p,eye))*.0011);view.glow(was,p,z,5,...c.map(v=>v*g*near*(k/N)*(.35+.65*hot)*.8))}was=p}}
   }
   function tick(s,dt){
     for(let i=motes.length-1;i>=0;i--){const p=motes[i],w=p.w,on=s.wells.includes(w);p.age+=dt;if(p.age>p.life||on&&len(sub(p.x,w.at))<darkOf(w.m??1)){motes[i]=motes.at(-1);motes.pop();continue}

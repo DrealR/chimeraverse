@@ -102,7 +102,7 @@ export function near(key,seed=1){
           if(y===part*steps)return P.bell;if(!wall)return P.sand;const k=y%part,c=x+z+32;return k===part-1?P.patina:k===0?P.stone:c%4===0?P.sand:flat(bay(id,x,y,z,part,4),X_,y,Z_,P.slot,shut)},part)}}
     }
   }[key]
-  const stand=(x,z,w,h,row)=>{id++;const n=r(),m=r();pier(x,z,w);style[row?'row':'tall'](x,z,w,min(h,Y-6),n,m);stood.push([x,z,w])}
+  const stand=(x,z,w,h,row)=>{id++;const n=r(),m=r();pier(x,z,w);style[row?'row':'tall'](x,z,w,min(h,Y-6),n,m);stood.push([x,z,w,min(h,Y-6),row,n,m])}
   // Rows first, along both sides of every street, so the streets have walls.
   for(const m of landmarks[key]){const [a,c]=m.toward,k=abs(a)+abs(c)
     for(const s of [-1,1])for(let d=27;d<66;){const w=2+floor(r()*2),o=m.open+w*k+1.2,x=round(mx+a*d-c*s*o),z=round(mz+c*d+a*s*o),h=9+floor(r()*7);if(fits(x,z,w)){stand(x,z,w,h,true);d+=w*2+2}else d++}}
@@ -151,7 +151,7 @@ export function near(key,seed=1){
     let best=-1,near_=1e18;for(let i=0;i<homes.length;i++){if(taken.has(i))continue;const q=homes[i].cells[0],x=(q%X+.5-mx)*CELL-job.at[0],z=(floor(q/X)%Z+.5-mz)*CELL-job.at[2],y=floor(q/(X*Z))*CELL,d=x*x+z*z+y*y;if(d<near_){near_=d;best=i}}
     let from=hash(j,n,seed+5)+half;from-=floor(from);taken.add(best);spot.push(best);homes[best].who={from,out:.5,bed:.64,sleep:.25}}
   tend(g,homes,0);g.free=SQUARE.free // cells round the middle where nothing is parked: that is where people run
-  return {key,seed,grid:g,homes,jobs,cords}
+  return {key,seed,grid:g,homes,jobs,cords,stood}
 }
 
 // --- far: paints no near block uses. [colour, shine, light it gives, pattern], as in the view's own table.
@@ -370,7 +370,7 @@ export function skyline(town,{phone=false,calm=false}={}){
     const A=B.sharp*min(1,sqrt(B.town*(1-.5*min(1,lift/700))/max(1,all))) // from high up the whole town is in view at once
     for(const [L,d] of show){const b=L.bake[pick(L,d,A)],p=b.pos;for(let i=0;i<b.n;i++)cube(p[i*4],p[i*4+1],p[i*4+2],p[i*4+3],b.turn[i]?b.q45:b.q,b.on[i]===b.off[i]||home(b.who,i*4)?b.on[i]:b.off[i],b.mark[i])}
 
-    if(next>0){
+    if(next>0||worn){
       // Lamps. Rule: far away every second, fourth and eighth one is enough. Together they are a line.
       const warm=key==='lantern'?[1.6,.55,.16]:key==='bell'?[1.3,.86,.34]:[1.35,.72,.28]
       for(const l of lamps){const d=gone(l.at,8);if(d<0||d>(phone?420:800)*(1<<l.rank)||!seen(l.at,6))continue;glow(l.at,l.at,max(2.2,d*.0042),0,warm,.75)}
@@ -382,7 +382,7 @@ export function skyline(town,{phone=false,calm=false}={}){
 
   // One light of its own for some landmarks.
   function lights(glow,t,gone,seen){
-    const F=i=>stood[i]?.[0].f,put=(f,u,v,z)=>{const p=carry(f.q,u,v,z);return [f.foot[0]+p[0],f.foot[1]+p[1],f.foot[2]+p[2]]}
+    const F=i=>stood[i]?.[0].f??frameOf(key,i),put=(f,u,v,z)=>{const p=carry(f.q,u,v,z);return [f.foot[0]+p[0],f.foot[1]+p[1],f.foot[2]+p[2]]}
     if(key==='spark'&&F(0)){const f=F(0),k=calm?0:floor(t*2.2),pts=[];for(let i=0;i<=7;i++){const u=-28+8*i,e=i===0||i===7?0:1;pts.push(put(f,u,262+e*(hash(i,k,seed)-.5)*17+e*7,0))}for(let i=0;i<7;i++)glow(pts[i],pts[i+1],3.2,1,[.75,1.35,2.5],1.1);glow(put(f,0,264,0),put(f,0,264,0),46,0,[.5,.9,1.8],.5)} // the arc jumps to a new path about twice a second and never goes dark
     if(key==='lantern'){
       if(F(1)){const f=F(1),a=calm?.62:t/16,c=[swing(a+.25),swing(a)],o=put(f,0,218,0);for(const s of [1,-1]){const e=put(f,c[0]*520*s,206,c[1]*520*s);glow(o,e,15,1,[1.5,.95,.45],.16)}glow(o,o,40,0,[1.8,.9,.35],.7)} // one turn in sixteen seconds

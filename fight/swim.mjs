@@ -1,10 +1,10 @@
 // A body in the sea, on its own arms and legs. It sinks to the chest, bobs, swims, dives, and pulls itself out at a wall.
 // Rule: the weight of a body against the water it pushes aside, and a drag that grows with the square of the speed. Both numbers come from sea.mjs.
 // Rule: water carries quick feet. What it carries grows with the square of the speed, so below `runs` you sink a little more with every step, and then you are in.
-import {share,slowed,slam,DRAG,ADDED} from './sea.mjs'
+import {share,DRAG,ADDED,SEA} from './sea.mjs'
 const {hypot,min,max,exp,sin,cos,abs,sign,PI}=Math,clamp=(x,a,b)=>max(a,min(b,x))
 export const WATER=Object.freeze({
-  chest:.8,flat:.35,                 // m: how far under the surface the middle of a body hangs that keeps still, and of one that swims fast
+  chest:.28,flat:.16,                // m: how far under the surface the middle of a body hangs that keeps still, and of one that swims fast
   settles:2.2,swell:.1,              // per s: what the bobbing loses. m: how much the sea itself lifts and lowers you
   swim:n=>7+.5*n,crawl:n=>12.5+.8*n, // m/s with the stick pushed, and at a run
   deep:n=>8+.5*n,                    // m/s up and down under water
@@ -16,7 +16,7 @@ export const WATER=Object.freeze({
   reach:3,arm:2.7,                   // m above the water an edge may be for your hands, and how near the wall is
   hands:7.5,pull:.12,                // m/s up a wall, hand over hand, and for how many seconds you push before you take hold
   slips:4,                           // m/s past the corner of a quay
-  under:2.4,floor:60                 // m of water over your middle that count as diving, and how deep the open sea lets you
+  under:2.4,floor:-SEA.bed           // m of water over your middle that count as diving, and how deep the open sea lets you
 })
 export function swimOf({s,T,G,S,say,grid,rock,body,CELL,cx,cy,cz,steered,R}){
   const W=WATER,level=out=>out<=150?0:T_sea(out)-1.5;let T_sea=()=>1.5
@@ -46,9 +46,8 @@ export function swimOf({s,T,G,S,say,grid,rock,body,CELL,cx,cy,cz,steered,R}){
       if(runs&&sp>=W.lets&&!dives){g.dive=(g.dive??0)+(T.fall*(1-lift)-W.shakes*(g.dive??0))*dt;g.dip=max(0,g.dip+g.dive*dt);if(g.dip===0)g.dive=max(0,g.dive);if(g.dip<W.knees){st.y=L+2.2-g.dip;return false}}
       if(d<-1.9&&vy>1)return false
       told('enter',f,L,{how:g.dip>.2?'slow':vy<-9?'fall':'step'});g.swim={wet:0,lay:0,far:0,side:1,since:s.time,hold:0,wade:s.time};g.dip=0;g.dive=0;g.on=false;g.upWas=m[1]>.35;g.wall=0;g.hop=s.time-(g.hop??-9)<T.early?g.hop:-9
-      if(-vy>12&&out>150)told('splash',f,L,{speed:hypot(...f.v)})
     }
-    const w=g.swim,wet=share(-d),was=w.wet,M=f.mass+ADDED*wet,low=d>W.under;w.wet=wet
+    const w=g.swim,wet=share(-d),M=f.mass+ADDED*wet,low=d>W.under;w.wet=wet
     // up out of the water: a real leap, from wherever the surface is within reach
     const press=m[1]>.35&&!g.upWas||s.time-(g.hop??-9)<T.early;g.upWas=m[1]>.35;const breach=!press&&m[1]>.35&&vy>6&&d<1&&d>-1.6
     if((press&&d<W.under&&d>-1.6||breach)&&!by){
@@ -64,7 +63,7 @@ export function swimOf({s,T,G,S,say,grid,rock,body,CELL,cx,cy,cz,steered,R}){
       w.hold=wall?w.hold+dt:0;if(wall&&w.hold>(stuck?W.pull*3:W.pull))return hold(f,g,w,way,wall,L,dt)
     }else w.hold=0
     // A wall under water, and you push against it: it is a way up. On the bed you go along the bed, wherever you look.
-    const wall_=to&&low&&!by&&out<=150&&rock(f.x[0]+to[0]*2.4,f.x[2]+to[1]*2.4)&&hypot(vx,vz)<3,bed_=low&&m[1]<-.35&&vy>-.6&&(out>150?d>W.floor-1:rock(f.x[0],f.x[2])||f.x[1]<-44.5);w.up=wall_&&(w.up||bed_||m[1]>-.35);if(bed_&&to&&!w.up)ml=max(ml,.8)
+    const wall_=to&&low&&!by&&out<=150&&rock(f.x[0]+to[0]*2.4,f.x[2]+to[1]*2.4)&&hypot(vx,vz)<3,bed_=low&&m[1]<-.35&&vy>-.6&&(d>W.floor-3.5||out<=150&&rock(f.x[0],f.x[2]));w.up=wall_&&(w.up||bed_||m[1]>-.35);if(bed_&&to&&!w.up)ml=max(ml,.8)
     // up and down: weight against the water you push aside, and your own arms
     const quick=clamp(sp/W.crawl(n),0,1),hang=share(-(W.chest+(W.flat-W.chest)*quick)+W.swell*sin(s.time*1.5+f.x[0]*.05)),down=m[1]<-.35&&!w.up,rises=m[1]>.35||w.up
     let ay=T.fall*(min(wet,down?hang:1)/hang-1);const strong=DRAG*wet*Math.pow(W.deep(n),2)/M;if(down)ay-=strong;else if(rises&&low)ay+=strong
@@ -79,8 +78,11 @@ export function swimOf({s,T,G,S,say,grid,rock,body,CELL,cx,cy,cz,steered,R}){
     // round the corner of a quay, and off its lip
     const away=out<=150&&!reeling&&f.x[1]<2.4?off(f.x[0],f.x[2]):null
     if(away){let [a,b]=away;if(to){const k=a*to[0]+b*to[1];if(k<0){a-=to[0]*k;b-=to[1]*k}const l=hypot(a,b);if(l>.2){a/=l;b/=l}else a=b=0}const have=vx*a+vz*b;if(have<W.slips){vx+=a*(W.slips-have);vz+=b*(W.slips-have)}}
-    if(out>150&&wet>0){const k=slowed(hypot(vx,vy,vz),dt,f.mass,wet)*(wet>was?slam(f.mass,was,wet):1);vx*=k;vy*=k;vz*=k} // in the town sea.mjs does this
-    const now=hypot(vx,vz,low?vy:0),before=Math.floor(w.far/W.beat);w.far+=now*dt;w.lay+=((to||low&&(down||rises)?clamp((now-2.5)/6,0,1):0)-w.lay)*(1-exp(-dt*5));w.low=low;w.way=now>1?[vx,vy,vz].map(v=>v/hypot(vx,vy,vz)):w.way??null
+    // sea.move applies the impact and drag once, including beyond the quays.
+    // Only hands at work beat the water. Sinking and floating are the sea's motion.
+    const now=hypot(vx,vz,low?vy:0),before=Math.floor(w.far/W.beat),working=to||low&&(down||rises)
+    if(working)w.far+=now*dt
+    w.lay+=((working?clamp((now-2.5)/6,0,1):0)-w.lay)*(1-exp(-dt*5));w.low=low;w.way=now>1?[vx,vy,vz].map(v=>v/hypot(vx,vy,vz)):w.way??null
     if(now>2&&Math.floor(w.far/W.beat)>before){w.side=-w.side;told('stroke',f,L,{side:w.side,under:low})}
     if(now<=2&&!low&&s.time-w.wade>1.1){w.wade=s.time;told('wade',f,L,{})}
     f.p=body({mass:f.mass,v:[vx,vy,vz]}).p;f.onFoot=false;f.gliding=false;g.on=false;g.wet=true;g.left=s.time;g.drop=0;g.pace=0;g.push=false;g.upFor=0;g.foot=f.stride?.distance??0

@@ -4,6 +4,7 @@ import chai from './dolls/chai.mjs'
 import mei from './dolls/mei.mjs'
 import ra from './dolls/ra.mjs'
 import reemy from './dolls/reemy.mjs'
+import {hatted,put as wrapped} from './wraps/show.mjs'
 const DOLLS={chai,mei,ra,reemy},{max,min,abs,hypot}=Math,smooth=(a,b,x)=>{const t=max(0,min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
 export const STUFF=Object.freeze(['felt','wool','skin','gloss','gold','glow','glass','ink']) // told to the shader in the last tag
 export const DOLL=14 // the material number of everything here. The first fourteen are body.mjs's own.
@@ -23,8 +24,8 @@ export function unpack(kind,level){
   const out={pos,nor,tan,index,count,group,groups};read.set(key,out);return out
 }
 // Hangs it on the bones. J: where the joints are at rest. Arms bend softly at the elbow and legs at the knee and the hip; everything else is one piece with its bone.
-export function dress(M,kind,level,{J,SLOTS}){
-  const g=unpack(kind,level),A=v=>v<0?'A':'B',mid=J.chest[1]
+export function dress(M,kind,level,{J,SLOTS,T}){
+  const g=hatted(kind,level,unpack),A=v=>v<0?'A':'B',mid=J.chest[1]
   const who=(x,y,z,v)=>{const b=g.groups[g.group[v]][0],s=b.at(-1),stem=b.slice(0,-1)
     if(b==='head')return [[SLOTS.head,1]]
     if(b==='guitar')return [[SLOTS.chest,1]]
@@ -33,6 +34,7 @@ export function dress(M,kind,level,{J,SLOTS}){
     if(stem==='shoulder'||stem==='elbow'){const e=J['elbow'+s][1],t=smooth(e+.09,e-.09,y);return [[SLOTS['shoulder'+s],1-t],[SLOTS['elbow'+s],t]]}
     return [[SLOTS[stem==='ankle'?'foot'+s:b],1]]}
   M.add('doll',g,{mat:DOLL,who,seed:v=>g.groups[g.group[v]][1],ao:1,shell:true})
+  wrapped(M,kind,level,{SLOTS,T,mat:DOLL})
 }
 // ---- for the shader. What each stuff is made of, in the words look.mjs uses. An eye follows whoever is fought and blinks with the lids of the bones underneath.
 export const dollVS=({lid,eye,head})=>`
@@ -48,6 +50,10 @@ export const dollFS=MAT=>`
   else if(s==4u){m=${MAT.gold}u;rough=.30;metal=.92;al=mix(al,vec3(1.,.70,.30)*max(al.r,.35),.5);}
   else if(s==5u){m=${MAT.light}u;rough=.4;em=al*(.5+1.2*uGlow)*uEmit;al*=.4;}
   else if(s==7u){m=${MAT.boot}u;rough=.46;}
+  else if(s>7u&&s<14u){m=s==10u||s==12u?${MAT.boot}u:${MAT.sheet}u;ao=vE.y;rough=s==10u?.62:s==12u?.82:.94;velvet=s==9u?1.1:s==10u||s==12u?0.:.30;metal=s==10u||s==12u?.88:s==11u?.88*smoothstep(.060,.045,al.r+al.g+al.b):0.;
+   if(s==13u){vec3 q=vR*1.15;float f1=sin(q.x*7.3+2.1*sin(q.y*6.1+1.3*sin(q.z*5.7)))+sin(q.z*7.9+1.9*sin(q.x*5.3-q.y*4.7)),f2=sin(q.x*6.1-1.7*sin(q.z*7.7+q.y*3.))+sin(q.y*8.3+2.2*sin(q.x*4.9+q.z*4.1)),e=fwidth(f1)+.03,w=fwidth(f2)+.03;vec3 k=mix(vec3(.049,.0258,.0115),vec3(.083,.0525,.0262),smoothstep(-.75+w,-.75-w,f2));k=mix(k,vec3(.0305,.0305,.0142),smoothstep(.80-w,.80+w,f2));al*=mix(k,vec3(.0140,.0129,.0123),smoothstep(.55-e,.55+e,f1));}
+   if(s==10u||s==12u)al*=.75+1.8*smoothstep(.55,1.,vE.y/.42);
+   al*=.74*(.88+.24*c.a);h_=(c.a*.0005+b.g*.0004)*near;bump=s==10u?0.:1.;}
   else{float side=vR.x<0.?-1.:1.;vec2 q=vDoll.xy,i=(q-vec2(-.121*side,-.022))/vec2(.80,.76);float d=length(i),w=fwidth(d)+.01,iris=smoothstep(1.+w,1.-w,d),pupil=smoothstep(.56+w,.56-w,d);
    m=${MAT.boot}u;rough=.97;/* not the material of a wet eye: these are flat, and a low sun would fill them with white. The shine is painted. */al=vec3(.62,.58,.54)*(1.-.35*smoothstep(.35,1.1,q.y));
    vec3 b0=mix(vec3(.050,.018,.007),vec3(.36,.145,.040),smoothstep(.55,-.95,i.y)*smoothstep(1.,.62,d));b0*=.8+.4*a.g;b0*=mix(1.,.25,smoothstep(.82,1.,d));al=mix(al,b0,iris);al=mix(al,vec3(.006,.004,.004),pupil);

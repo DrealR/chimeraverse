@@ -11,11 +11,11 @@ export const WALL=.8 // the window through a wall reaches to this many metres be
 export const REACH=12,WIDE=14 // a wall this near the lens may not fill the glass: then the window opens this wide
 // eye: the lens. folk: where the two of them are. Same metres for all.
 export function clearing(eye,folk){
-  const ways=folk.map(p=>{const v=[p[0]-eye[0],p[1]-eye[1],p[2]-eye[2]],l=hypot(...v);return {d:v.map(q=>q/max(l,1e-6)),l}}).filter(w=>w.l>BEHIND)
+  const ways=folk.map(p=>{const v=[p[0]-eye[0],p[1]-eye[1],p[2]-eye[2]],l=hypot(...v);return {d:v.map(q=>q/max(l,1e-6)),l,b:BODY*(p.size??1)}}).filter(w=>w.l>BEHIND)
   return (x,y,z)=>{
     const a=x-eye[0],b=y-eye[1],c=z-eye[2],far=hypot(a,b,c);let k=soft((far-NEAR)/(FULL-NEAR));if(!k)return 0
-    for(const {d,l} of ways){const s=a*d[0]+b*d[1]+c*d[2];if(s<=0||s>=l-BEHIND)continue
-      const off=Math.sqrt(max(0,far*far-s*s)),wide=BODY*s/l+EDGE,open=soft((off-wide)/FADE);k=min(k,max(open,soft((s-(l-BEHIND-COMES))/COMES)))}
+    for(const {d,l,b:body} of ways){const s=a*d[0]+b*d[1]+c*d[2];if(s<=0||s>=l-BEHIND)continue
+      const off=Math.sqrt(max(0,far*far-s*s)),wide=body*s/l+EDGE,open=soft((off-wide)/FADE);k=min(k,max(open,soft((s-(l-BEHIND-COMES))/COMES)))}
     return k
   }
 }

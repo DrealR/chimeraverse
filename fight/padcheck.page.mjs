@@ -36,7 +36,7 @@ export function makeCheckPage({game,pads,buzz,clock,soon,open,close,page}){
     if(how==='as it is')return
     const d={far:42,spent:42,near:8,close:5}[how];f.x=[-d/2,96,0];o.x=[d/2,96,0];f.face=[1,0,0];o.face=[-1,0,0];if(how==='spent')f.charge=1.2e7;game.placed()
   }
-  const shot=s=>{const f=s.f[game.me()],o=game.rival(),b=q=>({x:[...q.x],v:[...q.v],guard:q.guard,bear:q.bear,hold:!!q.hold,mending:!!q.mending});return {f:b(f),o:b(o),yaw:game.yaw(),camera:game.camera(),page:page(),trip:game.trip(),cruise:60}}
+  const shot=s=>{const f=s.f[game.me()],o=game.rival(),b=q=>({size:q.bulk?.at??1,x:[...q.x],v:[...q.v],guard:q.guard,bear:q.bear,hold:!!q.hold,mending:!!q.mending});return {f:b(f),o:b(o),yaw:game.yaw(),camera:game.camera(),page:page(),trip:game.trip(),cruise:60}}
   // ---- free practice: it is what opens first. The list of moves is one press away, under Options.
   const leave=()=>{show?.remove();show=null;box.hidden=false}
   function free(){leave();run=null;part='free';box.hidden=true;gives=true;news=null;lawAt=game.law().time;play=makePlay({cards:()=>game.cards?.()??{}});show=makePlayShow({root:doc.getElementById('stage'),marks:id=>buttonsOf(id)});mate=makePartner({settle:()=>game.arms()?.settle?.(),placed:()=>game.placed()})}

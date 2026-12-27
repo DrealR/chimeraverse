@@ -6,6 +6,7 @@ import {crack,gone,COLUMNS,VEINS,WHITE,TURN,WHOLE} from './crack.mjs'
 import {LEAST,HUSH,LASTS,REST} from './last.law.mjs'
 import {heart} from '../pour.page.mjs'
 import {feed} from './planet.glsl.mjs'
+import {makeTollPage} from './toll.page.mjs'
 export {nothingBroken} from './breaker.mjs'
 const {min,max,hypot,sin,cos,PI,exp,floor,abs,pow}=Math,TAU=2*PI
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>hypot(a[0],a[1],a[2]),unit=a=>{const l=len(a);return l>1e-9?a.map(v=>v/l):[0,0,1]},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
@@ -43,7 +44,7 @@ export function drawGround(pen,q,{floor:low,eye,calm=false,few=1}){
 }
 
 export function makeLast(w){ // worlds, tint, calm, phone, ears, caption, hint, feel, stage (the element the white lies in)
-  const {worlds,tint,calm=false,phone=false,touch=false,ears,caption,hint,feel=()=>{},stage}=w,marks=[];let veil=null,shown=0,floors=null,broken=null,night=1,pull=null
+  const {worlds,tint,calm=false,phone=false,touch=false,ears,caption,hint,feel=()=>{},stage}=w,marks=[];const toll=makeTollPage({calm,touch,tint,caption:(...a)=>caption?.(...a),feel});let veil=null,shown=0,floors=null,broken=null,night=1,pull=null
   const lay=()=>{if(veil||!stage?.ownerDocument)return veil;veil=stage.ownerDocument.createElement('div');veil.id='lastwhite';veil.setAttribute('aria-hidden','true');veil.style.cssText='position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 52%,#fffefa 0 46%,#fff1d8 74%,#ffd9a8 100%)';const at=stage.querySelector?.('#faint');at?at.after(veil):stage.append(veil);return veil}
   const bare=k=>!!broken?.[k]&&gone(broken[k]),many=()=>broken?.reduce((n,q)=>n+!!q,0)??0
 
@@ -55,6 +56,7 @@ export function makeLast(w){ // worlds, tint, calm, phone, ears, caption, hint, 
   // ---- what just happened, in few words
   function hear(e,s,{me,mine,here}){
     broken=s.broken??null;const i_=e.by===me&&mine,you=(...a)=>i_&&caption?.(...a)
+    toll.hear(e,s,{me,mine,here})
     if(e.type==='loaded'&&s.broken&&!s.minds[e.by]&&(s.f[e.by]?.charge??0)>=LEAST){if(i_)hint?.('last-more','Let go now, or keep holding and all of you goes in.',1.6);return true}
     if(e.type==='all-in'){if(!pull)pull=low(150,34,3.4,.5);you(s.aloft?'Everything of yours is in it now. Let go.':'Everything of yours is in it now. Aim at the ground and let go, and it goes through the planet.',4,true)}
     if(e.type==='hush'){pull?.end();pull=null}
@@ -83,6 +85,7 @@ export function makeLast(w){ // worlds, tint, calm, phone, ears, caption, hint, 
     for(let i=marks.length-1;i>=0;i--){const m=marks[i],t=s.time-m.t,L=m.kind==='world'?2.4:.7;if(t>L||t<0){marks.splice(i,1);continue}const k=1-t/L,d=len(sub(m.at,eye)),hue=m.by>=0?tint(m.by):EMBER
       pen.glow(m.at,m.at,max(3+34*t,d*(.01+.05*t)),3,...lit(mix(hue,PALE,.5),1.6*k));if(m.kind!=='house')star(pen,m.at,max(9*k+2,d*.045*k),mix(hue,PALE,.6),2.2*k,8,m.t)
       if(m.out){const o=len(sub(m.out,eye));pen.glow(m.out,m.out,o*.05*k,0,...lit(PALE,1.6*k));pen.glow(m.out,m.out,o*(.02+.05*t),3,...lit(hue,1.6*k))}}
+    toll.draw(pen,s,{at,eye,here,worlds,zero,broken})
     const q=here>=0?broken[here]:null;if(q&&!gone(q))drawGround(pen,q,{floor:streets(s),eye,calm,few:phone?.5:1})
     // the white: the nearest of them, and only once
     const o=q??null,white=o?crack(o).white*(calm?.5:1):0;if(white!==shown){const v=lay();if(v)v.style.opacity=white.toFixed(3);shown=white}

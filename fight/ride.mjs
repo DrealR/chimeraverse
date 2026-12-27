@@ -22,8 +22,8 @@ export function makeRide({calm=false}={}){
     hold(shot){from=shot??null;into=from?0:1;first=true},
     drop(){from=null;into=1;first=true;last=null},
     // h: who it rides with, {x,v}. r: who they face, or null. solid(p): is there a wall. low: the lens stays above this, m.
-    step(kind,h,r,dt,{solid=()=>false,aspect=16/9,low=-1/0}={}){
-      const q=SET[kind];if(!q)throw new RangeError('There is no such place to ride');if(!fine(h?.x))return last
+    step(kind,h,r,dt,{solid=()=>false,aspect=16/9,low=-1/0,size=1}={}){
+      const S_=SET[kind];if(!S_)throw new RangeError('There is no such place to ride');const q=size===1?S_:{...S_,back:S_.back*size,near:S_.near*size};if(!fine(h?.x))return last
       dt=Number.isFinite(dt)?max(0,min(.1,dt)):0;clock+=dt;const v=fine(h.v)?h.v:[0,0,0],face=fine(h.face)&&hypot(...h.face)>.1?h.face:[0,0,1],foe=fine(r?.x)&&hypot(...sub(r.x,h.x))>.3?r.x:add(h.x,face,30)
       const d=sub(foe,h.x),flat=hypot(d[0],d[2]),far=hypot(...d),goal=atan2(d[0],-d[2]),near=1-ease((far-5)/20),fast=hypot(...v)
       if(first){want=goal;yaw.value=from?.yaw??goal+q.aside;tilt.value=from?.tilt??-.08;wide.value=from?.wide??.1;lean.value=0;dist.value=q.back;slip=[0,0,0];pace=[...v];haste.value=0;held=0}

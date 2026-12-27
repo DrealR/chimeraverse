@@ -64,11 +64,11 @@ test('five hundred in one street, no page at all, and a broken place do not stop
 test('the first sentence is the first sentence',()=>{assert.equal(first('Done: it works. Go and try it!'),'Done: it works.');assert.equal(first('no stop here'),'no stop here');assert.equal(first(undefined),'')})
 
 const src=n=>readFileSync(new URL('../'+n,import.meta.url),'utf8')
-test('in the game: L1 held and the right stick clicked is the glass and not the lock; the click alone is still the lock',async()=>{
+test('in the game: L1 held and the arrow down is the glass and calls nobody; the right stick is the lock, with L1 held as well',async()=>{
   const {makePad,padNames}=await import('../pad.mjs'),g=(...d)=>({connected:true,id:'DualSense Wireless Controller',mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},(_,i)=>({pressed:d.includes(i),value:d.includes(i)?1:0}))})
   const run=(...frames)=>{const p=makePad();p.read([g()],true);return frames.map(d=>p.read([g(...d)],true))},many=(n,...d)=>Array(n).fill(d)
-  const both=run(...many(6,4),...many(20,4,11));assert.equal(both.filter(o=>o.glass).length,1);assert.equal(both.filter(o=>o.lock).length,0);const one=run(...many(20,11));assert.equal(one.filter(o=>o.glass).length,0);assert.equal(one.filter(o=>o.lock).length,1);const load=run(...many(6,6),...many(20,6,11));assert.equal(load.filter(o=>o.glass).length,0)
-  const n=padNames('DualSense');assert.equal(n.guard+' + '+n.lock,'L1 + R3')
+  const both=run(...many(6,4),...many(20,4,13));assert.equal(both.filter(o=>o.glass).length,1);assert.equal(both.filter(o=>o.lock).length,0);const held=run(...many(6,4),...many(20,4,11));assert.equal(held.filter(o=>o.glass).length,0);assert.equal(held.filter(o=>o.lock).length,1);const one=run(...many(20,11));assert.equal(one.filter(o=>o.glass).length,0);assert.equal(one.filter(o=>o.lock).length,1);const load=run(...many(6,6),...many(20,6,11));assert.equal(load.filter(o=>o.glass).length,0)
+  const n=padNames('DualSense');assert.equal(n.guard+' + ↓','L1 + ↓')
 })
 test('in the game: both openings are as many times narrower, the hand turns as many times slower, and your body is left out of both drawings but not out of the water',()=>{
   const play=src('play.mjs'),reins=src('reins.mjs'),draw_=src('flesh/draw.mjs'),weave=src('../matter/weave.mjs'),mesh=src('../matter/weave/mesh.mjs')

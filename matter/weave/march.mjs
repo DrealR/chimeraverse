@@ -9,7 +9,7 @@ precision highp float;precision highp int;precision highp sampler2D;precision hi
 `
 export {head}
 export const oct=`
-uint packN(vec3 n){n/=abs(n.x)+abs(n.y)+abs(n.z);vec2 e=n.z>=0.?n.xy:(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.);return packSnorm2x16(e);}
+uint packN(vec3 n){n/=abs(n.x)+abs(n.y)+abs(n.z);vec2 e=n.z>=0.?n.xy:(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.);ivec2 k=ivec2(round(clamp(e,-1.,1.)*32767.));return uint(k.x&65535)|uint(k.y&65535)<<16;}
 vec3 openN(uint k){vec2 e=unpackSnorm2x16(k);vec3 n=vec3(e,1.-abs(e.x)-abs(e.y));if(n.z<0.)n.xy=(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.);return normalize(n);}
 `
 export const march=`

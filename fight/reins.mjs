@@ -81,7 +81,7 @@ export function makeReins({calm=false,touch=false,store=null,page=globalThis.doc
     // what the hands did, in turns of the view
     const got=look.take(dt),k=touch?FINGER:MOUSE;if(got.drag[0]||got.drag[1])turnBy(got.drag[0],got.drag[1],k*bound(900/max(got.size[1],1),.8,1.6));if(got.face&&!mine)press.face=true // while they fly, two quick taps are two blows and turn nothing
     const x=has('KeyD')-has('KeyA')+num(s.pad?.x)+num(stick?.x),f=has('KeyW')-has('KeyS')+num(s.pad?.y)+num(stick?.y),y=has('Space')-has('KeyC')+num(s.rise)+num(stick?.rise),me=s.hero,fast=!!(has('ShiftLeft')||has('ShiftRight')||s.boost||stick?.boost)
-    world={hero:{x:me.x,v:me.v,face:me.face},foes:s.foes,target:s.target,solid:s.solid,low:s.low,aspect:s.aspect,calm,drift:set.drift,travel:!!trip||mine&&!s.thrown&&hypot(x,y,f)>.1,way:trip?s.way.map(v=>v*90):null,boost:fast,room:s.room}
+    world={hero:{x:me.x,v:me.v,face:me.face},foes:s.foes,target:s.target,solid:s.solid,low:s.low,aspect:s.aspect,calm,drift:set.drift,travel:!!trip||mine&&!s.thrown&&hypot(x,y,f)>.1,way:trip?s.way.map(v=>v*90):null,boost:fast,room:s.room,size:s.size>0?s.size:1}
     if(!arm){ // it starts from the picture there is
       const eye=s.shot?lens(s.shot).eye:null,far=eye?hypot(...eye.map((v,i)=>v-me.x[i])):spot
       const first=opening_&&mine&&!asks&&!trip?vantage(world,{dist:spot}):null // the very first picture of a body that is theirs: nobody chose a view yet, so it is a good one

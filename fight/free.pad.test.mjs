@@ -27,8 +27,8 @@ test('square is a chain of three, and it does not come twice from one press',{sk
   tap(SQUARE);frames(6);tap(SQUARE);frames(6);tap(SQUARE);frames(30);const mine=seen.filter(e=>e.type==='fist'&&e.by===0).map(e=>e.fist);assert.equal(mine.length,3,String(mine));assert.equal(W().mood,'fight','a blow that lands starts it')
 })
 test('the arrow to the right ends the fight, the one down gives you everything',{skip},()=>{hold([RIGHT],40);assert.equal(W().mood,'calm');hold([DOWN],60);assert.equal(W().atoms[0],12);assert.ok(W().wings[0]);assert.equal(W().mood,'calm')})
-test('hold cross and you rise, above the town and into the thin air. Let go and you hang there',{skip},()=>{
-  frames(30);for(let i=0;i<60&&W().high<520;i++)hold([X],20);assert.equal(W().mode[0],'air');assert.ok(W().high>500,`${W().high} m up`);frames(90);const at=[...me().x],h=W().high;frames(600);assert.ok(len(sub(me().x,at))<2,`drifted ${len(sub(me().x,at))} m in ten seconds`);assert.ok(Math.abs(W().high-h)<2);assert.equal(C.trip,null);assert.equal(C.here,0)
+test('hold cross and you rise, above the town and into the thin air. Let go up there and you fall, to where your wings hold you; cross takes you up again',{skip},()=>{
+  frames(30);for(let i=0;i<60&&W().high<520;i++)hold([X],20);assert.equal(W().mode[0],'air');assert.ok(W().high>500,`${W().high} m up`);frames(700);const at=[...me().x],h=W().high;assert.ok(h<415&&h>150,h+' m up, where the wings hold');frames(600);assert.ok(len(sub(me().x,at))<2,`drifted ${len(sub(me().x,at))} m in ten seconds`);assert.ok(Math.abs(W().high-h)<2);for(let i=0;i<60&&W().high<520;i++)hold([X],20);assert.ok(W().high>500,'and up again');assert.equal(C.trip,null);assert.equal(C.here,0)
 })
 test('fight up there and stay up there',{skip},()=>{
   const h=W().high;hold([RIGHT],40);assert.equal(W().mood,'fight');assert.ok(len(sub(foe().x,me().x))<200,'they came up');seen.length=0
@@ -37,7 +37,7 @@ test('fight up there and stay up there',{skip},()=>{
   if(W().mood==='fight')hold([RIGHT],40);frames(60);assert.equal(W().mood,'calm')
 })
 test('fly any way you lean, faster with cross, and stop where you let go',{skip},()=>{
-  const x=[...me().x];hold([X],120,[0,-1]);const v=len(me().v);assert.ok(v>80,`${v} m/s`);assert.ok(len(sub(me().x,x))>90);frames(200);assert.ok(len(me().v)<3,`still ${len(me().v)} m/s`);assert.equal(C.trip,null)
+  for(let i=0;i<60&&W().high<450;i++)hold([X],20);const x=[...me().x];hold([X],120,[0,-1]);const v=len(me().v);assert.ok(v>80,`${v} m/s`);assert.ok(len(sub(me().x,x))>90);frames(900);assert.ok(W().high<415);assert.ok(len(me().v)<3,`still ${len(me().v)} m/s`);assert.equal(C.trip,null)
 })
 test('hold circle and you come back down, all the way to your feet',{skip},()=>{
   let n=0;on.add(O);while(n++<60*90&&W().mode[0]==='air')frames(1);on.delete(O);frames(30);assert.notEqual(W().mode[0],'air',`still ${W().high} m up after ${n/60} s`);assert.equal(C.here,0);assert.equal(C.trip,null)

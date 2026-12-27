@@ -20,8 +20,14 @@ import {mild as mild_} from './ease.mjs'
 import {grip,rest,way} from './drag.mjs'
 import {legsOf} from './liftoff.mjs' // the push off, and the ground's answer
 import {letsDown,busyIn} from './run.land.mjs' // back on your feet
+import {turnsTo,locked} from './ahead.mjs' // whoever flies looks where they fly
 import {lapsOf} from './laps.mjs' // round the world on your own legs or wings
-import {pullOf} from './pull.mjs' // every world pulls
+import {pullOf,at as heavy_} from './pull.mjs' // every world pulls
+import {upDecision,UP_STOP_WHY} from './up-always.mjs'
+import {tipOf,divesOf} from './tip.mjs' // down and up at speed
+import {laws} from './clash.mjs'
+import {smooth,fades} from './smooth.mjs' // a push comes and goes, and a turn swings your speed round
+import {others,FALLS} from './fall.mjs' // also the one behind the door
 import {place,beside} from './firstview.mjs' // where there is room to begin, and somebody in the picture
 import {layersOf} from './layers.over.mjs' // inside a world or outside it, each body for itself
 import {coherence_hit,form_state,attention_restore} from '../extras/coherence-laws.mjs'
@@ -39,12 +45,16 @@ export const needs=Object.freeze(Object.fromEntries(Object.keys(ASKS).map(k=>{le
 // aim: where a heavy blow should send them. A controller may also hand over two lists of names: `jobs` began just now, `on` are held.
 import {toward} from './facing.mjs' // more than a quarter round: by way of the quarter
 import {cogsOf} from './gears.mjs'
+import {SIZES,sizeOf,quick,nimble,tall,between,felt,shiver} from './size.mjs'
 import {swimOf} from './swim.mjs'
 import {open as openWay} from './planet/way-out.mjs'
 import {onTop,overEdge} from './planet/ride.mjs'
 export const JOBS=Object.freeze(['quick','heavy','jump','run','boost','rise','drop','dodge','out','chase','gear'])
 const SAME={wind:'heavy'},AIMS=['up','down','away']
 export const asked=x=>{
+  const tips=tipOf(x.on),had=asked_(x);return tips?{...(had??{dare:false,quit:false,full:null,jobs:null,aim:null}),tips}:had
+}
+const asked_=x=>{
   const names=Array.isArray(x.jobs)?[...x.jobs,...(Array.isArray(x.on)?x.on:[])].slice(0,64).map(k=>Object.hasOwn(SAME,k)?SAME[k]:k):null
   const jobs=names?Object.fromEntries(JOBS.map(k=>[k,names.includes(k)])):x.jobs&&typeof x.jobs==='object'?Object.fromEntries(JOBS.map(k=>[k,x.jobs[k]===true])):null
   const again=Array.isArray(x.jobs)&&x.jobs.some(k=>k==='run'||k==='boost'),auto=typeof x.auto==='boolean'?x.auto:null
@@ -68,12 +78,14 @@ export function groundOf(grid,{X,Y,Z}){
 // ------------------------------------------------------------- the law
 const cuts=[[[0,0,0],[1,0,.1]],[[1,0,0],[0,0,.1]],[[0,0,0],[0,1,.11]],[[0,1,0],[0,0,.1]]].map(q=>read(q))
 const still=Object.freeze({move:[0,0,0],boost:false,stroke:null,guard:false,power:null,target:null,grab:null,throw:null,lean:null,tilt:null,gather:false,bear:false,will:false,act:null,mate:null,call:null,let:false})
-export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,arms,chip,shock,fill,dig=null,BITE,X,Y,Z,CELL,CRUISE,BOOST,STEP}){
+// The plates somebody lost to you a moment ago. After a while without one it is forgotten: an accident is not a fight.
+export const sores=(q,t,chips,W=TABLE)=>({n:(t-q.at>W.forgets?0:q.n)+chips,at:t})
+export function climbing({s,opt,struck,seas=false,rock=()=>false,grid,solid,say,seed,arms,chip,shock,fill,dig=null,BITE,X,Y,Z,CELL,CRUISE,BOOST,STEP}){
   const sky=!!s.aloft,r=dice((seed^0x2c1b35)>>>0),T=TABLE,home=opt.home??0,here=opt.worlds?.[home]
   const worlds=here?opt.worlds.map(w=>({name:w.name,R:w.R,air:w.air,gravity:w.gravity??1,at:sub(w.at??[w.top[0],w.top[1]-w.R,w.top[2]],here.top)})):[]
   const cx=v=>floor(v/CELL+X/2),cy=v=>floor(v/CELL),cz=v=>floor(v/CELL+Z/2),mid=(i,h)=>[(i%X+.5-X/2)*CELL,h<0?1.5:(h+1)*CELL+T.stand,((i/X|0)+.5-Z/2)*CELL]
-  const G=s.f.map(()=>({inside:!sky,gave:0,took:0,on:false,fly:sky,wet:false,up:false,upFor:0,left:-9,drop:0,wall:0,foot:0,skid:-9,base:[0,0,0],lunge:null,step:null,keep:null,want:-9,mark:null,path:null,mood:'stand',until:0,next:0,side:1,guard:0,hurt:-99,gain:-9,shed:-9,focus:0,short:-9,flee:0,had:{},hop:-9,next_:null,turn:0,wind:0,aim:null,power:1,fast:false,straight:0,nose:null,push:false}))
-  const S=s.climb={brings:[null,null],mood:'calm',inside:[!sky,!sky],since:0,asks:false,lead:0,home,over:home,high:0,near:0,atoms:[T.start,T.start],coh:[100,100],form:[0,0],blade:[false,false],wings:[sky,sky],mode:['ground','ground'],loose:[],total:T.total,leaving:0,nextAsk:40,grace:0,hush:0,wind:[0,0],out:false}
+  const G=s.f.map(()=>({inside:!sky,gave:0,took:0,on:false,fly:sky,wet:false,up:false,upFor:0,left:-9,drop:0,wall:0,foot:0,skid:-9,base:[0,0,0],lunge:null,step:null,keep:null,want:-9,mark:null,path:null,mood:'stand',until:0,next:0,side:1,guard:0,hurt:-99,gain:-9,shed:-9,focus:0,short:-9,flee:0,had:{},hop:-9,next_:null,turn:0,wind:0,aim:null,power:1,fast:false,straight:0,nose:null,push:false,glide:null,after:null}))
+  const S=s.climb={brings:[null,null],mood:'calm',inside:[!sky,!sky],since:0,asks:false,lead:0,home,over:home,high:0,near:0,atoms:[T.start,T.start],coh:[100,100],form:[0,0],blade:[false,false],wings:[sky,sky],mode:['ground','ground'],loose:[],total:T.total,leaving:0,nextAsk:40,grace:0,hush:0,sore:{n:0,at:-9},wind:[0,0],out:false}
   const past=[];let ids=0,pull=0
   // --- places: a trail of light along the quay you start on, then the other quays, then the roofs
   const land=sky?null:groundOf(grid,{X,Y,Z}),spots=[];let nest=[[-17,70,0],[17,70,0]],walks=null
@@ -95,7 +107,7 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
     for(let t=0;t<900&&spots.length<14&&walks?.length;t++){const p=put(walks[floor(r()*walks.length)]);if(far(p))spots.push(p)}
     for(let t=0;t<4000&&spots.length<T.total;t++){const i=2+floor(r()*(X-4))+(2+floor(r()*(Z-4)))*X;if(land.roof[i]>=6){const p=mid(i,land.roof[i]);if(far(p)||t>2500)spots.push(p)}}
     for(let k=0;spots.length<T.total;k++)spots.push([cos(k)*40,12+k,sin(k)*40])
-    s.f.forEach((f,i)=>{f.x=[...nest[i]];f.home=[...nest[i]];f.face=i===0&&clear?[sin(clear.a),0,-cos(clear.a)]:unit([nest[1-i][0]-nest[i][0],0,nest[1-i][2]-nest[i][2]])})
+    s.f.forEach((f,i)=>{f.x=[...nest[i]];f.home=[...nest[i]];f.face=unit([nest[1-i][0]-nest[i][0],0,nest[1-i][2]-nest[i][2]])})
   };if(land)lays()
   const loose=x=>({id:ids++,x:[...x],v:[0,0,0],age:0,to:-1,rest:true})
   const settle=n=>{S.loose=[];for(let k=0;k<n;k++)S.loose.push(loose(sky?[0,70,0]:spots[k%spots.length]))}
@@ -122,7 +134,7 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
     else{S.atoms=[T.start,T.start];for(const f of s.f){wield(f,false);S.wings[f.i]=sky;G[f.i].fly=sky}settle(T.total-2*T.start)}
   }
   // --- calm and fight
-  function start(by,why){if(both())return;if(why!=='blow')comes(1-by,by);S.mood='fight';S.since=s.time;S.asks=false;S.leaving=0;s.f.forEach((f,i)=>{f.target=1-i;G[i].flee=0;G[i].next=s.time+1.1;G[i].path=null});say('bout',s.f[by].x,{by,to:1-by,why})}
+  function start(by,why){if(both())return;if(why!=='blow')comes(1-by,by);S.mood='fight';S.since=s.time;S.asks=false;S.leaving=0;s.f.forEach((f,i)=>{f.target=1-i;G[i].flee=0;G[i].next=s.time+.7;G[i].path=null});say('bout',s.f[by].x,{by,to:1-by,why})}
   // Called out from the other end of the sky, they step out of the light beside you, up there if you are up there.
   function comes(o,to){
     const f=s.f[to],q=s.f[o],d=sub(q.x,f.x),l=len(d);if(sky||l<T.comes||!G[to].fly&&l<T.gone||q.hold||q.heldBy.length)return
@@ -133,10 +145,12 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
     for(const f of s.f){f.target=-1;G[f.i].path=null;G[f.i].mood='stand';G[f.i].until=s.time+2;if(!steered(f.i)){fists.drop(f.i);f.act=null;f.draw=null;if(s.beams.length)s.beams=s.beams.filter(b=>b.by!==f.i||b.done);for(const w of s.wells)if(w.by===f.i)w.gone=true}}
     s.wells=s.wells.filter(w=>!w.gone);say('calm',s.f[by].x,{by,why})
   }
+  // Whoever is struck is in a fight, whatever it was: a blow, a bus out of a gravity well, the wall you drove them through. A chip that flew by accident is none.
+  const wakes=chips=>chips>0&&(S.sore=sores(S.sore,s.time,chips)).n>=T.sore
   const calm=i=>S.mood==='calm'||s.phase!=='fight'&&!steered(i)
   const cogs=cogsOf({s,T,G,S,say,steered})
   const laps=worlds.length&&!sky?lapsOf({s,G,S,R:here.R,say,cogs,steered}):null // how fast, in gears (gears.mjs)
-  const fists=handsOf({cogs,s,T,S,G,BITE,say,chip,shock,fill,armed:f=>arms?arms.armed(f):S.blade[f.i],steered})
+  const fists=handsOf({cogs,s,struck,T,S,G,BITE,say,chip,shock,fill,armed:f=>arms?arms.armed(f):S.blade[f.i],steered})
   // --- the machine, when it is only living here
   function stroll(i){
     const f=s.f[i],g=G[i],o=s.f[1-i],d=sub(o.x,f.x),far=len(d),out={...still,move:[0,0,0]},t=s.time
@@ -160,10 +174,10 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
   const armed_=f=>arms?arms.armed(f):S.blade[f.i]
   // --- the machine with its feet on the ground: it comes in, circles, throws a punch and steps back out
   function brawl(i,u){
-    const f=s.f[i],g=G[i],o=past[0]?.[1-i]??s.f[1-i],now=s.f[1-i],d=sub(o.x,f.x),flat=hypot(d[0],d[2]),n=[d[0]/max(flat,.1),0,d[2]/max(flat,.1)],side=[-n[2],0,n[0]],out={...still,move:[0,0,0]}
+    const f=s.f[i],g=G[i],o=past[0]?.[1-i]??s.f[1-i],now=s.f[1-i],d=felt(f,{x:o.x,bulk:now.bulk}),flat=hypot(d[0],d[2]),n=[d[0]/max(flat,.1),0,d[2]/max(flat,.1)],side=[-n[2],0,n[0]],out={...still,move:[0,0,0]}
     if(f.hold||f.heldBy.length||f.seam)return u
     const K=rival.keen(g.gave,g.took,mild_(s,i)) // how much it wants it now
-    if(now.down>0||s.time<S.since+1.1){out.move=flat<9?n.map((v,k)=>-v*.4+side[k]*g.side*.5):[0,0,0];g.next=max(g.next,s.time+.55);return out} // it lets you get up
+    if(now.down>0||s.time<S.since+.7){out.move=flat<9?n.map((v,k)=>-v*.4+side[k]*g.side*.5):[0,0,0];g.next=max(g.next,s.time+.55);return out} // it lets you get up
     if(s.time<g.guard){out.guard=true;return out}
     const q=f.fist,theirs=now.fist
     if(q.reel>0||q.move){g.plan=q.reel>0?0:g.plan;if(q.hit&&g.plan>0&&!q.next){g.plan--;out.stroke=g.up&&!g.plan?cuts[2]:cuts[0];g.next=s.time+rival.rest(K,r())}if(q.reel>0)g.next=min(g.next,s.time+q.reel+rival.answer(K));return out}
@@ -178,7 +192,7 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
   // The jobs of a controller become what the hands and feet already know. A press counts once, and early ones are kept for a moment.
   function does(f,w){
     const j=w.jobs,g=G[f.i],had=g.had,press=k=>j[k]&&!had[k],m=[...w.move],air=g.fly||!g.on&&s.time-g.left>.14,o=s.f[1-f.i];let x={...w,move:m,boost:w.boost||j.boost||j.run&&!air},want=null
-    if(j.rise){m[1]=1;x.lifts=true}else if(j.drop)m[1]=-1;if(g.swim){g.sinks=j.dodge?(g.sinks??0)+STEP:0;const calm=!both();if(j.drop||j.dodge&&(calm||g.sinks>.18))m[1]=-1;else if(j.jump)m[1]=1;if(calm&&j.dodge)x={...x,jobs:{...j,dodge:false}}}else g.sinks=0
+    if(j.rise||j.jump&&g.fly&&!g.swim){m[1]=1;x.lifts=true;if(!x.tips)x.tips=1}else if(j.jump&&!g.fly&&!g.on&&!g.swim&&f.v[1]<-2)m[1]=1;else if(j.drop)m[1]=-1;if(g.swim){g.sinks=j.dodge?(g.sinks??0)+STEP:0;const calm=!both();if(j.drop||j.dodge&&(calm||g.sinks>.18))m[1]=-1;else if(j.jump||j.rise)m[1]=1;if(calm&&j.dodge)x={...x,jobs:{...j,dodge:false}}}else g.sinks=0
     if(press('jump'))g.hop=s.time
     if(press('quick'))want='quick';if(press('heavy'))want='heavy'
     if(want){g.next_={what:want,at:s.time};g.wind=0}
@@ -199,7 +213,7 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
     past.push(s.f.map(f=>({x:f.x,v:f.v})));if(past.length>24)past.shift()
     const p=person();if(p>=0)S.lead=p
     s.f.forEach((f,i)=>{
-      let w=u[i];const g=G[i],o=s.f[1-i],mine=steered(i),far=len(sub(o.x,f.x));if(w.jobs)w=does(f,w)
+      let w=u[i];const g=G[i],o=s.f[1-i],mine=steered(i),far=len(felt(f,o));if(w.jobs)w=does(f,w)
       if(s.flown[i]){
         if(w.full!==null&&w.full!==undefined)full(w.full)
         if(w.dare&&s.phase==='fight'){if(!both())start(i,S.asks?'yes':'dare')}
@@ -221,6 +235,21 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
           if(o.down>0&&w.stroke)w={...w,stroke:null}
         }
       }
+      if(mine){
+        const askedUp=!!(w.jobs?.jump||w.jobs?.rise||w.lifts||w.move[1]>.35||f.last?.askedUp)
+        if(askedUp){
+          const roofed=!sky&&g.inside!==false&&f.x[1]<Y*CELL-2&&f.v[1]<2.5&&(solid([f.x[0],f.x[1]+2.2,f.x[2]])||solid([f.x[0],f.x[1]+3,f.x[2]]))
+          const code=upDecision({drained:!!(f.last&&(f.last.phase==='empty'||f.last.phase==='hush'||f.last.phase==='sends')),held:f.heldBy.length>0,down:f.down>0||f.out,frozen:!!f.upFrozen,roof:roofed,fly:g.fly,boost:!!w.boost,swim:!!g.swim,on:!!g.on,moving:hypot(w.move[0],w.move[2])>.25})
+          if(code===5)g.roofHold=(g.roofHold??0)+STEP;else g.roofHold=0
+          if(code>=1&&code<=5&&(code!==5||g.roofHold>=.12)){
+            if(s.time-(g.upStopAt??-9)>=2.2||g.upStopWhy!==code){
+              g.upStopAt=s.time;g.upStopWhy=code
+              const who=code===2&&f.heldBy[0]>=0?s.f[f.heldBy[0]]?.name:undefined
+              say('up-stop',f.x,{by:i,why:UP_STOP_WHY[code],...(who?{who}:null)})
+            }
+          }
+        }else g.roofHold=0
+      }
       if(w.power&&!can(w.power,S.atoms[i])){if(mine&&s.time-g.short>1.2){g.short=s.time;say('short',f.x,{by:i,what:w.power,needs:needs[w.power],has:S.atoms[i]})}w={...w,power:null}}
       u[i]=fists.read(f,cogs.read(f,w))
     })
@@ -229,18 +258,21 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
   const heights=x=>worlds.map(w=>len(sub(x,w.at))-w.R)
   const over=worlds.length&&!sky?layersOf({s,G,S,here,say,gone:f=>worlds[home].R<here.R/2&&!onTop(s.broken?.[home],sub(f.x,worlds[home].at),false),edge:f=>worlds[home].R<here.R/2?overEdge(s.broken?.[home],here.R,f.x):null}):null,real=f=>over?over.real(f):f.x // where a body really is among the worlds
   const thin=f=>sky||!worlds.length?1:1+max(0,min(...heights(real(f)))-150)/T.thin
-  const pull_=over?pullOf({s,G,S,T,worlds,home,say,real,steered,velocity}):null // what a world does to whoever leaves its air, passes it by, or falls (pull.mjs)
+  const pull_=over?pullOf({s,G,S,T,worlds:[...worlds,...others(here.top)],home,say,real,steered,velocity}):null // what a world does to whoever leaves its air, passes it by, or falls (pull.mjs)
+  const tips_=sky?null:divesOf({s,G,S,T,say,steered,walk:f=>T.cruise*quick(f)*min(4,1+(thin(f)-1)*.35),place:pull_?f=>pull_.place(f):null,g:heavy_})
   // How fast you want to go, before a blow or a hold has its say. Only your own hands and how high you are decide.
   function pace(f,u,want){
-    const n=S.atoms[f.i],g=G[f.i],m=u.move,ml=len(m);if(sky)return g.base=want;const goes=legs?.goes(f,u,want);if(goes)return g.base=goes
+    const n=S.atoms[f.i],g=G[f.i],m=u.move,ml=len(m);g.after=null;if(sky)return g.base=want;const goes=legs?.goes(f,u,want);if(goes){g.after=-1;return g.base=goes}
     // Straight on in a boost, and faster: after two seconds as much again. Nose down, faster still. A turn starts it over.
-    if(u.boost&&ml>.3){const w=unit(m),a=g.nose??w;g.straight=dot(w,a)>.93?g.straight+STEP:max(0,g.straight-6*STEP);g.nose=unit(add(a,w,.03))}else{g.straight=max(0,g.straight-3*STEP);g.nose=null}
-    const long=1+T.longer*ease((g.straight-.7)/(T.long-.7)),more=(pull_?pull_.thin(f,m,thin(f)):thin(f))*(1+T.dive*max(0,-m[1])),geared=cogs.air(f,more,ml),k=(u.boost?(geared===null?min(T.fast,T.boost(n)*long*more):geared/max(ml,.05))/BOOST:T.cruise/CRUISE*min(4,1+(thin(f)-1)*.35))*(steered(f.i)||s.lift?1:T.chase),v=want.map(v=>v*k)
+    if(u.boost&&ml>.3){const w=unit(m),a=g.nose??w,lifting=!!(u.lifts||m[1]>.35),ok=dot(w,a)>(lifting?.6:.93);g.straight=ok?g.straight+STEP:max(0,g.straight-(lifting?2:6)*STEP);g.nose=unit(add(a,w,.03))}else{g.straight=max(0,g.straight-3*STEP);g.nose=null}
+    const long=1+T.longer*ease((g.straight-.7)/(T.long-.7)),airThin=pull_?pull_.thin(f,m,thin(f)):thin(f),more=airThin*(1+T.dive*max(0,-m[1])),geared=cogs.air(f,more,ml),k=(u.boost?(geared===null?min(T.fast,T.boost(n)*long*more)*quick(f):geared/max(ml,.05))/BOOST:T.cruise*quick(f)/CRUISE*min(4,1+(airThin-1)*.35))*(steered(f.i)||s.lift?1:T.chase),v=want.map(v=>v*k)
+    if(u.boost&&geared>0)g.after=cogs.aims(f)*len(v)/geared // the way there is what you get step by step, and this is where it goes
     if(u.boost||ml<.05)return g.base=v
-    const l=len(v),keep=len(f.v)*exp(-STEP*2.4/T.let);return g.base=keep>l?v.map(x=>x*keep/max(l,1e-9)):v // let go of a boost and you slow down, you do not stop
+    const l=len(v),keep=len(f.v)*exp(-STEP*2.4/T.let);if(keep>l)g.after=l;return g.base=keep>l?v.map(x=>x*keep/max(l,1e-9)):v // let go of a boost and you slow down, you do not stop
   }
   function steer(f,o,u,want,pull_,dt){
-    const g=G[f.i],q=f.act,m=u.move,ml=len(m),d=sub(o.x,f.x),far=len(d),n=S.atoms[f.i],sp_=len(f.v),held=grip(S.mood==='fight',far),own=ml<.05&&!u.boost?rest(sp_,held,max(T.hold,sp_*T.still)):cogs.bends(f,max(u.boost?T.push:way(held,T.hold),sp_*T.swerve)),off=ml>.2&&dot(m,d)<-.25*ml*far;g.lunge=null
+    const tip=tips_?.drive(f,u,STEP);if(tip)return tip
+    const g=G[f.i],q=f.act,m=u.move,ml=len(m),d=between(f,o),far=len(d),n=S.atoms[f.i],sp_=len(f.v),held=grip(S.mood==='fight',far),own=ml<.05&&!u.boost?rest(sp_,held,max(T.hold,sp_*T.still)):cogs.bends(f,max(u.boost?T.push:way(held,T.hold),sp_*T.swerve)),off=ml>.2&&dot(m,d)<-.25*ml*far;g.lunge=null
     const by=fists.drive(f,u);if(by&&(g.fly||sky)){return {want:by.v.map((v,k)=>v??f.v[k]),pull:2600}}
     if(f.step){ // a step goes to the one you fight only while you steer that way. Else it goes where you steer
       if(g.step!==f.step){g.step=f.step;g.keep=[...f.v];g.sent=o.i<0||ml>.2&&dot(m,d)<.6*ml*far;if(g.sent)f.step.to=add(f.x,ml>.2?unit(m):f.face,70)}
@@ -254,25 +286,35 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
       if(o.i>=0&&far<T.help(n)&&age<T.helped&&!off){const thrown=o.down>0||o.fist.reel>0,ov=len(o.v),w_=unit(d),v=add(w_.map(v=>v*max(min(70+24*n,36+far*7),(q_=>q_>220?q_:0)(dot(f.v,w_)))),o.v,thrown?0:min(.65,T.carry/max(ov,1)));g.lunge=v;return {want:v,pull:2600}}
       return {want:g.base,pull:own}
     }
-    if(q.kind==='grab'&&q.live&&far<40&&!off)g.lunge=want.map(v=>v*min(1,60/max(len(want),1)))
+    if(q.kind==='grab'&&q.live&&far<230&&!off){const theirs=len(o.v);g.lunge=want.map(v=>v*min(1,((far<40?60:300)+(theirs>20?theirs:0))/max(len(want),1)));if(far>=40||d[1]>2.5||theirs>20)q.carried=true;g.lunge.hand=q.carried===true} // from the ground too, an open hand carries you all the way to them, up as well as along
     if(off)return {want:g.base,pull:own} // whatever the hands are doing, steering away is steering away
     return {want,pull:pull_}
   }
+  // What somebody who flies does with that in one step (smooth.mjs). Whatever is quicker than flying goes past it. gain: how much harder they push than on their first flight. share: a push is a force, so it moves a light body more and a heavy one less. yours: 0 where a world has them, 1 where their way is their own. n: up, where up and to the side are two pushes.
+  function glides(f,w,dt,gain,share,yours=1,n=null){
+    const g=G[f.i],kin=f.fist,own=w.pull*share;if(sky||s.lift||!g.fly||g.after===-1||w.pull>=2600||f.act||f.step||f.knock||f.down>0||f.heldBy.length||f.grip?.piece||kin.dodge||kin.reel>0||!(dt>0)){g.glide=null;return w}
+    const l=len(w.want),v=len(f.v),going=g.after!==null&&l>1e-6&&Math.abs(l-len(g.base))<1e-6*l,want=going?w.want.map(x=>x*g.after/l):w.want
+    const heavy=v=>v*laws.weight(min(C*.99,v)),rate=going?Math.abs(heavy(l)-heavy(v))/STEP:own,more=w.pull<=760?gain(sub(want,f.v).map((x,k,a)=>x/max(len(a),1e-9)*own)):1,all=own*more
+    const r=smooth({was:g.glide,v:f.v,want,own:all,up:going&&l>v?min(all,rate):all,down:going&&l<v?min(all,rate):all,dt,tick:s.tick,yours,asks:w.want,n});g.glide=r.keep
+    return {want:r.want,pull:max(w.pull,r.push*1.001/more/share),flies:w.pull<=760?w.pull:0}
+  }
+  const fade=(f,v,own,dt,steers,share)=>{const r=fades({was:G[f.i].glide,v:f.v,want:v,dt,tick:s.tick,steers});G[f.i].glide=r?r.keep:null;return r&&{want:r.want,pull:max(own,r.push*1.001/share),flies:own<=760?own:0}}
   // Which way a body looks: at the one it fights when that is near, else where it is going.
   function look(f,u,d){
     const g=G[f.i],far=len(d),v=hypot(f.v[0],f.v[2]),blow=fists.way(f),low=!g.fly&&!sky;if(blow)return blow
     if(f.fist.reel>0)return f.fist.reelWay.map(v=>-v) // they look at whoever hit them
-    // Only a blow, a guard and somebody right in front of you turn you to them. Everything else is your own way.
-    if((f.guard>=0&&far<20||f.target>=0&&(f.act||far<(low?9:34)&&(!low||v<9)))&&dot(u.move,d)>-.5*far)return low?[d[0],0,d[2]]:undefined
+    // Only a blow, a guard, a lock and somebody right in front of you turn you to them. Everything else is your own way (ahead.mjs).
+    const eye=locked(f,u,s.f,low);if(eye)return eye
+    if(turnsTo({f,move:u.move,d,far,low,v}))return low?[d[0],0,d[2]]:undefined
     if(!g.fly&&!sky){if(v>2.5)return toward(f.face,[f.v[0],0,f.v[2]]);const h=hypot(f.face[0],f.face[2]);return h>.1?[f.face[0],0,f.face[2]]:[1,0,0]}
     const m=u.move;if(len(m)>.12)return hypot(m[0],m[2])>.12?toward(f.face,[m[0],m[1]*.4,m[2]]):[f.face[0],0,f.face[2]];return [f.face[0],f.face[1]*.9,f.face[2]]
   }
   // --- on the ground
   const R2=here?here.R:6000,sea=()=>1.5 // inside a world the sea is level under you, wherever you go: the world curves away round YOU (layers.mjs)
   // The floor under somebody: how high they would stand, and whether it is water.
-  function under(x,deep=2){
+  function under(x,deep=2,own=1){
     const out=hypot(x[0],x[2]);if(out>150)return {y:sea(out),wet:true}
-    let y=1.5,wet=true;const top=cy(x[1]-1.2),X0=cx(x[0]-.8),X1=cx(x[0]+.8),Z0=cz(x[2]-.8),Z1=cz(x[2]+.8)
+    let y=1.5,wet=true;const top=cy(x[1]-1.2),sole=.8*own,X0=cx(x[0]-sole),X1=cx(x[0]+sole),Z0=cz(x[2]-sole),Z1=cz(x[2]+sole)
     for(let a=X0;a<=X1;a++)for(let c=Z0;c<=Z1;c++)for(let h=top;h>=max(0,top-deep);h--)if(grid.get(a,h,c)){const q=(h+1)*CELL+T.stand;if(q>y&&q<x[1]+.9){y=q;wet=false}break}
     return {y,wet}
   }
@@ -280,40 +322,48 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
   function fall(f){const g=G[f.i];g.fly=false;g.on=false;g.hop=-9;S.mode[f.i]='ground'}
   function rise(f,first){const g=G[f.i];g.fly=true;g.on=false;g.wall=0;g.rose=s.time;S.wings[f.i]=true;S.mode[f.i]='air';f.onFoot=f.afoot=false;say('takeoff',f.x,{by:f.i,first:!!first,speed:len(f.v)})}
   const legs=sky||!dig||opt.answers===false?null:legsOf({s,S,G,T,CELL,X,Z,grid,dig,say,rise,steered,velocity,STEP})
-  function feet(f,u,dt){
+  const lifted=(f,t,ask)=>{if(!t)return ask();f.x[1]+=t;const a=ask();f.x[1]-=t;return a}
+  function feet(f,u,dt){const t=tall(f);if(!t)return feet_(f,u,dt,0,0);f.x=[f.x[0],f.x[1]-t,f.x[2]];const a=feet_(f,u,dt,t,SIZES.wide*(sizeOf(f)-1));f.x=[f.x[0],f.x[1]+t,f.x[2]];return a}
+  function feet_(f,u,dt,taller,wider){
     const g=G[f.i];if(sky||f.step)return false
     if(g.inside===false&&!(f.down>0)){if(!g.fly){if(swim)swim.clear(f);rise(f)}f.pin=0;f.onFoot=false;g.low=0;g.on=false;g.wet=false;g.sunk=false;return false} // out in the open there is no ground and no sea: you fly
     if(g.fly&&!S.wings[f.i]&&!s.lift)fall(f) // the ride put you down
     f.pin=0;const i=f.i,n=S.atoms[i],m=u.move,up=m[1]>.35,hop=s.time-g.hop<T.early,press=up&&!g.up||hop,sped=u.boost&&!g.fast;g.up=up;g.fast=u.boost;g.upFor=up?g.upFor+dt:0
-    const st=under(f.x,g.fly?4:2),by=fists.drive(f,u);if(swim&&g.fly){if(g.swim||f.swim)swim.clear(f);if(steered(i)&&f.sea?.wet>.6&&!u.boost&&len(f.v)<40)fall(f)}
+    const st=under(f.x,g.fly?4:2,sizeOf(f)),by=lifted(f,taller,()=>fists.drive(f,u));if(swim&&g.fly){if(g.swim||f.swim)swim.clear(f);if(steered(i)&&f.sea?.wet>.6&&!u.boost&&len(f.v)<40)fall(f)}
     if(swim&&!g.fly){g.sunk=false
       if(st.wet&&hypot(f.x[0],f.x[2])<=150&&rock(f.x[0],f.x[2]))st.wet=false // a broken quay is a place to stand
       if(swim.step(f,u,dt,st,by))return true
-    }else if(f.sea&&st.wet&&hypot(f.x[0],f.x[2])<=150){const deep=1.5-f.x[1],on_=hypot(f.v[0],f.v[2]);if(f.v[1]<-16&&deep>-3&&(on_<T.skim*.9||-f.v[1]>on_)||deep>2.5)g.sunk=true;else if(deep<.6&&f.v[1]>-6)g.sunk=false;if(g.sunk){f.onFoot=false;g.on=false;return false}}else g.sunk=false;if(!swim&&st.wet&&hypot(f.v[0],f.v[2])>=T.skim*.9)st.y+=T.wade // quick feet stay on top of it
+    }else if(f.sea&&st.wet){const deep=1.5-f.x[1],on_=hypot(f.v[0],f.v[2]);if(f.v[1]<-16&&deep>-3&&(on_<T.skim*.9||-f.v[1]>on_)||deep>2.5)g.sunk=true;else if(deep<.6&&f.v[1]>-6)g.sunk=false;if(g.sunk){f.onFoot=false;g.on=false;return false}}else g.sunk=false;if(!swim&&st.wet&&hypot(f.v[0],f.v[2])>=T.skim*.9)st.y+=T.wade // quick feet stay on top of it
     let gap=f.x[1]-st.y;if(g.fly&&legs?.meets(f,u,dt,{gap,wet:st.wet,floor:st.y,busy:!!by||busyIn(f,u)})){fall(f);g.drop=-f.v[1];f.x[1]=st.y;gap=0}
-    if(g.fly&&hop){g.hop=-9;f.p=body({mass:f.mass,v:[f.v[0],max(f.v[1],0)+T.hopUp,f.v[2]]}).p;say('leap',f.x,{by:i,speed:T.hopUp,air:true})} // a jump up here is a push up
+    if(g.fly&&hop){
+      g.hop=-9
+      const v=[f.v[0],max(f.v[1],0)+T.hopUp,f.v[2]]
+      // Keep the usual jump. At light's edge add the push to momentum instead of asking for an impossible speed.
+      f.p=len(v)<C?body({mass:f.mass,v}).p:[f.p[0],max(f.p[1],0)+T.hopUp*f.mass,f.p[2]]
+      say('leap',f.x,{by:i,speed:T.hopUp,air:true})
+    }
     if(g.fly){ // you come down by flying down
-      f.onFoot=f.afoot=false;const o=f.target>=0?s.f[f.target]:s.f[1-i],waits=letsDown({gap,wet:st.wet||abs(st.y-sea(hypot(f.x[0],f.x[2])))<=.1,up:m[1],rising:f.v[1],boost:u.boost,flat:hypot(f.v[0],f.v[2]),since:s.time-(g.rose??-9),busy:busyIn(f,u),limp:f.down>0||!!s.lift||gap>=.35&&!steered(i),fight:S.mood==='fight',above:o?o.x[1]-f.x[1]:0,near:!!o&&len(sub(o.x,f.x))<90})
-      g.low=waits===null?0:(g.low??0)+dt;if(gap<.35&&m[1]<-.3||waits!==null&&g.low>waits){fall(f);g.drop=max(0,-f.v[1])}else return false
+      f.onFoot=f.afoot=false;const o=f.target>=0?s.f[f.target]:s.f[1-i],waits=letsDown({gap,wet:st.wet||abs(st.y-sea(hypot(f.x[0],f.x[2])))<=.1,up:m[1],rising:f.v[1],boost:u.boost,flat:hypot(f.v[0],f.v[2]),since:s.time-(g.rose??-9),busy:busyIn(f,u),limp:f.down>0||!!s.lift||gap>=.35&&!steered(i),fight:S.mood==='fight',above:o?o.x[1]-tall(o)-f.x[1]:0,near:!!o&&len(sub(o.x,f.x))<90})
+      g.low=waits===null?0:(g.low??0)+dt;if(gap<.35&&(m[1]<-.3||g.pull?.dive)||waits!==null&&g.low>waits){fall(f);g.drop=max(0,-f.v[1])}else return false
     }
     let [vx,vy,vz]=f.v,sp=hypot(vx,vz),ml=hypot(m[0],m[2]);const was=g.on,on=gap<.24&&vy<4&&!(g.wall>0);g.on=on;g.wet=st.wet
-    const push=legs?.step(f,u,dt,{was,on,gap,wet:st.wet,floor:st.y,up,press,hop,sped,ml,sp,by});if(push===true)return true;if(push){[vx,vy,vz]=push;sp=hypot(vx,vz)}
+    const push=legs?.step(f,u,dt,{was,on,gap,wet:st.wet,floor:st.y,up,press,hop,sped,ml,sp,by});if(push===true)return true;const goes=push==='hop';if(push&&!goes){[vx,vy,vz]=push;sp=hypot(vx,vz)}
     if(on&&!was){if(g.drop>9)say('touch',f.x,{by:i,speed:g.drop,wet:st.wet});g.drop=0}
     if(on){g.left=s.time;if(vy<=0)g.push=false}else g.drop=max(g.drop,-vy)
     const swims=!swim&&st.wet&&gap<.6&&sp<T.skim&&!(u.boost&&ml>.1&&sp>T.skim*.6)
-    if(press&&(on||s.time-g.left<T.late)&&f.down<=0&&!(by&&!f.fist.hit)){g.hop=-9;vy=T.jump(n)*(swims?.75:1);g.on=false;g.left=-9;g.leapt=s.time;say('leap',f.x,{by:i,speed:vy,wet:st.wet})}
+    if((press||goes)&&(on||s.time-g.left<T.late)&&f.down<=0&&!(by&&!f.fist.hit)){g.hop=-9;vy=T.jump(n)*(swims?.75:1);g.on=false;g.left=-9;g.leapt=s.time;say('leap',f.x,{by:i,speed:vy,wet:st.wet})}
     // Off your feet and into the air for good: hold up, press jump again in the air, or push off with a boost. Whatever speed you had comes along.
     else if(S.wings[i]&&f.down<=0&&(up&&(g.upFor>.2||press&&!on||u.lifts&&!on)||!on&&(hop&&s.time-(g.leapt??-9)>.12||sped&&ml>.3))){g.hop=-9;rise(f);f.p=body({mass:f.mass,v:[vx,max(vy,10),vz]}).p;return true}
     const to=ml>.05?[m[0]/ml,m[2]/ml]:null,dir=sp>.6?[vx/sp,vz/sp]:to??[f.face[0],f.face[2]]
     if(by){const k=1-exp(-dt*by.k);vx+=(by.v[0]-vx)*k;vz+=(by.v[2]-vz)*k;if(by.v[1]!==null){vy+=(by.v[1]-vy)*k;if(vy>2)g.on=false};sp=hypot(vx,vz)}
-    else if(g.lunge){const l=hypot(g.lunge[0],g.lunge[2]),k=1-exp(-dt*(on?13:9));vx+=(g.lunge[0]-vx)*k;vz+=(g.lunge[2]-vz)*k;if(on&&g.lunge[1]>4&&l<60)vy=min(15,g.lunge[1]*.4);sp=hypot(vx,vz)}
+    else if(g.lunge){const l=hypot(g.lunge[0],g.lunge[2]),k=1-exp(-dt*(g.lunge.hand?24:on?13:9));vx+=(g.lunge[0]-vx)*k;vz+=(g.lunge[2]-vz)*k;if(g.lunge.hand&&g.lunge[1]>0)vy+=(g.lunge[1]-vy)*k;else if(on&&g.lunge[1]>4&&l<60)vy=min(15,g.lunge[1]*.4);sp=hypot(vx,vz)}
     else if(on&&vy<4){
-      const least=T.brake(n)+sp*T.bite,top=ml*(swims?(u.boost?14:9)+n*.6:(u.boost?cogs.top(f)??T.run(n):T.jog(n))*(steered(i)?1:T.chase))*fists.slows(f),grab=st.wet?.6:1
+      const least=(T.brake(n)+sp*T.bite)*nimble(f),top=ml*(swims?(u.boost?14:9)+n*.6:(u.boost?cogs.top(f)??T.run(n)*quick(f):T.jog(n)*quick(f))*(steered(i)?1:T.chase))*fists.slows(f),grab=st.wet?.6:1
       if(to){
         const a=atan2(dir[0]*to[1]-dir[1]*to[0],dir[0]*to[0]+dir[1]*to[1]);let h=atan2(dir[1],dir[0])
         if(sp<4||swims)h=atan2(to[1],to[0]);else if(abs(a)>1.9&&sp>16){if(s.time-g.skid>.5)say('skid',f.x,{by:i,speed:sp});g.skid=s.time;sp=max(0,sp-least*2.2*grab*dt)}
-        else{const w=(cogs.turn(f,sp)??min(T.turn,T.grip(n)*grab/max(sp,3)))*dt;h+=sign(a)*min(abs(a),w);if(abs(a)>.5&&sp>26&&s.time-g.skid>.35){g.skid=s.time;say('skid',f.x,{by:i,speed:sp*.6})}}
-        if(!(abs(a)>1.9&&sp>16)||sp<4){const goal=top*max(.6,cos(a));if(sp<T.first&&goal>T.first&&!swims)sp=min(goal,max(sp,sp+T.accel(n)*3*dt));sp+=max(-(sp>top*1.15&&u.boost?6+sp*T.coast:least)*grab*dt,min((cogs.push(f,sp)??T.accel(n)*grab*(1-.5*min(1,sp/max(top,1))))*dt,goal-sp))}
+        else{const w=(cogs.turn(f,sp)??min(T.turn,T.grip(n)*grab/max(sp,3))*nimble(f))*dt;h+=sign(a)*min(abs(a),w);if(abs(a)>.5&&sp>26&&s.time-g.skid>.35){g.skid=s.time;say('skid',f.x,{by:i,speed:sp*.6})}}
+        if(!(abs(a)>1.9&&sp>16)||sp<4){const goal=top*max(.6,cos(a));if(sp<T.first&&goal>T.first&&!swims)sp=min(goal,max(sp,sp+T.accel(n)*3*nimble(f)*dt));sp+=max(-(sp>top*1.15&&u.boost?6+sp*T.coast:least)*grab*dt,min((cogs.push(f,sp)??T.accel(n)*nimble(f)*grab*(1-.5*min(1,sp/max(top,1))))*dt,goal-sp))}
         vx=cos(h)*sp;vz=sin(h)*sp
       }else{const k=max(0,sp-(fists.ground(f)?T.slides:least*cogs.roll(f,sp))*grab*dt)/max(sp,1e-9);vx*=k;vz*=k;sp*=k}
     }else{ // in the air on your own legs: a little say, and a glide while you hold up. A boost pushes you on, once
@@ -321,12 +371,12 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
       const glide=(up||g.push&&u.boost)&&vy<0,a=(glide?26:15)*dt,keep=max(sp,glide?16+2*n:9+n);if(to){vx+=to[0]*a;vz+=to[1]*a;const l=hypot(vx,vz);if(l>keep){vx*=keep/l;vz*=keep/l}}sp=hypot(vx,vz)
     }
     // up a wall, if you came at it fast enough
-    const ahead=(far,h)=>to&&solid([f.x[0]+to[0]*far,f.x[1]+h,f.x[2]+to[1]*far])
+    const ahead=(far_,h)=>{if(!to)return to;const far=far_+wider;return solid([f.x[0]+to[0]*far,f.x[1]+h,f.x[2]+to[1]*far])}
     if(g.wall>0){
       if(to&&(ahead(2.6,-1)||ahead(2.6,.6))&&g.wall>3){g.wall-=T.fall*.7*dt;vy=g.wall;vx=to[0]*4;vz=to[1]*4}
       else{const go=to?max(14,g.came*.5):0;g.wall=0;vy=min(max(vy,7),11);if(to){vx=to[0]*go;vz=to[1]*go}}
     }else if(on&&to&&sp>2){
-      const look=1.7+sp*.27,top=cogs.goes(f)&&sp>20?3:min(3,1+floor(n/3));let h=0;const x=f.x[0]+to[0]*look,z=f.x[2]+to[1]*look,low=cy(f.x[1]-1.2);while(h<=top&&grid.get(cx(x),low+h,cz(z)))h++
+      const look=1.7+sp*.27+wider,top=cogs.goes(f)&&sp>20?3:min(3,1+floor(n/3));let h=0;const x=f.x[0]+to[0]*look,z=f.x[2]+to[1]*look,low=cy(f.x[1]-1.2);while(h<=top&&grid.get(cx(x),low+h,cz(z)))h++
       if(h&&h<=top&&!grid.get(cx(x),low+h+1,cz(z))){vy=sqrt(2*T.fall*(h*CELL+.7-(gap<0?gap:0)));g.on=false} // over a kerb without a word
     }
     if(!on&&!(g.wall>0)&&to&&vy<5&&sp>12&&cogs.goes(f)){const soon=1.7+sp*.13;if(ahead(soon,-1.4)&&!ahead(soon,2.8)&&!ahead(soon*.5,2.8)){let lip=-1.4;while(lip<2&&ahead(soon,lip+.5))lip+=.5;const t=max(.08,(soon-1)/sp);vy=max(vy,min(20,(lip+3+T.fall*.5*t*t)/t))}}
@@ -336,8 +386,8 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
     if(g.on&&vy<4)vy=st.wet&&swims?max(vy,(st.y-f.x[1])*4):max(-6,min(4,-gap*(gap<0?9:22)))-(st.wet&&!g.inside&&hypot(f.x[0],f.x[2])>150?(vx*f.x[0]+vz*f.x[2])/sqrt(max(1,R2*R2-Math.pow(f.x[0],2)-Math.pow(f.x[2],2))):0)
     else if(!(g.wall>0)&&!(by&&by.v[1]!==null)){vy=max(-75,vy-T.fall*dt);if((up||g.push&&u.boost)&&vy<-T.sink&&!on)vy+=(-T.sink-vy)*(1-exp(-dt*6))}
     f.p=body({mass:f.mass,v:[vx,vy,vz]}).p
-    f.onFoot=g.on&&!swims;f.stride??={distance:0};f.stride={distance:f.stride.distance+dt*(sp<.4?0:11*Math.tanh(sp/11))};f.gliding=!g.on&&up&&vy<0;f.afoot=!g.on&&!swims&&!(g.wall>0);f.wades=!!st.wet
-    if(f.onFoot&&sp>6&&f.stride.distance-g.foot>2.83){g.foot=f.stride.distance;say('foot',[f.x[0],st.y-1.4,f.x[2]],{by:i,speed:sp,wet:st.wet})}
+    f.onFoot=g.on&&!swims;f.stride??={distance:0};f.stride={distance:f.stride.distance+dt*(sp<.4?0:11*Math.tanh(sp/11))/sizeOf(f)};f.gliding=!g.on&&up&&vy<0;f.afoot=!g.on&&!swims&&!(g.wall>0);f.wades=!!st.wet
+    if(f.onFoot&&sp>6&&f.stride.distance-g.foot>2.83){g.foot=f.stride.distance;say('foot',[f.x[0],st.y-1.4,f.x[2]],{by:i,speed:sp,wet:st.wet,...(taller?{size:sizeOf(f),shake:shiver(f,sp)}:null)})}
     if(!S.wings[i]&&can('wings',n)&&((g.on||s.time-g.left<.4)&&sp>=T.lift&&u.boost||!g.on&&(g.upFor>.5||g.push&&u.boost)&&sp>=T.leap)){S.wings[i]=true;f.v=velocity(f);rise(f,true);f.p=body({mass:f.mass,v:[vx,17,vz]}).p}
     return true
   }
@@ -345,13 +395,14 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
   function beyond(f){
     if(sky||!worlds.length)return false
     const out=hypot(f.x[0],f.x[2]);const open=G[f.i].inside===false;if(!open&&out<=150&&f.x[1]>-90)return false
-    if(!open){const y=sea(out)-(swim?.low(f)??0);if(f.x[1]<y){if(f.v[1]<-25)say('splash',f.x,{by:f.i,speed:len(f.v)});f.x=[f.x[0],y,f.x[2]];if(f.p[1]<0)f.p=[f.p[0],0,f.p[2]]}}
-    else for(const w of worlds){const d=sub(f.x,w.at),l=len(d),R_=w.R+1.5-(swim?.low(f)??0);if(l<R_){const n=d.map(v=>v/l),k=dot(f.p,n);if(dot(f.v,n)<-25)say('splash',f.x,{by:f.i,speed:len(f.v)});f.x=add(w.at,n,R_);if(k<0)f.p=add(f.p,n,-k)}}
+    // On the level sheet the same water takes a body on either side of the quays.
+    if(!open&&!swim){const y=sea(out)+tall(f);if(f.x[1]<y){if(f.downed?.part===1)f.downed.rest=s.tick;if(f.v[1]<-25)say('splash',f.x,{by:f.i,speed:len(f.v)});f.x=[f.x[0],y,f.x[2]];if(f.p[1]<0)f.p=[f.p[0],0,f.p[2]]}}
+    if(open)for(const w of worlds){const d=sub(f.x,w.at),l=len(d),R_=w.R+1.5-(swim?.low(f)??0)+tall(f);if(l<R_){const n=d.map(v=>v/l),k=dot(f.p,n);if(dot(f.v,n)<-25)say('splash',f.x,{by:f.i,speed:len(f.v)});f.x=add(w.at,n,R_);if(k<0)f.p=add(f.p,n,-k)}}
     if(!G[f.i].fly&&out>T.legs&&!(S.way?.[f.i]>0)){const n=[f.x[0]/out,f.x[2]/out],v=f.p[0]*n[0]+f.p[2]*n[1],k=max(0,v)*(1-exp(-(out-T.legs)*.004*STEP));f.p=[f.p[0]-n[0]*k,f.p[1],f.p[2]-n[1]*k]} // so far from any land legs tire. Nothing pulls you back, and wings know no far
-    f.v=velocity(f);return true
+    f.v=velocity(f);return open||!swim
   }
   // --- after everybody has moved
-  function step(dt){
+  function step(dt,along){
     fists.step(dt);legs?.after(dt)
     for(const f of s.f){const g=G[f.i],q=f.act;S.wind[f.i]=max(g.wind,f.fist.wind)/fists.HANDS.wind;if(!steered(f.i))continue // a blow that finds nobody is over soon, and so is what comes after it
       if(q?.kind==='strike'&&q.live&&(f.target<0||len(sub(s.f[1-f.i].x,f.x))>34))q.until=min(q.until,q.ready+.22);if(f.fist.missed)f.fist.missed=false}
@@ -362,6 +413,7 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
       if(e.type==='win'&&by>=0){sheds(1-by,3,sub(s.f[1-by].x,s.f[by].x));S.leaving=0;continue}
       if(by<0)continue
       if(e.type==='grab'&&e.to===1-by&&s.flown[by])start(by,'blow')
+      if(S.mood==='calm'&&s.phase==='fight'&&e.to===1-by&&s.flown[by]&&s.time>=S.hush&&(e.type==='knockout'||wakes(e.chips)))start(by,'blow')
       if(!landed.includes(e.type))continue
       if(e.type==='hit'){G[by].gave++;G[1-by].took++}
       G[0].hurt=G[1].hurt=s.time;if(S.mood==='calm'&&s.phase==='fight'&&e.type!=='collapse'&&s.time>=S.hush)start(by,'blow')
@@ -396,10 +448,15 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
     const p=S.lead,o=1-p;if(!steered(o)&&s.phase==='fight'&&s.time>pull){const n=S.atoms[p]-S.atoms[o];if(n>0){pull=s.time+(both()?.35:5);draws(o)}else if(n<-1&&!both()){pull=s.time+3;sheds(o,1,sub(s.f[p].x,s.f[o].x))}else pull=s.time+.5}
     // where in all of it the one you follow is
     const f=s.f[S.lead],q=s.f[1-S.lead],d=sub(f.x,q.x),far=len(d);S.gap=far
-    if(worlds.length){laps?.step(dt,hands_);pull_?.step(dt,hands_);over?.step();laps?.hears(s.events);const h=heights(real(f));S.near=S.over;S.out=hypot(f.x[0],f.x[2])>150||f.x[1]>260;let k=0;for(let j=1;j<h.length;j++)if(h[j]<h[k])k=j;S.over=k;S.high=h[k];S.far=h
+    if(worlds.length){
+      const from=s.f.map(g=>g.x)
+      laps?.step(dt,hands_);pull_?.step(dt,hands_,STEP);if(along)along(from)
+      for(const q of s.slabs)if(q.torn&&q.hands.length){const g=s.f[q.hands[0]],was=from[q.hands[0]];if(g&&g.x!==was)q.at=add(q.at,sub(g.x,was))} // and what hangs from a hand goes the same way
+      over?.step();laps?.hears(s.events);const h=heights(real(f));S.near=S.over;S.out=hypot(f.x[0],f.x[2])>150||f.x[1]>260;let k=0;for(let j=1;j<h.length;j++)if(h[j]<h[k])k=j;S.over=k;S.high=h[k];S.far=h
       // Law of the way: far from every world nothing holds you, and the space itself goes along with you. Everybody beside you is carried alike, so a fight out there is still a fight.
-      const w=G[S.lead].fly&&!s.seams.length?T.tide*ease((h[k]-T.deep)/4500)*openWay(h[k])*dt:0;S.tide=w/dt
-      if(w>0){const by=f.v.map(v=>v*w);for(const g of s.f)if(len(sub(g.x,f.x))<900){g.x=add(g.x,by);g.was=null;g.trail=g.trail.map(t=>[t[0]+by[0],t[1]+by[1],t[2]+by[2],t[3]]);for(const c of g.chips)c.x=add(c.x,by);if(g.step)g.step.to=add(g.step.to,by)}
+      const w=G[S.lead].fly&&!s.seams?.length?T.tide*ease((h[k]-T.deep)/4500)*openWay(h[k])*(1-FALLS.drifts*(G[S.lead].pull?.fold??0))*dt:0;S.tide=w/dt
+      if(w>0){const at=f.x,by=f.v.map(v=>v*w),before=along&&s.f.map(g=>g.x);for(const g of s.f)if(len(sub(g.x,at))<900){g.x=add(g.x,by);g.was=null;g.trail=g.trail.map(t=>[t[0]+by[0],t[1]+by[1],t[2]+by[2],t[3]]);for(const c of g.chips)c.x=add(c.x,by);if(g.step)g.step.to=add(g.step.to,by)}
+        if(along)along(before)
         for(const b of s.beams)b.from=add(b.from,by);for(const a of S.loose)if(a.to>=0)a.x=add(a.x,by);for(const h of s.wells)if(len(sub(h.at,f.x))<900)h.at=add(h.at,by);for(const h of s.slabs)if(h.torn&&h.hands.length)h.at=add(h.at,by)}}
     // Going away is a way to end it.
     if(both()&&s.phase==='fight'&&!sky&&!f.hold&&!f.heldBy.length){
@@ -416,12 +473,14 @@ export function climbing({s,opt,seas=false,rock=()=>false,grid,solid,say,seed,ar
   // Into another arena, with everything they hold. What lay loose here lies loose there: the same number of them.
   function hand(to,{put}={}){
     if(!to)return;const n=S.loose.length,B=to.state;for(const k of ['atoms','coh','form','blade','wings'])B.S[k]=[...S[k]]
-    for(const k of ['mood','asks','lead','leaving'])B.S[k]=S[k];const late=B.time()-s.time;B.S.since=S.since+late;B.S.nextAsk=S.nextAsk+late
-    G.forEach((g,i)=>Object.assign(B.G[i],{...g,path:null,step:null,lunge:null,mood:'stand',until:B.time()+2,next:g.next+late,hurt:g.hurt+late,gain:-9,shed:-9,guard:0,skid:-9,left:-9,heal:0,short:-9,fly:B.sky||g.fly||B.sky!==sky&&S.wings[i],had:{...g.had},hop:-9,next_:null,inside:sky&&!B.sky,lap:null,pull:null}));B.S.inside=B.G.map(g=>g.inside)
+    for(const k of ['mood','asks','lead','leaving'])B.S[k]=S[k];const late=B.time()-s.time;for(const k of ['glow','way'])if(S[k]&&B.S[k]){B.S[k]=[...S[k]];S[k]=S[k].map(()=>0)} // the heat is yours and not the place'sB.S.since=S.since+late;B.S.nextAsk=S.nextAsk+late
+    // The fall belongs to the body. Its start can predate the next world’s clock.
+    if(S.fall){B.S.fall=S.fall.map(q=>q&&{...q});S.fall.fill(null)}
+    G.forEach((g,i)=>Object.assign(B.G[i],{...g,path:null,step:null,lunge:null,mood:'stand',until:B.time()+2,next:g.next+late,hurt:g.hurt+late,gain:-9,shed:-9,guard:0,skid:-9,left:-9,heal:0,short:-9,fly:B.sky||g.fly||B.sky!==sky&&S.wings[i],had:{...g.had},hop:-9,next_:null,glide:null,inside:sky&&!B.sky,lap:null,pull:g.pull?{...g.pull,v:null,by:-1,near:-1,lead:null,hand:null,since:B.S.fall?.[i]?g.pull.since+late:-1}:null}));for(const g of G)g.pull=null;B.S.inside=B.G.map(g=>g.inside)
     to.lay(n);to.greet();S.atoms=[T.start,T.start];S.mood='calm';S.wings=[sky,sky];S.asks=false;for(const f of s.f)wield(f,false);for(const g of G){g.fly=sky;g.inside=!sky}S.inside=G.map(g=>g.inside);settle(T.total-2*T.start)
   }
   if(opt.start>0){S.atoms=s.f.map(()=>min(T.most,opt.start|0));settle(T.total-S.atoms[0]*2);for(const i of [0,1])grow(i,true);start(0,'dare')}
-  return  keep_({crash:(f,v)=>!!legs?.crash(f,v),state:{S,G,time:()=>s.time,sky,worlds},TABLE,fists,calm,hands(u){hands(u);hands_=u},pace,steer:(f,o,u,want,p)=>pull_?pull_.wish(f,u,steer(f,o,u,want,p),STEP):steer(f,o,u,want,p),outer:f=>!!pull_&&G[f.i].inside===false,feet,look,beyond,thrown,step,hand,
+  return  keep_({crash:(f,v)=>!!legs?.crash(f,v),state:{S,G,time:()=>s.time,sky,worlds},TABLE,fists,calm,hands(u){hands(u);hands_=u},pace,steer(f,o,u,want,p,dt=STEP,gain=()=>1,share=1){const w=steer(f,o,u,want,p),go=(z,yours,n)=>glides(f,z,dt,gain,share,yours,n);return pull_?pull_.wish(f,u,w,STEP,go,(v,steers)=>fade(f,v,w.pull,STEP,steers,share)):go(w)},outer:f=>!!pull_&&G[f.i].inside===false,feet,look,beyond,thrown,step,hand,
     lay:settle,
     ground(){if(!land)return;const g=groundOf(grid,{X,Y,Z});for(const k of ['at','roof','open','dry'])land[k].set(g[k]);spots.length=0;nest=[[-17,70,0],[17,70,0]];walks=null;lays();for(const q of G)q.path=null;settle(S.loose.length)}, // another town stands here now
     // Whoever was left a long way behind is not dragged along: somebody already lives here.

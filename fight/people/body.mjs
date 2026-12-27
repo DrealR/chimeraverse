@@ -19,7 +19,7 @@ vec4 set(vec3 p,out vec3 seen){vec3 e=p+uAt;if(uFlip>.5)e.y=2.*uSea-e.y;seen=e;v
 vec4 row(int k){return texelFetch(uRows,ivec2(k,uFrom+gl_InstanceID),0);}
 `
 const TINT=PARTS*2+2
-const VS=head+PLACE+`layout(location=0)in vec4 aV;out vec3 vE,vN,vH;flat out vec3 vC,vC2;flat out vec4 vF,vG;flat out int vP;out float vUp;
+const VS=head+PLACE+`layout(location=0)in vec4 aV;out vec3 vE,vN,vH;flat out vec3 vC,vC2;flat out vec4 vF,vG;flat out int vP;flat out float vFight;out float vUp;
 const vec3 SHAPE[${PARTS}]=vec3[](vec3(1.22,.86,.7),vec3(1.),vec3(1.),vec3(.94,1.02,1.),vec3(1.,1.02,1.),vec3(1.,1.,.55),vec3(1.),vec3(1.),vec3(1.),vec3(1.),vec3(.8,1.05,1.),vec3(.8,1.05,1.),vec3(1.),vec3(1.),vec3(1.),vec3(1.),vec3(1.05,.95,1.),vec3(1.05,.95,1.),vec3(1.,.26,.16),vec3(1.,.26,.16),vec3(1.12,1.,.5),vec3(1.),vec3(1.35,.62,.18)); // wide, deep, how round its ends are
 const int WEAR[${PARTS}]=int[](1,1,0,0,3,5,1,1,1,1,0,0,2,2,2,2,2,2,4,4,4,6,6);
 // The coat is cloth. It hangs from the waist, lies over whatever thigh or shin is under it, and from a knee it falls straight down.
@@ -30,14 +30,14 @@ float leg(vec2 w,vec2 c,float y,vec4 a,vec4 b,vec4 d,float m){float t=a.y>b.y+.0
 vec3 cloth(vec4 A,vec4 B,vec2 side,float e,float an,float h,float seed){vec3 c=mix(A.xyz,B.xyz,e);vec2 w=side*cos(an)*1.06+vec2(-side.y,side.x)*sin(an)*.98;float r=mix(A.w,B.w,e*e*.4+e*.6),m=.023*h,k=.05*h,on=smoothstep(.0,.30,e);
  float q=max(leg(w,c.xz,c.y,L[0],L[1],L[2],m),leg(w,c.xz,c.y,L[3],L[4],L[5],m));r=mix(r,most(r,q,k),on);r=min(r,.40*h);r*=1.+.055*sin(an*5.+seed*30.)*e*e;return vec3(c.x+w.x*r,c.y,c.z+w.y*r);}
 void main(){int p=int(aV.w);vec4 A=row(p*2),B=row(p*2+1),sd=row(p>=3&&p<=5?${PARTS*2+1}:${PARTS*2});vec3 side=sd.xyz,s=SHAPE[p];vec4 f=row(${WIDE-1});vF=f;vP=p;vUp=aV.x;vG=vec4(row(${TINT}).a,row(${TINT+1}).a,row(${TINT+2}).a,row(${TINT+3}).a);
- vC=row(${TINT}+WEAR[p]).rgb;vC2=row(${TINT+4}).rgb;vec3 at;float u=aV.y,co=cos(aV.z),si=sin(aV.z);
+ vC=row(${TINT}+WEAR[p]).rgb;vC2=row(${TINT+4}).rgb;vFight=row(${TINT+5}).a<-100.?1.:0.;vec3 at;float u=aV.y,co=cos(aV.z),si=sin(aV.z);
  if(p==1){for(int i=0;i<2;i++){L[i*3]=row((12+i)*2);L[i*3+1]=row((12+i)*2+1);L[i*3+2]=row((14+i)*2+1);}
   float e=aV.x,d=e<.5?.03:-.03;at=cloth(A,B,side.xz,e,aV.z,sd.w,f.w);vec3 t1=cloth(A,B,side.xz,e,aV.z+.06,sd.w,f.w)-at,t2=(cloth(A,B,side.xz,e+d,aV.z,sd.w,f.w)-at)/d;vN=normalize(cross(t2,t1));vec3 mid=mix(A.xyz,B.xyz,e);if(dot(vN,at-mid)<0.)vN=-vN;
   if(u!=0.){at=mix(at,mid,.92);at.y+=u<0.?.2*A.w:.35*B.w;vN=vec3(0.,-u,0.);}vH=vec3(co,u,-si);gl_Position=set(at,vE);return;}
  float l=length(B.xyz-A.xyz);vec3 x=l>1e-5?(B.xyz-A.xyz)/l:vec3(0.,1.,0.);vec3 a=side-x*dot(side,x);a=dot(a,a)>1e-6?normalize(a):vec3(0.,0.,1.);vec3 b=cross(x,a);
  float r=mix(A.w,B.w,aV.x),c=sqrt(max(0.,1.-u*u));at=mix(A.xyz,B.xyz,aV.x)+x*(u*r*s.z)+(a*(co*s.x)+b*(si*s.y))*(r*c);if(r<=0.)at=A.xyz;
  vN=normalize(x*(u/s.z+(u==0.?(A.w-B.w)/max(l,.02):0.))+(a*(co/s.x)+b*(si/s.y))*c);vH=vec3(co*c,u,si*c);gl_Position=set(at,vE);}`
-const FS=head+`uniform vec3 uSun,uSunCol,uZen,uHorA,uHorB,uGnd;uniform float uFlip;in vec3 vE,vN,vH;flat in vec3 vC,vC2;flat in vec4 vF,vG;flat in int vP;in float vUp;out vec4 oC;
+const FS=head+`uniform vec3 uSun,uSunCol,uZen,uHorA,uHorB,uGnd;uniform float uFlip;in vec3 vE,vN,vH;flat in vec3 vC,vC2;flat in vec4 vF,vG;flat in int vP;flat in float vFight;in float vUp;out vec4 oC;
 vec3 air(vec3 d){float w=dot(d.xz,uSun.xz)/(max(length(d.xz),1e-4)*max(length(uSun.xz),1e-4))*.5+.5;return mix(mix(uHorB,uHorA,w*w),d.y>0.?uZen:uGnd,smoothstep(0.,1.,abs(d.y)));}
 void main(){if(vF.x<.995){float t=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(t>vF.x)discard;} // out of the way of the lens, a little at a time
  float far=length(vE);vec3 e=vE;if(uFlip>.5)e.y=-e.y;vec3 v=e/far,n=normalize(vN);if(dot(n,v)>0.)n=n-v*dot(n,v)*1.02;n=normalize(n);
@@ -58,6 +58,7 @@ void main(){if(vF.x<.995){float t=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec
  float low=1.;if(vP>=12&&vP<=17)low=.72;if(vP==2)low=.6;
  vec3 S=uSunCol*vF.y;float nl=dot(n,uSun),wrap=clamp(nl*.80+.20,0.,1.);vec3 E=mix(uGnd,uZen,n.y*.5+.5)*.55+air(n)*.45;
  c=c*(S*wrap*wrap*.62+E*low*(.72+.28*n.y)+vec3(1.,.60,.29)*vG.w*(.70+.30*dot(n,-v)));float rim=pow(1.-clamp(-dot(n,v),0.,1.),3.);c+=(air(reflect(v,n))*.13+S*.05*max(0.,dot(v,uSun)))*rim*low;
+ if(vFight>.5){float nv_=clamp(-dot(n,v),0.,1.),sf_=smoothstep(-.25,.75,n.y)*.78+.22*smoothstep(-.2,.8,dot(n,uSun));c+=max(uZen*.85+uHorA*.35,vec3(.16,.22,.30))*pow(1.-nv_,2.4)*sf_*.62*mix(.45,1.,low);}
  oC=vec4(clamp(c,0.,6e4),1.);} // 1: they belong to the town. The thin line of light round a body is for those who fight`
 const SPOT_VS=head+PLACE+`out vec2 vQ;out float vK;void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec4 a=row(${14*2+1}),b=row(${15*2+1}),s=row(${PARTS*2}),f=row(${WIDE-1});vec3 e,m=(a.xyz+b.xyz)*.5;float h=s.w,foot=row(${TINT+5}).a;m.y=foot;vQ=c;vK=.62*f.x;
  float up=clamp((min(a.y,b.y)-foot)/h*2.-.05,0.,1.);vK*=1.-up;gl_Position=set(m+vec3(c.x,0.,c.y)*(.21*h),e);gl_Position.z-=.00006*gl_Position.w;}`

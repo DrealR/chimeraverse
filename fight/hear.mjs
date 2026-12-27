@@ -85,7 +85,7 @@ export function makeEars(){const going=new Set
       if(state.music){const n=state.music.root*(state.pitch??1);to(beds.root.frequency,n*(1+.5*open*lean),.3);to(beds.fifth.frequency,n*1.5*(1+.5*open*lean),.3);to(beds.thin.frequency,n*12,.05);heat=max(heat,.8*lean*open)}
       heat*=exp(-(state.dt??.016)*.22);const drum=1-.92*hush
       // a pulse under the fight, always in the same key as the things that ring
-      while(next<t+.12){const i=beat++;if(real<.9||sung||away){next+=BEAT/2;continue}const pluck=pulse,bar=floor(i/16)%4,root=[73.416,87.307,65.406,98][bar],air=b.air
+      if(next<t-.25)next=t+.01;while(next<t+.12){const i=beat++;if(real<.9||sung||away){next+=BEAT/2;continue}const pluck=pulse,bar=floor(i/16)%4,root=[73.416,87.307,65.406,98][bar],air=b.air
         if(i%4===0)pluck(root/2,next,(.10+.16*heat)*(.3+.7*air)*drum,.34,'sine');if(heat>.18&&i%2===1)pluck(root*[2,3,4,3][(i>>1)%4],next,(.028+.05*heat)*drum,.16);if(lean*open>.45&&hush<.5)pluck(root*2*(1+i%4)/2,next+BEAT/4,.03*lean*open,.09);if(i%16===[0,6,10,14][i%4]||(1-air)>.5&&i%8===3)pluck(tune(root*[4,6,8,5.3][(i>>2)%4]),next,.05*drum,1.1,'sine');next+=BEAT/2}
     }}
   return api

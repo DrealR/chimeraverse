@@ -7,7 +7,7 @@
 //
 // A well is {at:[x,y,z], born, life, m}. m is its weight: the light that was put in, in prices of one well.
 // Pure: no page, no dice, no clock on the wall. The same numbers in, the same numbers out, on every machine.
-const {min,max,hypot,sqrt,cbrt,abs}=Math,ease=t=>{t=min(1,max(0,t));return t*t*(3-2*t)}
+const {min,max,hypot,sqrt,cbrt,abs,cos,atan2}=Math,ease=t=>{t=min(1,max(0,t));return t*t*(3-2*t)}
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>hypot(a[0],a[1],a[2]),unit=a=>{const l=len(a);return l>1e-9?[a[0]/l,a[1]/l,a[2]/l]:[0,0,1]},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 
 export const C=1200     // m/s: light is slow in this world (clash.mjs)
@@ -26,7 +26,8 @@ export const WELL=Object.freeze({
 export const weightOf=J=>max(0,J)/PRICE
 export const softOf=m=>WELL.soft*cbrt(m)             // the same stuff at more weight is that much wider
 export const heartOf=m=>2*G*m/(C*C)                  // from here no light comes back (Schwarzschild, 1916)
-export const darkOf=m=>heartOf(m)*sqrt(27)/2         // and so wide it looks, because it also takes the light that passes close
+export const PHOTON_RING=sqrt(27)/2                  // 3*sqrt(3)/2 = 2.598... (critical Schwarzschild impact parameter / R)
+export const darkOf=m=>heartOf(m)*PHOTON_RING        // and so wide it looks, because it also takes the light that passes close
 export const ringOf=(m,D)=>sqrt(2*heartOf(m)*max(0,D)) // the light of what lies behind comes round it in a ring this wide, seen from D metres (Einstein, 1936)
 export const lives=m=>WELL.life*cbrt(max(1,m))       // s: a heavy one lasts longer
 export const loads=(J,dt,charge)=>max(0,min(charge,J+WELL.rate*dt)) // joules in the hands. They stay yours until it opens.
@@ -40,12 +41,33 @@ export function pullAt(wells,x,time){
   const out=[0,0,0];for(const w of wells){const d=sub(w.at,x),r=len(d);if(r<1e-6)continue;const k=felt(w,r,time);if(k<=0)continue;const g=gAt(w.m??1,r)*k/r;out[0]+=d[0]*g;out[1]+=d[1]*g;out[2]+=d[2]*g}
   return out
 }
-// Light has no weight and falls twice as hard (Einstein, 1915). It is thin enough to feel the bare middle.
-export function turnAt(wells,x,d,step,time){
-  let t=[0,0,0];for(const w of wells){const g=sub(w.at,x),r=len(g);if(r<1e-6)continue;const k=openAt(w,time-w.born);if(k<=0)continue;const e=heartOf(w.m??1),q=r*r+e*e;t=add(t,g,2*G*(w.m??1)*k/(q*sqrt(q)))}
-  const side=add(t,d,-dot(t,d));return unit(add(d,side,step/(C*C)))
+// Exact Schwarzschild null geodesic curvature: d(hat_d)/ds = -1.5 * R_s * k * |r x d|^2 / r^5 * r_perp.
+// Weak field (b >> R_s) gives exact 4*G*m/(C^2*b); 2-stage RK2 midpoint keeps the capture separatrix at exact 2.598*R_s (2.58 R falls in, 2.60 R loops around).
+function curve(wells,x,d,time){
+  let t=[0,0,0]
+  for(const w of wells){
+    const rx=sub(x,w.at),r=len(rx);if(r<1e-6)continue
+    const k=openAt(w,time-w.born);if(k<=0)continue
+    const rs=heartOf(w.m??1),rr=max(r,rs*1.05)
+    const L=cross(rx,d),L2=dot(L,L),rd=dot(rx,d)
+    const perp=[rx[0]-d[0]*rd,rx[1]-d[1]*rd,rx[2]-d[2]*rd]
+    const c=-1.5*rs*k*L2/(rr*rr*rr*rr*rr)
+    t[0]+=perp[0]*c;t[1]+=perp[1]*c;t[2]+=perp[2]*c
+  }
+  return t
 }
-export const caught=(wells,x,time)=>wells.some(w=>openAt(w,time-w.born)>.5&&len(sub(w.at,x))<heartOf(w.m??1)*1.5) // the last way round for light
+export function turnAt(wells,x,d,step,time){
+  const t0=curve(wells,x,d,time),dm=unit(add(d,t0,step*.5))
+  return unit(add(d,curve(wells,x,dm,time),step))
+}
+export const caught=(wells,x,time)=>wells.some(w=>openAt(w,time-w.born)>.5&&len(sub(w.at,x))<heartOf(w.m??1)*1.5) // photon sphere: light crossing 1.5*R_s cannot return
+// Bright photon ring at 2.6*R_s around the dark middle, twice the light on the side turning toward the viewer.
+export function photonRing(m,D,{axis=[0,1,0],eye=[0,0,0],at=[0,0,0],R=[1,0,0],U=[0,1,0]}={}){
+  const edge=heartOf(m),ring=darkOf(m),ax=unit(axis),vd=unit(sub(at,eye)),tw=cross(ax,vd)
+  const ru=unit(R),uu=unit(U),sx=dot(tw,ru),sy=dot(tw,uu),tilt=min(1,hypot(sx,sy))
+  const angle=tilt>1e-6?atan2(sy,sx):0
+  return {edge,ring,einstein:ringOf(m,max(8,D)),tilt,angle,spin:[sx,sy],gain:a=>1+tilt*(.5+.5*cos(a-angle))}
+}
 export function clockAt(wells,x,time){
   let v=1;for(const w of wells){const h=heartOf(w.m??1)*openAt(w,time-w.born);if(h>0)v*=sqrt(max(0,1-h/max(h,len(sub(w.at,x)))))}
   return max(.2,v)

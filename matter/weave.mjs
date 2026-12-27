@@ -1,4 +1,5 @@
 import {heartTurned,sky as sky_} from '../fight/turnback.mjs'
+import {paintFleet} from '../fight/games/harbor/metal.mjs'
 import {paint as dragonPaint} from '../fight/dragon/draw.mjs'
 // The same fight, seen closer. Same calls as makeView in ../fight/view.mjs, and a dial.
 // At 0 it is that picture, untouched. Above 0 a ray walks into every block and asks what is really there.
@@ -8,6 +9,7 @@ import {paint as dragonPaint} from '../fight/dragon/draw.mjs'
 // They are worked out once and by one law, so nothing changes its light when one picture gives way to the other.
 // Rule: it gets ready behind the first picture, one small step after each look, and takes over when it is whole. Nobody waits for it.
 import {makeView as firstView,inAir,look,AFAR,hues,facesOf,qmul,turnq,spin,unit,cross,sub,dot,wings,blackSun} from '../fight/view.mjs'
+import {sunk} from '../fight/wet.mjs'
 import {look as clearLook,through as clearThrough} from '../fight/clear.mjs'
 import {quadVS as skyVS,skyFS,layFS,airVS,airFS,shellVS,shellFS,sheetVS,sheetFS,downFS,upFS,airAlong} from '../fight/light.mjs'
 import {X,Y,Z,PAINTS} from '../fight/city.mjs'
@@ -17,6 +19,7 @@ import {planetOf,alongWith,litSea} from '../fight/planet/planet.glsl.mjs'
 import {leant} from '../fight/layers.gate.mjs'
 import {dice} from '../fight/build.mjs'
 import {fronts} from '../fight/clearing.mjs'
+import {near as closeBy} from '../fight/size.view.mjs'
 import {makeMaps,growMaps,growGlow,GX,GY,GZ} from './weave/maps.mjs'
 import {makeJobs} from './little.mjs'
 import {growPast} from './matter.past.mjs'
@@ -41,6 +44,7 @@ function lightAt(eye,star=heart.at){
   return {order,near,hv,sun,tilt,zen,horA,horB,gnd,lit,sunCol,sky:zen.map((v,k)=>v*.7+horA[k]*.2+horB[k]*.2)}
 }
 // over: a first picture that is already up. spare: how many milliseconds after each look go into getting ready. light: whether the costly bounced light is wanted.
+import {skinOf,drawSkin} from './weave/skin.mjs'
 export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.weaveCount===true,over=null,spare=5,light:lights=true}={}){
   const old=over??firstView(canvas,{phone,scale}),gl=old.gl;let w=weights(0)
   gl.getExtension('EXT_color_buffer_float')
@@ -74,8 +78,8 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
   // --- the size of the picture: the same sum as the first one, so the two are always the same picture
   let W=0,H=0,T=null,wide=old.scale
   function size(){
-    const dpr=min(globalThis.devicePixelRatio||1,phone?1.6:2),cap=(phone?1.15e6:2.5e6)*part;let a=canvas.clientWidth*dpr*wide,b=canvas.clientHeight*dpr*wide;const k=min(1,sqrt(cap/max(1,a*b)));a=max(2,floor(a*k));b=max(2,floor(b*k));if(T&&a===W&&b===H&&canvas.width===a&&canvas.height===b)return
-    drop();W=a;H=b;if(canvas.width!==a)canvas.width=a;if(canvas.height!==b)canvas.height=b
+    const dpr=min(globalThis.devicePixelRatio||1,phone?1.6:2),cap=(phone?1.15e6:2.5e6)*part;let a=canvas.clientWidth*dpr*wide,b=canvas.clientHeight*dpr*wide;const k=min(1,sqrt(cap/max(1,a*b)));a=max(2,floor(a*k));b=max(2,floor(b*k));if(twin===2){const units=Math.max(1,Math.floor(Math.min(60,canvas.width/16,canvas.height/9)));a=16*units;b=9*units}if(T&&a===W&&b===H&&(twin===2||canvas.width===a&&canvas.height===b))return
+    drop();W=a;H=b;if(twin!==2){if(canvas.width!==a)canvas.width=a;if(canvas.height!==b)canvas.height=b}
     const all=[],frames=[],T2=(w,h,kind)=>{const t=kind==='deep'?tex(w,h,gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null,gl.NEAREST):kind==='facts'?tex(w,h,gl.RGBA32UI,gl.RGBA_INTEGER,gl.UNSIGNED_INT,null,gl.NEAREST):kind==='bit'?tex(w,h,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,null,gl.NEAREST):tex(w,h,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT);all.push(t);return t},F=(a,b)=>{const f=frameOf(a,b);frames.push(f);return f}
     const set_=(w,h)=>{const side=T2(w,h,'bit'),start=T2(w,h,'deep'),deep=T2(w,h,'deep'),facts=T2(w,h,'facts'),flat=T2(w,h);return {w,h,side,start,deep,facts,flat,sideF:F(side,start),factsF:F(facts,deep),flatF:F(flat,deep),lightF:F(flat)}}
     const main=set_(a,b),mir=set_(max(1,a>>1),max(1,b>>1)),sky=T2(a,b),hist=[T2(a,b),T2(a,b)],bloom=[];for(let i=0,p=a>>1,q=b>>1;i<(phone?5:6);i++,p>>=1,q>>=1){const t=T2(max(1,p),max(1,q));bloom.push({t,f:F(t),w:max(1,p),h:max(1,q)})}
@@ -123,7 +127,7 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
   const meshes=makeMeshes(gl,{phone,flesh:old.flesh}),one=new Uint8Array(1);let rubble=null,rubbled=null,fight=null
   const breaking=()=>w[6]>=.5&&!!fight?.()
   // Pieces are followed from the moment they break, at every rung, so a hand on the dial mid-fall finds them where they are.
-  let hid=false;function follow({eye,fov,city:i,grid,time}){const s=fight?.();if(!s||s.grid!==grid||!worlds[i])return
+  let worn_=false,hid=false;function follow({eye,fov,city:i,grid,time}){const s=fight?.();if(!s||s.grid!==grid||!worlds[i])return
     if(rubbled!==s){rubble=makeRubble(phone?{most:4000,quick:160}:{});rubbled=s}
     rubble.step(s,{eye:sub(eye,worlds[i].top),perRadian:(canvas.clientHeight||canvas.height||1)/2/tan(fov/2)*(phone?.6:1)})}
   // Hides whole blocks whose pieces lie there.
@@ -148,7 +152,7 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
   const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o}
   // Two pictures of one moment, as in the first picture (fight/view.mjs).
   const twins=[null,null];let twin=0,part=1
-  function lose(){const k=twins[1-twin]?.T;twins[1-twin]=null;if(!k)return;for(const t of k.all)gl.deleteTexture(t);for(const f of k.frames)gl.deleteFramebuffer(f)}
+  function lose(index=1-twin){const k=twins[index]?.T;twins[index]=null;if(!k)return;for(const t of k.all)gl.deleteTexture(t);for(const f of k.frames)gl.deleteFramebuffer(f)}
   function picture(n){old.picture?.(n);if(n===twin)return;twins[twin]={W,H,T,was,wasEye,wasAt,turn,first,project,light};const k=twins[twin=n];twins[n]=null
     if(k)({W,H,T,was,wasEye,wasAt,turn,first,project,light}=k);else{W=H=0;T=was=wasEye=wasAt=null;first=true}}
   function share(k){part=k;old.share?.(k);if(k===1){picture(0);lose()}}
@@ -164,13 +168,13 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
   const first_=()=>w[0]||!W // is the picture on the screen still the first one?
   // The city near enough to be seen from here, if there is one.
   function placeOf(o){const c=o.city??-1,W=c>=0?worlds[c]:null;if(!o.grid||!W||W.post)return null;if(known.get(o.grid)!==c){known.set(o.grid,c);glows.delete(o.grid)}return hypot(...sub(W.top,o.eye))<16000?o.grid:null}
-  const view={gl,look,old,rungs:w,paint:old.paint,outdoors:out,passing:old.passing,lens:old.lens,
+  const view={gl,look,old,rungs:w,get smooth(){return old.smooth},set smooth(v){old.smooth=v},paint:old.paint,outdoors:out,passing:old.passing,lens:old.lens,
     // The flesh law's bodies are handed over here, once a look, to both pictures: either may be the one on the screen. ready() is false until the first of them has grown.
     // ease: the simpler skin, which only the first picture ever needs.
-    flesh:{set aside(v){if(old.flesh)old.flesh.aside=v;aside=v},set form(v){if(old.flesh)old.flesh.form=v;meshes.form=v},ease(on){old.flesh?.ease(on)},put(p){old.flesh?.put(p);meshes.put(p)},ready:kind=>w[5]>=.5&&(meshes.ready(kind)||(meshes.ask(kind,2),false))},
+    flesh:{get aside(){return aside},set aside(v){if(old.flesh)old.flesh.aside=v;aside=v},set form(v){if(old.flesh)old.flesh.form=v;meshes.form=v},ease(on){old.flesh?.ease(on)},put(p){old.flesh?.put(p);meshes.put(p)},ready:kind=>w[5]>=.5&&(meshes.ready(kind)||(meshes.ask(kind,2),false))},
     // Where the fight can be read (never written), so that what breaks can break the way its stuff breaks.
     watch(f){fight=f},
-    cube(x,y,z,s,a,b,c,d,id,heat=0,hash=128,flag=0,piece=false){piece=piece===true||s===2;old.cube(x,y,z,s,a,b,c,d,id,heat,hash,flag);const far=flag&AFAR;if(!far&&!(flag&12)&&breaking()&&(piece?falling(x,y,z,s,a,b,c,d,id,hash):s!==.23))return;thing(x,y,z,s,s,s,a,b,c,d,1,1,0,id,heat,hash,flag,far||piece&&!(flag&12)?1:0)},
+    cube(x,y,z,s,a,b,c,d,id,heat=0,hash=128,flag=0,piece=false){piece=piece===true||s===2;if(old.cube(x,y,z,s,a,b,c,d,id,heat,hash,flag)===true)return;const far=flag&AFAR;if(!far&&!(flag&12)&&breaking()&&(piece?falling(x,y,z,s,a,b,c,d,id,hash):s!==.23))return;thing(x,y,z,s,s,s,a,b,c,d,1,1,0,id,heat,hash,flag,far||piece&&!(flag&12)?1:0)},
     // One tapered plate of a fighter: middle, sides, turn, how far the top is drawn in, how far it leans.
     box(x,y,z,sx,sy,sz,a,b,c,d,tx,tz,lean,id,heat=0,hash=128,flag=0){thing(x,y,z,sx,sy,sz,a,b,c,d,tx,tz,lean,id,heat,hash,flag|8,0)},
     glow(a,b,q,kind,r,g,l,o=0){old.glow(a,b,q,kind,r,g,l,o);if(airs>=AIRS)return;if(kind===2&&w[4]>=.5&&out.airy){const s=fight?.();if(s&&smoke.mine(s.grid,a))return}const j=airs++*12;af[j]=a[0];af[j+1]=a[1];af[j+2]=a[2];af[j+3]=q;af[j+4]=b[0];af[j+5]=b[1];af[j+6]=b[2];af[j+7]=kind;af[j+8]=r;af[j+9]=g;af[j+10]=l;af[j+11]=o},
@@ -179,7 +183,7 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
     begin(){old.begin();meshes.begin();things=0;fallen=0;told=null;airs=0;shells=[];sheets=[]},
     mark(grid,dirty){const s=wait.get(grid);if(s)for(const i of dirty)s.add(i);jobs.hear(grid,dirty);if(pasts.has(grid))past(grid);old.mark(grid,dirty)},
     // The light of a city, what its smoke is made of, and all of its light at once for a still: the first picture keeps them.
-    dawn(grid,where){old.dawn(grid,where)},feed(grid,events,now){smoke.hear(grid,events,now);old.feed(grid,events,now)},settle(grid){return old.settle(grid)},
+    dawn(grid,where){old.dawn(grid,where)},feed(grid,events,now){smoke.hear(grid,events,now);old.feed(grid,events,now)},airClouds(grid){return old.airClouds?.(grid)??[]},settle(grid){return old.settle(grid)},
     // where: which world this city stands on. Without a word it is the next one.
     work(grid,most,where){if(most>=1e9){known.set(grid,where??known.get(grid)??known.size);old.dawn(grid,known.get(grid))}return old.work(grid,most)},
     // The structure around the star: the first picture's own sum, handed to both pictures.
@@ -191,7 +195,7 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
     // The same wall at another hour, for a still. The game's own star never moves, and null gives it back.
     setSun(way,at=0){if(way&&!(way.length===3&&way.every(Number.isFinite)&&hypot(...way)>1e-6))throw new RangeError('which way the sun is');star=way?worlds[at].top.map((v,k)=>v+unit(way)[k]*hypot(...sub(heart.at,worlds[at].top))):heart.at;first=true},
     get rain(){return rain},setRain(mm,already=0){if(!(mm>=0&&mm<=400&&already>=0&&already<=3600))throw new RangeError('rain in millimetres an hour, 0 to 400');rain=mm;soak=already;first=true},
-    setScale(s){wide=s;old.setScale(s)},picture,share,get scale(){return wide},get size(){return first_()?old.size:[W,H]},get faces(){return old.faces},
+    setScale(s){wide=s;old.setScale(s)},picture,share,dropBroadcast(){lose(2);old.dropBroadcast?.()},get scale(){return wide},get size(){return first_()?old.size:[W,H]},get faces(){return old.faces},
     get project(){return first_()?old.project:project},get light(){return first_()?old.light:light},get stats(){return first_()?old.stats:stats},
     get peek(){return {K,T,S,maps,light:out.light,wait,shown,glow:glows.get(shown)?.g,W,H,last,meshes,rubble}}, // for the still camera and the tests
     // closer: is everything there for the place we look at? busy: is anything still being made? moving: is one picture turning into the other?
@@ -201,15 +205,15 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
     // 0 the first picture, 1 the closer one with plain light, 2 with the light that has bounced. The page asks for what the machine can hold.
     get look_(){return level},setLook(k){if(k!==0&&k!==1&&k!==2)throw new RangeError('look: 0, 1 or 2');level=k;if(!k){stand();rubbled=null}},
     get failed(){return failed},get dial(){return rung},setDial(x){if(failed)x=0;weights(x);rung=x;first=true;if(!x)stand();else if(up||hurry&&S&&level)aim()},
-    draw(o){last=o;place=placeOf(o);if(!rung||worlds[o.city]?.post){if(S&&level)follow(o);stand();old.draw(o);return}
+    draw(o){last=o;if(o.grid?.district){stand();old.draw(o);return}place=placeOf(o);if(!rung||worlds[o.city]?.post){if(S&&level)follow(o);stand();old.draw(o);return}
       if(hurry)safely(()=>{want(place,o.eye);if(!whole_(place))jobs.finish()})
       if(S&&level)follow(o)
       if(level&&rung&&done(place)){rise();draw(o)}else{stand();old.draw(o)}
       if(!hurry&&rung)tend(place,o.eye)},
     // Look at the same moment n more times. A still picture gathers them all.
-    again(n=8){if(!last)return;if(!hurry||!up){view.finish();view.draw(last)}if(w[0]){old.draw(last);return}held=1;for(let i=0;i<n;i++){held=i+1;draw(last)}held=0}
+    again(n=8){if(!last)return;if(last.grid?.district){old.draw(last);return}if(!hurry||!up){view.finish();view.draw(last)}if(w[0]){old.draw(last);return}held=1;for(let i=0;i<n;i++){held=i+1;draw(last)}held=0}
   }
-  function draw({eye,f,r,door=null,roll=0,fov,time,city:where=-1,grid=null,base=null,lamps=[],waves=[],wells=[],dust=[],go=[0,0,1],beta=0,blur=1,kick=0,dim=1,expo=1,cut=false,see=[],tints=hues,folk=see.map(v=>v.at),air:wind=time,calm:gentle=false,crisp=false,inside=false}){
+  function draw({harbor=null,eye,f,r,door=null,roll=0,fov,time,city:where=-1,grid=null,base=null,lamps=[],waves=[],wells=[],dust=[],go=[0,0,1],beta=0,blur=1,kick=0,dim=1,expo=1,cut=false,see=[],tints=hues,folk=see.map(v=>v.at),clearFolk=folk,air:wind=time,calm:gentle=false,crisp=false,inside=false}){
     size();const level_=inside&&where>=0&&worlds[where]?layerSeen(worlds[where],eye):null,eyeT=alongWith(level_?level_.eye:eye,worlds),home_=v=>level_?level_.home(v):v,out_=v=>level_?level_.out(v):v,bends=on=>gl.worldBend?.set?.(on&&level_?level_.bend:0,level_?.mid);bends(true)
     const asp=W/H,Pb=1/tan(fov/2),Pa=Pb/asp,u0=cross(r,f),c=cos(roll),s=sin(roll),R=r.map((x,k)=>x*c+u0[k]*s),U=u0.map((x,k)=>x*c-r[k]*s)
     const lens_=(R,U,f)=>mul([Pa,0,0,0,0,Pb,0,0,0,0,-1,-1,0,0,-2*N,0],[R[0],U[0],-f[0],0,R[1],U[1],-f[1],0,R[2],U[2],-f[2],0,0,0,0,1]),VP=lens_(R,U,f),pix=2/Pb/H
@@ -222,7 +226,7 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
     const aged=show&&w[3]>0&&held<2?past(grid,held||soaked===0?0:max(0,min(.25,time-soaked))):pasts.get(grid),years=aged?{uMatterPast:aged.textures.uMatterPast.texture,...aged.uniforms()}:{uMatterPast:K.glow,uMatterOn:0,uMatterWet:0,uMatterSouth:[.5547,0,-.832],uMatterStep:phone?1:2}
     // The first picture's light: what it lets into the camera, what the walls keep, and whether the space between things is drawn.
     const at=off.map(v=>-v),sky={sun,sunColor:sunCol,zenith:zen,toward:horA,away:horB,ground:gnd},gain=expo*out.begin({grid,world:where,show,apart,eye:at,f,r,fov,aspect:asp,folk,cut,time,sky,from:Ww&&star!==heart.at?sub(star,Ww.top):null}),day=w[4]>0?out.light:null,airy=show&&near===Ww&&out.airy&&(inside||off[1]<=0)
-    const smash=breaking()&&show&&fight().grid===grid;if(held<2){if(smash)broken(grid);else if(show&&hid){hide(grid,none);hid=false}meshes.ship(sub(eye,offB.map((v,k)=>v+eye[k])),2/Pb/H)}
+    const smash=breaking()&&show&&fight().grid===grid&&!worn_;if(held<2){if(smash)broken(grid);else if(show&&hid){hide(grid,none);hid=false}meshes.ship(sub(eye,offB.map((v,k)=>v+eye[k])),2/Pb/H)}
     const crowd=meshes.people.length>0,flatOn=[0,0]
     const lampA=new Float32Array(32),lampC=new Float32Array(24);[...lamps].sort((a,b)=>b.power-a.power).slice(0,8).forEach((l,i)=>{lampA.set([...l.at,l.power],i*4);lampC.set(l.color,i*3)})
     const list=show?old.faces.get(grid)?.chunks.filter(c=>c.n)??[]:[],reach=30
@@ -239,29 +243,31 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
     const seeA=new Float32Array(8),seeC=new Float32Array(6);see.slice(0,2).forEach((v,i)=>{seeA.set([v.at[0]+offB[0],v.at[1]+offB[1],v.at[2]+offB[2],v.r],i*4);seeC.set(v.color,i*3)})
     const eyeC=off.map(v=>-v),eyeB=offB.map(v=>-v),fw=f,Rs=R.map(x=>x/Pa),Us=U.map(x=>x/Pb),jit=[(halton(turn%16+1,2)-.5)*2/W,(halton(turn%16+1,3)-.5)*2/H];turn++
     const C={...E,...years,...(day?{...day.uniforms,uDayOn:1,uDayGain:gain,uDaylightCity:day.city,uDaylightKept:day.kept}:{uDayOn:0,uDaylightCity:K.near,uDaylightKept:K.noise}),uCity:K.near,uState:K.state,uLots:K.lots,uGlow:K.glow,uNoise:K.noise,uMat:K.mat,uShade:K.shade,uSunVP:sv,uW:w,uT:time,uLamp:lampA,uLampC:lampC,uBy:sub(eyeB,eyeC),uFog:0,uFogH:near.air*.2,uEmit:1,uTint:tints.slice(0,4).flat(),uSee:seeA,uSeeC:seeC,uN:N,uNil:0,uApart:apart?1:0,uSoft:(w[4]>0?1.5:.6)/SH,uTurn:(turn%16)*2.399963}
+    const skin=skinOf(old.smooth,{grid:show?grid:null,world:where,eye:eyeC,VP,off,a:Pa,b:Pb,from:offB,mat:K.mat,tint:tints.slice(0,4).flat(),apart,lamps:lampA,lampC,see:seeA,seeC,noise:K.noise,time,jit,pic:T.sky,size:[W,H],day:(program,flip,apart)=>out.bind(program,{apart,flip})});if(skin)old.smooth.prepare(skin.still)
     // One look at the city: where rays may start, what they meet, how it is lit.
     function look_(t,flip,cheap){const m=v=>flip?[v[0],-v[1],v[2]]:v,grow=w[2]>0?.8:.06,ls=seen(flip),e=flip?[eyeC[0],-eyeC[1]-.7,eyeC[2]]:eyeC,eB=flip?[eyeB[0],-eyeB[1]-.7,eyeB[2]]:eyeB
       const G={uEye:e,uEyeB:eB,uF:m(fw),uR:m(Rs),uU:m(Us),uRes:[t.w,t.h],uJit:flip?[0,0]:jit,uPx:2/Pb/t.h,uFlip:flip?1:0,uCheap:cheap?1:0,uHigh:eyeC[1]},stiff=town&&!flip,eT=offT.map(v=>-v),GT=stiff?{...G,uEye:eT,uLeant:1,uLean:[0,1,2].flatMap(k=>town.home([0,1,2].map(i=>i===k?1:0))),uF:fT,uR:RT.map(x=>x/Pa),uU:UT.map(x=>x/Pb),uSun:sunT}:{...G,uLeant:0},VT=stiff?VPT:VP,oT=stiff?offT:off;bends(false)
-      gl.viewport(0,0,t.w,t.h);if(flip)gl.frontFace(gl.CW);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LESS)
-      gl.bindFramebuffer(gl.FRAMEBUFFER,t.sideF);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.CULL_FACE);use(S.hull,{uVP:VT,uOff:oT,uFlip:flip?1:0,uGrow:grow});faces(ls)
-      gl.bindFramebuffer(gl.FRAMEBUFFER,t.factsF);gl.clearBufferuiv(gl.COLOR,0,[0,0,0,0]);if(flip)gl.clear(gl.DEPTH_BUFFER_BIT);gl.depthFunc(gl.LEQUAL)
-      if(show){use(S.city,C,GT,{uStart:t.start,uSide:t.side,uMost:phone?(flip?40:72):flip?70:150,uLoose:alone?1:0});quad()}
-      if(alone){gl.enable(gl.CULL_FACE);use(S.loose,C,GT,{uVP:VT,uOff:oT});gl.bindVertexArray(looseVao);gl.drawArraysInstanced(gl.TRIANGLES,0,36,alone);gl.disable(gl.CULL_FACE)}
+      gl.viewport(0,0,t.w,t.h);if(flip)gl.frontFace(gl.CW);let worn=false
+      if(skin){bends(!flip);gl.bindFramebuffer(gl.FRAMEBUFFER,t.flatF);worn=drawSkin(gl,old.smooth,skin,flip);bends(false);if(!flip)worn_=worn}gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LESS)
+      gl.bindFramebuffer(gl.FRAMEBUFFER,t.sideF);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.CULL_FACE);if(!worn){use(S.hull,{uVP:VT,uOff:oT,uFlip:flip?1:0,uGrow:grow});faces(ls)}
+      gl.bindFramebuffer(gl.FRAMEBUFFER,t.factsF);gl.clearBufferuiv(gl.COLOR,0,[0,0,0,0]);if(flip&&!skin)gl.clear(gl.DEPTH_BUFFER_BIT);gl.depthFunc(gl.LEQUAL)
+      if(show&&!worn){use(S.city,C,GT,{uStart:t.start,uSide:t.side,uMost:phone?(flip?40:72):flip?70:150,uLoose:alone?1:0,uClose:!flip&&closeBy(grid,GT.uEye,grow)?1:0});quad()}
+      if(alone&&!worn){gl.enable(gl.CULL_FACE);use(S.loose,C,GT,{uVP:VT,uOff:oT});gl.bindVertexArray(looseVao);gl.drawArraysInstanced(gl.TRIANGLES,0,36,alone);gl.disable(gl.CULL_FACE)}
       bends(!flip);if(things&&!(flip&&apart)){gl.enable(gl.CULL_FACE);use(S.thing,C,G,{uVP:VP,uOff:offB,uFlip:flip?1:0,uEye:eB});pieces();gl.disable(gl.CULL_FACE)}
       bends(false);if(fallen){gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT);use(S.fall,C,GT,{uVP:VT,uOff:oT,uFlip:flip?1:0,uGrow:.8});sections();gl.cullFace(gl.BACK);gl.disable(gl.CULL_FACE)}
       bends(!flip);if(crowd&&!(flip&&apart)){meshes.aside=flip?null:aside;stats.folk=meshes.draw(use,S.folk,C,G,{uVP:VP,uOff:offB,uFlip:flip?1:0,uEye:eB});meshes.aside=null}
       bends(false);if(smash&&(!flip||!phone)){use(S.broke,C,GT,meshes.shards.textures,{uVP:VT,uOff:oT,uFlip:flip?1:0,uSmall:1});meshes.shards.draw()}
-      gl.frontFace(gl.CCW);gl.bindFramebuffer(gl.FRAMEBUFFER,t.lightF);gl.disable(gl.DEPTH_TEST);if(flip){gl.clear(gl.COLOR_BUFFER_BIT)}use(S.light,C,GT,{uG:t.facts});quad();bends(true);return ls.length}
-    const refl=show&&far<900&&off[1]<0?max(0,1-(-off[1]-300)/500)*(level_?max(0,1-max(0,hypot(off[0],off[2])-150)/350):1):0;if(refl>0&&held<2)look_(T.mir,true,true);if(refl>0&&held<2&&!apart){gl.bindFramebuffer(gl.FRAMEBUFFER,T.mir.flatF);gl.viewport(0,0,T.mir.w,T.mir.h);gl.frontFace(gl.CW);dragonPaint(gl,'mirror',{VP,off:offB,sky:E,pix});gl.frontFace(gl.CCW);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE)}
+      gl.frontFace(gl.CCW);gl.bindFramebuffer(gl.FRAMEBUFFER,t.lightF);gl.disable(gl.DEPTH_TEST);if(flip&&!skin){gl.clear(gl.COLOR_BUFFER_BIT)}use(S.light,C,GT,{uG:t.facts});quad();bends(true);return ls.length}
+    const refl=show&&far<900&&off[1]<0?max(0,1-(-off[1]-300)/500)*(level_?max(0,1-max(0,hypot(off[0],off[2])-150)/350):1):0;if(refl>0&&held<2)look_(T.mir,true,true);if(refl>0&&held<2&&!apart){gl.bindFramebuffer(gl.FRAMEBUFFER,T.mir.flatF);gl.viewport(0,0,T.mir.w,T.mir.h);gl.frontFace(gl.CW);dragonPaint(gl,'mirror',{VP,off:offB,sky:E,pix});paintFleet(gl,harbor,VP,offB,E,true);gl.frontFace(gl.CCW);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE)}
     // the universe
     const ws=order.map(i=>worlds[i]),cs=ws.map(w=>sub(w.at,eyeT)),ring=[.36,.90,.24],rl=hypot(...ring),wv=new Float32Array(16),wa=new Float32Array(4);waves.slice(-4).forEach((v,i)=>{wv.set([...v.at,v.r],i*4);wa[i]=v.a})
     gl.bindFramebuffer(gl.FRAMEBUFFER,T.skyF);gl.viewport(0,0,W,H);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE)
     use(S.sky,E,{uSun:e.sun,uF:out_(f),uR:out_(R).map(x=>x/Pa),uU:out_(U).map(x=>x/Pb),uC:cs.flat(),uW:ws.flatMap(w=>[w.R,max(.6,height(w,eyeT)),w.air,w.cloud]),uSky:ws.flatMap(w=>w.sky),uGl:ws.flatMap(w=>w.glow),uSea:ws.flatMap(w=>w.sea),uLand:ws.flatMap(w=>w.land),uSunAt:ws.flatMap(w=>unit(sub(star,hypot(...sub(eyeT,w.top))<w.R||level_&&w===Ww?eyeT:w.top))),uHeart:hv,uRingN:ring.map(x=>x/rl),uPole:new Array(12).fill(0),...planetOf(order,worlds,eye),uRingOn:ws.map(w=>w.ring?1:0),uFar:ws.map(w=>w===Ww&&show?max(0,min(1,(far-7000)/7000)):1),uT:time,uPix:pix,uRefl:refl,uStar:1,uNear:3,uRes:[W,H],uNoise:K.noise,uMirror:T.mir.flat,uWave:wv,uWaveA:wa});quad()
-    const M=T.main;gl.bindFramebuffer(gl.FRAMEBUFFER,M.flatF);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.ALWAYS);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);use(S.lay,{uTex:T.sky,uN:airy&&off[1]>0?0:N,uSeaMark:airy?1:0});quad()
-    const chunks=look_(M,false,false);{gl.bindFramebuffer(gl.FRAMEBUFFER,M.flatF);gl.viewport(0,0,W,H);dragonPaint(gl,'main',{VP,off:offB,sky:E,pix,jit});gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE)}
+    const M=T.main;gl.bindFramebuffer(gl.FRAMEBUFFER,M.flatF);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.ALWAYS);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);use(S.lay,{uTex:T.sky,uN:airy&&off[1]>0?0:N,uSeaMark:airy?1:0,...sunk(meshes.people,offB,eyeC,fw,Rs,Us,airy)});quad()
+    const chunks=look_(M,false,false);{gl.bindFramebuffer(gl.FRAMEBUFFER,M.flatF);gl.viewport(0,0,W,H);dragonPaint(gl,'main',{VP,off:offB,sky:E,pix,jit});paintFleet(gl,harbor,VP,offB,E,false,jit);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE)}
     const spent=count?tally(M,refl>0?T.mir:null):null
     // the air between the lens and all of that
-    const step_=wasAt===null?0:time-wasAt,seen_=airy?out.breathe({mid:level_?.mid,T:M,W,H,near:N,cam:{f:fw,r:Rs,u:Us},eye:eyeC,pix,city:refl>0?T.mir.flat:null,rain,moving:cut||!was||!(step_>0)?[0,0,0]:sub(eye,wasEye).map(v=>v/step_),now:wind,light:{...sky,sea:litSea(near.sea.map(v=>v*.7),order.at(-1),-off[1],zen.map((v,k)=>v+sunCol[k]*Math.max(0,tilt)))}}):M.flat
+    const step_=wasAt===null?0:time-wasAt,seen_=airy?out.breathe({mid:level_?.mid,T:M,W,H,near:N,cam:{f:fw,r:Rs,u:Us},eye:eyeC,pix,city:refl>0?T.mir.flat:null,rain,moving:cut||!was||!(step_>0)?[0,0,0]:sub(eye,wasEye).map(v=>v/step_),now:wind,folk:apart?[]:clearFolk,light:{...sky,sea:litSea(near.sea.map(v=>v*.7),order.at(-1),-off[1],zen.map((v,k)=>v+sunCol[k]*Math.max(0,tilt)))}}):M.flat
     if(airy&&refl>0){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,T.mir.flat);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)} // it read smaller copies of the mirror picture. The sky, which reads it first next time, wants the new one.
     // hold still: gather this look with the ones before it
     const fresh=held?held===1:!was||cut||first,a=T.hist[turn&1],b=T.hist[1-(turn&1)],move=fresh?[0,0,0]:held?[0,0,0]:sub(eye,wasEye);gl.bindFramebuffer(gl.FRAMEBUFFER,T.histF[turn&1]);use(S.steady,{uTex:seen_,uWasT:b,uDepth:M.deep,uG:M.facts,uWas:fresh||held?VP:was,uF:f,uR:Rs,uU:Us,uMove:move,uRes:[W,H],uJit:jit,uN:N,uKeep:fresh?0:held?1-1/held:.88,uHeld:held?1:0});quad()
@@ -288,7 +294,7 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
     const still=fresh||held>0
     const lens={...old.paint.ink(see.slice(0,2).map(v=>hypot(v.at[0]+offB[0],v.at[1]+offB[1],v.at[2]+offB[2]))),uTex:M.flat,uDepth:M.deep,uBloom:T.bloom[0].t,uNoise:K.noise,uWas:still?VP:was,uF:f,uR:Rs,uU:Us,uMove:still?[0,0,0]:sub(eye,wasEye),uGo:go,uRes:[W,H],uScale:[1,1],uN:N,uBeta:beta,uBlur:still?0:blur,uT:time,uKick:kick,uDim:dim,uExpo:gain,uSpread:(crisp?.72:1)/T.bloom.reduce((n,_,i)=>n+Math.pow(.78,i),0),uWell:wl,uWellR:wr,uHold:wh,uDark:wd,uLean:wn,...inAir(dust,offB,sunCol,zen),uSun:sun,uDoor:door?[door.front,door.draw,door.calm?door.veil:0,1+(door.ring??0)]:[0,0,0,0],uAir:[near.R,near.air,max(.6,height(near,eyeT))]}
     const inked=old.brush?{gl,W,H,project,deep:M.deep,brush:K.noise,who:M.flat,b:Pb}:null;gl.bindFramebuffer(gl.FRAMEBUFFER,inked?old.brush.begin(inked):null);gl.viewport(0,0,W,H);use(S.last,clearThrough(lens,clearLook({crisp,calm:gentle}),{first:still,aired:a,dots:W/max(1,canvas.clientWidth||W)}));quad();if(inked)old.brush.end(inked) // the greatest hit, in ink (../fight/greatest.look.mjs), when a page asked for it
-    gl.bindVertexArray(null);soaked=time;was=VP;wasEye=[...eye];wasAt=time;first=false;light={sun,color:sunCol,zenith:zen,horizon:horA,gain};stats={W,H,chunks,...(spent&&{spent}),faces:show?old.faces.get(grid)?.faces??0:0,cubes:things,fallen,airs,people:meshes.people.length,shards:smash?{...meshes.shards.stats}:null,wait:show?old.faces.get(grid)?.wait.size??0:0}
+    gl.bindVertexArray(null);soaked=time;was=VP;wasEye=[...eye];wasAt=time;first=false;light={sun,color:sunCol,zenith:zen,horizon:horA,gain};stats={W,H,chunks,skin:worn_,...(spent&&{spent}),faces:show?old.faces.get(grid)?.faces??0:0,cubes:things,fallen,airs,people:meshes.people.length,shards:smash?{...meshes.shards.stats}:null,wait:show?old.faces.get(grid)?.wait.size??0:0}
   }
   // For the ruler: how many pictures a pixel had to read, the city's walk and the light apart. Only when asked, and then the screen shows nothing useful.
   function tally(m,mir){const one=t=>{const n=t.w*t.h,g=new Uint32Array(n*4),px=new Float32Array(n*4),walk=[],steps=[],lit=[];gl.bindFramebuffer(gl.FRAMEBUFFER,t.factsF);gl.readPixels(0,0,t.w,t.h,gl.RGBA_INTEGER,gl.UNSIGNED_INT,g);gl.bindFramebuffer(gl.FRAMEBUFFER,t.lightF);gl.readPixels(0,0,t.w,t.h,gl.RGBA,gl.FLOAT,px)

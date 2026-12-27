@@ -2,7 +2,7 @@
 //
 // Rule: a move is ticked only when its own button went down AND the fight itself then did it. A light on the screen is never enough.
 // Rule: the result says what was seen and nothing about who was there. A controller's own name can hold a person's name, so only its maker's numbers are kept.
-import {say,brand,doubt,COUNT,AT,label,buttonsOf} from './padmap.mjs'
+import {say,brand,doubt,COUNT,AT,label,buttonsOf,SETS,LAYOUT,holding,wear} from './padmap.mjs'
 const far=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),turn=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b))),fast=f=>Math.hypot(...f.v)
 const did=(...names)=>c=>names.some(n=>c.ev.has(n))
 // press: the move from padmap.mjs whose button has to go down (or a stick). set: how the partner and you are put before it. ok: what the fight must show.
@@ -12,6 +12,8 @@ const step=(id,press,words,does,set,ok,more={})=>Object.freeze({id,press,words,d
 // The words come from the map, so a job that moves to another button takes its words along.
 const b=(id,k)=>say(id,k),one=(i,k)=>i===AT.l3?'click the left stick in':i===AT.r3?'click the right stick in':`press ${label(i,k)}`,great=s=>s[0].toUpperCase()+s.slice(1)
 const chord=(id,k)=>{const l=buttonsOf(id);return l.length>1?`Hold ${label(l[0],k)} and ${one(l[1],k)}`:great(one(l[0],k))},keep=(id,k)=>{const l=buttonsOf(id);return `Hold ${label(l[0],k)}${l.length>1?`, then hold ${label(l[1],k)} too`:''}`}
+// A step of another three under L2: the check turns to that three (padroom.mjs), and until it has, the words are read as if it had.
+const SIZES=SETS.findIndex(l=>l.includes('small')),turned=words=>k=>{if(buttonsOf('small').length)return words(k);const was=wear(holding(LAYOUT,SETS[SIZES]));try{return words(k)}finally{wear(was)}},large=q=>q.f.size??1
 export const STEPS=Object.freeze([
   step('fly','stick',()=>'Push the left stick','You move','far',c=>far(c.now.f.x,c.was.f.x)>5,{takes:c=>fast(c.now.f)>1.5}),
   step('look','eyes',()=>'Push the right stick','You look round','far',c=>turn(c.now.yaw,c.was.yaw)>.25,{takes:c=>turn(c.now.yaw,c.was.yaw)>.01}),
@@ -40,6 +42,9 @@ export const STEPS=Object.freeze([
   step('call','home',k=>`Tap ${label(buttonsOf('home')[0],k)} and ${label(buttonsOf('home').at(-1),k)} together`,'Your blade flies to your hand','as it is',did('saber-back','saber-taken','blade-home'),{takes:did('call','blade-call','saber-back','saber-taken'),needs:'let'}),
   step('bear','bear',k=>keep('bear',k),'You let it out','near',c=>c.now.f.bear===true),
   step('mend','mend',k=>chord('mend',k),'You mend what is broken','far',c=>c.ev.has('mend')||c.now.f.mending===true),
+  step('small','small',turned(k=>keep('small',k)),'You are packed small','near',c=>large(c.now)<.8,{takes:did('size'),wears:SIZES}),
+  step('big','big',turned(k=>keep('big',k)),'You are spread wide','near',c=>large(c.now)>1.25,{takes:did('size'),wears:SIZES}),
+  step('myself','myself',turned(k=>chord('myself',k)),'You are your own size again','as it is',c=>c.ev.has('size')&&Math.abs(large(c.now)-1)<.06,{takes:did('size'),wears:SIZES,needs:'big'}),
   step('ask','ask',k=>`Hold ${b('ask',k)}`,'You call for light','spent',did('ask')),
   step('chat','chat',k=>`Press the ${k==='box'?label(AT.touch,k)+' button':'touchpad'}`,'The chat opens','as it is',c=>c.now.page==='chat',{page:true}),
   step('menu','menu',k=>`Press ${b('menu',k)}`,'The fight waits','as it is',c=>c.now.page==='menu',{page:true}),
@@ -51,7 +56,7 @@ export const FRIENDS=Object.freeze(['give','tag','join','own']) // nobody to do 
 const WAIT=3.2,DONE=1.1,HELP=18,ENOUGH=3 // s: how long a press may take to become the move, how long a tick stays, when a hint comes, how many failed presses are enough
 export const middle=l=>{const s=[...l].sort((a,z)=>a-z);return s.length?s[s.length>>1]:null}
 export function makeCheck({soon=[],kind='play'}={}){
-  const list=STEPS.filter(q=>!soon.includes(q.id)&&(['stick','eyes'].includes(q.press)||buttonsOf(q.press).length)),marks=list.map(()=>null),delays=[];let at=0,c=null,age=0,done=0,tries=0,last=null,waits=null,over=list.length===0
+  const list=STEPS.filter(q=>!soon.includes(q.id)&&(['stick','eyes'].includes(q.press)||q.wears!==undefined||buttonsOf(q.press).length)),marks=list.map(()=>null),delays=[];let at=0,c=null,age=0,done=0,tries=0,last=null,waits=null,over=list.length===0
   const now=()=>list[at]??null,go=()=>{done=0;age=0;tries=0;c=null;waits=null;at++;while(at<list.length&&list[at].needs&&marks[list.findIndex(q=>q.id===list[at].needs)]!=='did'){marks[at]='skipped';at++}if(at>=list.length)over=true}
   return {
     get step(){return now()},get index(){return at},get count(){return list.length},get over(){return over},get ticked(){return done>0},get marks(){return list.map((q,i)=>({id:q.id,does:q.does,mark:marks[i]}))},get delays(){return delays},
@@ -80,7 +85,7 @@ export function makerOf(id=''){const s=String(id),v=/vendor:\s*([0-9a-f]{4}).*pr
 export const nameOf=id=>({'054c:0ce6':'PlayStation 5 controller','054c:0df2':'PlayStation 5 Edge controller','054c:05c4':'PlayStation 4 controller','054c:09cc':'PlayStation 4 controller'})[makerOf(id)]??(brand(id)==='box'?'Xbox controller':'Controller')
 const ORDER=Object.freeze({standard:'standard order',wire:'listed as the cable gives it, read by place','wire-sticks':'unknown order, guessed',linux:'Linux order, read by place','linux-box':'Linux order, read by place','linux-sticks':'unknown order, guessed',odd:'unknown order, guessed'})
 export function result({marks=[],soon=[],buttons=0,id='',listed=COUNT,order='standard',browser='',link='',felt='',delays=[],fps=0,speed=1}={}){
-  const by=m=>marks.filter(q=>q.mark===m).map(q=>q.id),name=q=>({fly:'move',look:'look round',quick:'quick attack',guard:'block',windup:'big beam',pull:'pull',push:'push',heavy:'heavy attack',wind:'harder attack',hurl:'throw the city',let:'let go of the blade',call:'call the blade home',bear:'let it out',ask:'call for light',sheet:'every move page',menu:'pause',view:'camera',world:'next world',step:'step behind',well:'gravity well'})[q]??q,line=(t,l)=>l.length?[`${t}: ${l.map(name).join(', ')}.`]:[]
+  const by=m=>marks.filter(q=>q.mark===m).map(q=>q.id),name=q=>({fly:'move',look:'look round',quick:'quick attack',guard:'block',windup:'big beam',pull:'pull',push:'push',heavy:'heavy attack',wind:'harder attack',hurl:'throw the city',let:'let go of the blade',call:'call the blade home',bear:'let it out',ask:'call for light',sheet:'every move page',menu:'pause',view:'camera',world:'next world',step:'step behind',well:'gravity well',small:'smaller',big:'bigger',myself:'back to yourself'})[q]??q,line=(t,l)=>l.length?[`${t}: ${l.map(name).join(', ')}.`]:[]
   const did_=by('did'),mid=middle(delays)
   return ['Controller check',`Worked: ${did_.length} of ${marks.length}.`,...line('Button seen but no move',by('seen')),...line('Skipped',marks.filter(q=>q.mark!=='did'&&q.mark!=='seen').map(q=>q.id)),
     'Needs a friend or a beating, so not tried: give light, trade places, become one, break out, chase them up.','Lock and zoom: look for yourself.',...line('Not in this build yet',soon.filter(id=>buttonsOf(id).length)),

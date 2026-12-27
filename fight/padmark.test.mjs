@@ -18,5 +18,5 @@ test('the touch signs are the words on the buttons, and the keys are the ones wr
 })
 test('what keys ask of the body has the same names',()=>{
   const o={move:[0,0,0],boost:false,guard:false,gather:false,pull:false,push:false,bear:false,stroke:null,power:null,act:null};assert.deepEqual(asksOf(o),[])
-  for(const [more,id] of [[{guard:true},'guard'],[{gather:true},'charge'],[{power:'beam'},'beam'],[{power:'hurl'},'hurl'],[{stroke:[[0,0,0]]},'quick'],[{act:'mend'},'mend'],[{grab:true},'grab'],[{move:[0,1,0]},'rise'],[{boost:true},'boost']])assert.deepEqual(asksOf({...o,...more}),[id])
+  for(const [more,id] of [[{guard:true},'guard'],[{gather:true},'charge'],[{power:'beam'},'beam'],[{power:'hurl'},'hurl'],[{stroke:[[0,0,0]]},'quick'],[{act:'mend'},'mend'],[{small:true},'small'],[{big:true},'big'],[{myself:true},'myself'],[{grab:true},'grab'],[{move:[0,1,0]},'rise'],[{boost:true},'boost']])assert.deepEqual(asksOf({...o,...more}),[id])
 })

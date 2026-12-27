@@ -93,7 +93,7 @@ export function makeClockLight({calm=false,phone=false}={}){
   const spin=(p,t)=>{const c=cos(t),s=sin(t);return [p[0]*c+p[2]*s,p[1],p[2]*c-p[0]*s]}
   function limbs(pen,bones,x,k,{wide=.5,eye=null}={}){const back=eye?times(sub(x,eye),.34/max(1e-6,len(sub(x,eye)))):[0,0,0];for(const [a,b] of LIMBS)pen.glow(add(x,[bones[a]+back[0],bones[a+1]+back[1],bones[a+2]+back[2]]),add(x,[bones[b]+back[0],bones[b+1]+back[1],bones[b+2]+back[2]]),wide,0,...times(SILVER,k*unit))}
   function figure(view,pen,L,p,hand,tip,x,h,{eye,edge=.5,hue}){
-    for(let j=0;j<3;j++)L.at[j]=x[j];L.kind=p.kind;L.rig=p.rig;L.health=p.health;const off=len(sub(x,eye));if(off>1.1)view.flesh?.put?.(L);if(off<90&&off>3)limbs(pen,L.bones,x,edge,{eye,wide:.62})
+    for(let j=0;j<3;j++)L.at[j]=x[j];L.kind=p.kind;L.wrap=p.wrap;L.rig=p.rig;L.health=p.health;const off=len(sub(x,eye));if(off>1.1)view.flesh?.put?.(L);if(off<90&&off>3)limbs(pen,L.bones,x,edge,{eye,wide:.62})
     if(h.has>=0&&h.blade&&off<220)h.blade(pen,add(x,hand),add(x,tip),{hue:hue(h.has),eye,hot:h.hot,on:h.on})}
   const clear=()=>{second.clear();late_.clear();for(const k of kept.values()){k.full=0;k.way=null}list=[];marks.length=0;want.clear()}
   return {clear,get list(){return list},get marks(){return marks},stood:(i,t,to)=>stood(kept.get(i),t,to),
@@ -163,7 +163,7 @@ export function words(e,{me,mine,who=[]}){
   if(e.part==='years')return you?[`${Math.round(e.years/10)*10} years in one blow`,2]:null
   if(e.part==='push')return you?['All the seconds in one push',1.6]:one?[`${name} gave you all those seconds at once`,1.8]:null
   if(e.type==='slow')return e.part==='open'?you?['Slow. What they lose loads your next heavy blow',3]:[`${name} takes your seconds in there. Fly out of it, or dodge to break it with your light`,2.6]:e.part==='out'&&you?['You run on your own clock again',1.8]:null
-  if(e.type==='hold')return e.part==='open'?one?['You are held. Dodge!',1]:you&&e.what!=='body'?['It stands. Press again and it goes on',2]:null:null
+  if(e.type==='hold')return e.part==='open'?one?['You are held. Dodge!',1]:you&&e.what!=='body'?['Stopped. Hold to keep, or press again to go on',2]:null:null
   if(echoNotes[e.part])return tellsEcho(e,{me,mine,who});const then=ago(e.long??AGAIN.back)
   return e.part==='wait'&&you?['Not now: there must be a second of your way behind you',1.8]:e.part==='there'?you?[e.plates?`${then}, and ${e.plates} plates are whole again`:`${then}. The one you were fights beside you`,2.6]:[`${name} went back ${then.replace(' ago','').toLowerCase()}. There are two of them now`,2.4]:null
 }

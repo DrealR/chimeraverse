@@ -105,6 +105,10 @@ function promise(clause,inputs){
       if(bit){const left=term(bit[1]),right=term(bit[2]);return (a,b,r)=>left(a,b,r)&right(a,b,r)}
       const parts=s.split(' '),left=term(parts[0])
       if(parts.length===1)return left
+      if(parts.length===5&&parts[1]==='+'&&parts[3]==='*'&&/^\d+$/.test(parts[0])&&inputs.has(parts[2])&&parts[2]!=='result'&&/^\d+$/.test(parts[4])){
+        const input=term(parts[2]),scale=term(parts[4])
+        return (a,b,r)=>left(a,b,r)+input(a,b,r)*scale(a,b,r)
+      }
       if(parts.length!==3||!['+','-'].includes(parts[1]))throw Error('Unknown sum')
       const sign=parts[1]==='+'?1:-1,right=term(parts[2])
       return (a,b,r)=>left(a,b,r)+sign*right(a,b,r)

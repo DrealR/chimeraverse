@@ -2,12 +2,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 import {makeRing,width,LEAST,MOST} from './ring.page.mjs'
 const El=()=>{const cls=new Set;return {style:{},kids:[],append(...k){this.kids.push(...k)},setAttribute(){},classList:{toggle:(c,on)=>on?cls.add(c):cls.delete(c)},cls}}
 test('the mark is on the body at once, is never too small or too big to read, and shuts when you are locked on',()=>{
   const stage=El(),doc={createElement:El,head:El()},r=makeRing(stage,doc),el=stage.kids[0],see={ty:.59,tall:720,across:1280};r.draw({x:600,y:300},{...see,far:40});assert.equal(el.style.opacity,1);assert.match(el.style.transform,/translate\(5\d\d/);assert.ok(!el.cls.has('lock'))
   r.draw({x:200,y:300},{...see,far:40,lock:true});assert.ok(el.cls.has('lock'));assert.match(el.style.transform,/translate\(1\d\d/);r.draw({x:-9,y:300},see);assert.equal(el.style.opacity,0);r.draw({x:9,y:300},see);r.draw(null);assert.equal(el.style.opacity,0)
   assert.equal(width(3000,.59,720),LEAST);assert.equal(width(4,.59,720),MOST);assert.ok(width(60,.59,720)>40);assert.ok(width(60,1.03,812)>=LEAST);const css=doc.head.kids[0].textContent;assert.ok(!/animation|transition/.test(css),'nothing moves by itself, so there is nothing to turn off');assert.match(css,/body\.clear:not\(\.clear-bars,\.clear-powers\) \.who-ring:not\(\.lock\)/,'a clean picture keeps the ring of somebody you locked on to');makeRing(null).draw({x:1,y:1})
+})
+test('the four rule files match their public fingerprints',()=>{
+  const was={'target.mjs':'c8713e536ebfe7fb','glass.mjs':'401d1c8abac18016','index.mjs':'f34a303962f81abd','rattle/laws.mjs':'9fcd672125219668'}
+  for(const [n,h] of Object.entries(was))assert.equal(createHash('sha256').update(readFileSync(new URL('./'+n,import.meta.url))).digest('hex').slice(0,16),h,n)
 })
 const fitted=existsSync(new URL('../arena.mjs',import.meta.url)),only={skip:!fitted&&'needs the fitted game'}
 const {makeReins}=fitted?await import('../reins.mjs'):{},{lens}=fitted?await import('../voyage.mjs'):{},{openPage}=fitted?await import('../fakepage.mjs'):{}

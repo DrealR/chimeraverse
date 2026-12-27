@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
-import {MOVES,buttonsOf,AT,COUNT} from './padmap.mjs'
+import {MOVES,buttonsOf,AT,COUNT,SETS} from './padmap.mjs'
 import {STEPS,makeCheck} from './padcheck.mjs'
 const here=existsSync(new URL('./play.mjs',import.meta.url))&&existsSync(new URL('./fakepage.mjs',import.meta.url)),{openPage}=here?await import('./fakepage.mjs'):{}
 const PADS={'the order of the rules':{id:'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)',mapping:'standard'},'the order of the cable':{id:'054c-0ce6-DualSense Wireless Controller',mapping:''}}
@@ -20,7 +20,7 @@ async function open(kind,search=''){
   const run=(k,on=[],axes=[0,0,0,0],each=()=>{})=>{held=pad(kind,on,axes);for(let i=0;i<k;i++){if(!(i&1))g.pad();g.one(1/120);each(!(i&1))}} // sixty pictures a second, two steps of the law in each
   g.open();run(4);for(let i=0;i<900&&g.arena.s.phase!=='fight';i++)run(1);run(2,[2]);run(4);return {page,g,run}
 }
-const LONG=new Set(['grab','beam','call','ask','pull','push','bear','mend','guard','charge','boost','rise','drop'])
+const LONG=new Set(['grab','beam','call','ask','pull','push','bear','mend','guard','charge','boost','rise','drop','small','big'])
 for(const [kind,slow] of [...Object.keys(PADS).map(k=>[k,1]),[Object.keys(PADS)[0],2.3]])test(`every move is done with a controller alone, buttons in ${kind}${slow>1?', in the slow practice':''}`,{skip:!here&&'it needs the fight around it'},async()=>{
   const {page,g,run:run_}=await open(kind),run=(k,...a)=>run_(k>12?Math.round(k*slow/2)*2:k,...a);try{
     if(slow>1){g.padroom.clock.start();run_(240);assert.equal(g.padroom.clock.pace,.45)}
@@ -30,9 +30,10 @@ for(const [kind,slow] of [...Object.keys(PADS).map(k=>[k,1]),[Object.keys(PADS)[
     while(!c.over){
       const q=c.step
       if(q.page||q.id==='view'||q.fights){c.skip();continue} // a parry needs somebody who strikes: the test below
+      for(let i=0;i<SETS.length&&!['stick','eyes'].includes(q.press)&&q.id!=='slam'&&!buttonsOf(q.press).length;i++){run(4,[AT.l2,AT.right]);run(4)}
       put(q.set);run(q.set==='as it is'?2:20)
       const stick=q.press==='stick',eyes=q.press==='eyes',on=stick||eyes?[]:q.id==='slam'?[AT.r2,AT.triangle]:buttonsOf(q.press),axes=stick||q.leans?[0,-1,0,0]:eyes?[0,0,1,0]:[0,0,0,0]
-      const shot=()=>{const b=f=>({x:[...f.x],v:[...f.v],guard:f.guard,bear:f.bear,hold:!!f.hold,mending:!!f.mending});return {f:b(me()),o:b(foe()),yaw:g.shot?.yaw??0,camera:'',page:null,trip:!!g.trip,cruise:60}},look=pic=>{if(pic&&!stick&&!eyes&&g.padroom.asked.length)c.pressed([...g.padroom.asked],0);c.saw(shot(),s().events.filter(e=>e.by===g.me).map(e=>e.type),0)}
+      const shot=()=>{const b=f=>({size:f.bulk?.at??1,x:[...f.x],v:[...f.v],guard:f.guard,bear:f.bear,hold:!!f.hold,mending:!!f.mending});return {f:b(me()),o:b(foe()),yaw:g.shot?.yaw??0,camera:'',page:null,trip:!!g.trip,cruise:60}},look=pic=>{if(pic&&!stick&&!eyes&&g.padroom.asked.length)c.pressed([...g.padroom.asked],0);c.saw(shot(),s().events.filter(e=>e.by===g.me).map(e=>e.type),0)}
       if(q.id==='slam')for(let i=0;i<120*slow&&!me().hold;i+=2)run(2,[AT.r2]);else if(on.length>1)run(4,[on[0]]);if(q.id==='windup')run(260,[AT.l2]);if(q.leans)run(4,[],axes);look();if(stick||eyes)c.pressed([q.press],0)
       if(q.press==='ask'&&slow>1){c.skip();continue} // that arrow is the speed there
       const time=q.id==='wind'?90:stick||eyes||LONG.has(q.id)?140:q.id==='let'?12:10;let ok=()=>c.ticked||c.over
@@ -115,7 +116,7 @@ test('R2 is the hand: the press takes them, down holds on, and letting go throws
     put(5);take();run(60,[AT.r2]);run(8,[AT.r2],[-1,0,0,0]);const was=[...foe().x];run(4);run(20);const left=foe().x.map((v,i)=>v-was[i]);assert.ok(right.reduce((a,v,i)=>a+v*left[i],0)<0,'the other way is the other way')
     put(5);run(6,[AT.r2]);run(60);assert.ok(said.includes('grab')&&said.includes('fling'),'a tap is both in one: '+said.join(' '))
     put(42);run(6,[AT.r2]);run(100);assert.ok(said.includes('grab')&&said.includes('fling'),'from farther off you go there first: '+said.join(' '))
-    put(150);run(30,[AT.r2]);run(60);assert.ok(!said.includes('grab')&&!said.includes('fling'));assert.match(q.caption(),/Too far to grab/,'and out of reach it is said')
+    put(150);run(30,[AT.r2]);run(60);assert.ok(!said.includes('grab')&&!said.includes('fling'));assert.match(q.caption(),/^[A-Z][\w’' -]* is \d+ m away\. Grab reaches 135 m\.$/,'and out of reach it is said with name and distance')
   }finally{q.page.close()}
 })
 test('with somebody in your hands Square hits them, Triangle slams them down and Cross leaps with them',{skip:!here&&'it needs the fight around it'},async()=>{

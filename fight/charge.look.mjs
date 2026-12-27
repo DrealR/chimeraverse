@@ -66,12 +66,12 @@ function kit(gl){
 }
 export const sources=Object.freeze({skin:[SKIN_VS,SKIN_FS],ring:[RING_VS,RING_FS],stone:[STONE_VS,STONE_FS]})
 // The body as flat lines on the sheet that faces the eye. b: the eye (r, u, f and off), x: where the body is, lean: which way the light rises there.
-export function flat(b,x,bones,lean){
+export function flat(b,x,bones,lean,K=1){
   const c=add(x,b.off),z=dot(c,b.f);if(z<.5)return null;const unit=v=>{const l=hypot(...v)||1;return v.map(q=>q/l)};b={...b,r:unit(b.r),u:unit(b.u)} // the page hands these over shortened by how wide the eye sees
   let rx=dot(lean,b.r),ry=dot(lean,b.u);const l=hypot(rx,ry);if(l<.05){rx=0;ry=1}else{rx/=l;ry/=l}
-  const rise=add(b.r.map(v=>v*rx),b.u,ry),side=add(b.r.map(v=>v*ry),b.u,-rx),cs=dot(c,side),cr=dot(c,rise),on=p=>{const q=add(c,p),k=z/max(.3,dot(q,b.f));return [dot(q,side)*k-cs,dot(q,rise)*k-cr]}
-  const segments=new Float32Array(SEGMENTS*4),box=[1e9,1e9,-1e9,-1e9];LINES.forEach(([m,n,r],i)=>{const p=on(placeOf(bones,m)),q=on(placeOf(bones,n));segments.set([...p,...q],i*4);for(const [X,Y] of [p,q]){box[0]=min(box[0],X-r);box[1]=min(box[1],Y-r);box[2]=max(box[2],X+r);box[3]=max(box[3],Y+r)}})
-  return {c,z,side,rise,segments,box,crown:on(placeOf(bones,'head')),short:max(.35,l)}
+  const rise=add(b.r.map(v=>v*rx),b.u,ry),side=add(b.r.map(v=>v*ry),b.u,-rx),cs=dot(c,side),cr=dot(c,rise),on=p=>{const q=add(c,p),k=z/max(.3,dot(q,b.f));return K===1?[dot(q,side)*k-cs,dot(q,rise)*k-cr]:[(dot(q,side)*k-cs)/K,(dot(q,rise)*k-cr)/K]},there=n=>bones||K===1?placeOf(bones,n):placeOf(bones,n).map(v=>v*K)
+  const segments=new Float32Array(SEGMENTS*4),box=[1e9,1e9,-1e9,-1e9];LINES.forEach(([m,n,r],i)=>{const p=on(there(m)),q=on(there(n));segments.set([...p,...q],i*4);for(const [X,Y] of [p,q]){box[0]=min(box[0],X-r);box[1]=min(box[1],Y-r);box[2]=max(box[2],X+r);box[3]=max(box[3],Y+r)}})
+  return {c,z,side:K===1?side:side.map(v=>v*K),rise:K===1?rise:rise.map(v=>v*K),segments,box,crown:on(there('head')),short:max(.35,l)}
 }
 const FAT=new Float32Array(LINES.map(l=>l[2]))
 const EARTH=[[.62,.60,.58],[.44,.33,.24],[.50,.42,.30],[.55,.53,.50]]
@@ -84,8 +84,8 @@ export function makeCharge({phone=false}={}){
     let u=rings.length?k.use(k.ring):null;if(u){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-4);gl.uniformMatrix4fv(u.uVP,false,b.VP)
       for(const r of rings){gl.uniform3fv(u.uAt,add(r.at,b.off));gl.uniform1f(u.uSize,r.size);gl.uniform3fv(u.uHue,lit(r.hue));gl.uniform4f(u.uRing,...r.ring);gl.uniform4f(u.uRun,...r.run);gl.drawArrays(gl.TRIANGLES,0,6)}gl.disable(gl.POLYGON_OFFSET_FILL)}
     u=skins.length?k.use(k.skin):null;if(u){gl.uniformMatrix4fv(u.uVP,false,b.VP);gl.uniform1fv(u.uFat,FAT)
-      for(const s of skins){const p=flat(b,s.x,s.bones,s.lean);if(!p)continue;const L=s.look.tongue*s.grow*p.short*(1+.28*s.beat),w=s.look.skin*(.35+.65*s.grow)*(1+.7*s.beat),far=max(w,.004*p.z)
-        gl.uniform3fv(u.uAt,p.c);gl.uniform3fv(u.uSide,p.side);gl.uniform3fv(u.uRise,p.rise);gl.uniform1f(u.uBack,1+.42/p.z);gl.uniform4f(u.uBox,p.box[0]-far-.25-L*.12,p.box[1]-far-.1,p.box[2]+far+.25+L*.12,p.box[3]+far+L*1.15+.2)
+      for(const s of skins){const p=flat(b,s.x,s.bones,s.lean,s.k);if(!p)continue;const L=s.look.tongue*s.grow*p.short*(1+.28*s.beat),w=s.look.skin*(.35+.65*s.grow)*(1+.7*s.beat),far=max(w,.004*p.z/s.k)
+        gl.uniform3fv(u.uAt,p.c);gl.uniform3fv(u.uSide,p.side);gl.uniform3fv(u.uRise,p.rise);gl.uniform1f(u.uBack,1+.42*s.k/p.z);gl.uniform4f(u.uBox,p.box[0]-far-.25-L*.12,p.box[1]-far-.1,p.box[2]+far+.25+L*.12,p.box[3]+far+L*1.15+.2)
         gl.uniform4fv(u.uSeg,p.segments);gl.uniform4f(u.uGo,s.time,s.seed,s.show,s.calm?.35:1);gl.uniform4f(u.uFlame,L,far,s.look.core+(1-s.look.core)*.35*s.beat,s.look.grain);gl.uniform2f(u.uCrown,...p.crown);gl.uniform3fv(u.uHue,lit(s.hue));gl.drawArrays(gl.TRIANGLES,0,6)}}
     if(hung.length&&(u=k.use(k.stone))){const S=new Float32Array(MOST*4),C=new Float32Array(MOST*4);gl.uniformMatrix4fv(u.uVP,false,b.VP);gl.uniform3fv(u.uOff,b.off);gl.uniform3fv(u.uSun,b.sky.uSun);gl.uniform3fv(u.uSunCol,b.sky.uSunCol);gl.uniform3fv(u.uZen,b.sky.uZen)
       for(const h of hung){h.list.forEach((s,i)=>{S.set([...s.x,s.r],i*4);C.set([...s.c,s.seed],i*4)});gl.uniform4fv(u.uS,S);gl.uniform4fv(u.uC,C);gl.uniform3fv(u.uFrom,h.from);gl.uniform3fv(u.uHue,lit(h.hue));gl.drawArraysInstanced(gl.TRIANGLES,0,12*8*6,h.list.length)}}
@@ -94,21 +94,21 @@ export function makeCharge({phone=false}={}){
     // How much of the picture is left while somebody gathers. The page multiplies the whole picture with it, slowly, never as a flash.
     dim:k=>k*(1-dark),
     get now(){return {skins,rings,hung,dark}},
-    draw(pen,q,{at,door,tint,calm=false,time=0,eye=null,f:who=()=>null,bones=()=>null,view=null,grid=null,aloft=false}){
+    draw(pen,q,{at,door,tint,calm=false,time=0,eye=null,f:who=()=>null,bones=()=>null,size:large=()=>1,view=null,grid=null,aloft=false}){
       const dt=clamp(time-was,0,.1);was=time;skins=[];rings=[];hung=[];let veil=0
       for(const b of q.bodies){
-        const x=at(b.id),f=who(b.id);if(!x)continue;const o=clamp(door(b.id)),share=clamp((f?.charge??0)/(f?.cap??FULL)),m=steps.at(b.id,share,dt),hue=tint(b.id),look=lookAt(m.level),held=m.step===4?.34:0
+        const x=at(b.id),f=who(b.id);if(!x)continue;const K=large(b.id);const o=clamp(door(b.id)),share=clamp((f?.charge??0)/(f?.cap??FULL)),m=steps.at(b.id,share,dt),hue=tint(b.id),look=lookAt(m.level),held=m.step===4?.34:0
         const goal=max(smooth(0,.55,o),held),g=shown.get(b.id)??0,grow=g+(goal-g)*(1-exp(-dt*(goal>g?15:7)));shown.set(b.id,grow)
         if(grow<.02)continue
         const v=f?.v??[0,0,0],sp=hypot(...v),drag=sp>1?min(1.3,sp*.02)/sp:0,lean=[-v[0]*drag,1-v[1]*drag,-v[2]*drag],flash=calm?0:m.beat*o
-        skins.push({id:b.id,x,bones:bones(b.id),lean,look,grow,beat:flash,time:time*(calm?.45:1)*(1-.6*b.hush),seed:(b.id*1.37+.31)%9,show:smooth(.02,.16,grow),calm,hue})
+        skins.push({id:b.id,x,k:K,bones:bones(b.id),lean,look,grow,beat:flash,time:time*(calm?.45:1)*(1-.6*b.hush),seed:(b.id*1.37+.31)%9,show:smooth(.02,.16,grow),calm,hue})
         pen.lamp(x,(60+520*o)*(.35+.16*m.level)*(1+.5*flash)*grow,hue)
         const away=eye?hypot(...sub(x,eye)):0;veil=max(veil,look.dark*smooth(.1,.9,o)/(1+Math.pow((away/70),2)))
         const g0=grid&&!aloft?under(grid,x):null,down=g0?x[1]-g0.y:99
-        if(g0&&down>-.2&&down<4.2&&o>.03&&look.ring>.2){const R=look.ring*(.55+.45*smooth(0,.7,o)),run=1-m.beat,flung=R*(1+1.5*(1-Math.pow((1-run),2)));rings.push({at:[x[0],g0.y+.045,x[2]],size:R*2.7,hue,ring:[R,.55*o,.030+.012*m.level,smooth(3.4,4,m.level)],run:[m.beat>0?flung:0,.09*m.beat+.01,calm?m.beat*.4:m.beat,smooth(.1,.6,o)]})}
+        if(g0&&down>-.2&&down/K<4.2&&o>.03&&look.ring>.2){const R=K*look.ring*(.55+.45*smooth(0,.7,o)),run=1-m.beat,flung=R*(1+1.5*(1-Math.pow((1-run),2)));rings.push({at:[x[0],g0.y+.045,x[2]],size:R*2.7,hue,ring:[R,.55*o,.030+.012*m.level,smooth(3.4,4,m.level)],run:[m.beat>0?flung:0,.09*m.beat+.01,calm?m.beat*.4:m.beat,smooth(.1,.6,o)]})}
         if(o>.03&&b.hush<.9){ // light on its way in: thin lines that curve about the body and end in the chest
-          const n=Math.round(look.threads*(phone||calm?.5:1)),L=8,heart=add(x,[0,.25,0]);for(let i=0;i<n;i++){const turn=i/n*2*PI+b.id,life=(calm?1.5:.78)*(1+.35*((i*5)%7)/7),c=time/life+i*.381,u=c%1,h=((i*7+Math.floor(c)*3)%11)/11,far=3.2+1.1*m.level+2.2*h,high=-.5+3.4*(((i*5+Math.floor(c)*7)%13)/13)
-            const P=k=>{const s=clamp(k),r=far*Math.pow((1-s),1.35)+.16,a=turn+1.5*(1-Math.pow((1-s),2));return [heart[0]+cos(a)*r,heart[1]+high*Math.pow((1-s),1.2),heart[2]+sin(a)*r]},nose=u*1.28,tail=nose-.28;let p=P(tail);if(nose>0)for(let k=1;k<=L;k++){const s=tail+(nose-tail)*k/L,e=P(s);if(s>0&&s<=1.02){const w=k/L,light=w*w*o*(1-b.hush)*(.8+.5*s);pen.glow(p,e,.030+.030*w,5,...mix(hue,WHITE,.25+.6*s*w).map(v=>v*1.5*light))}p=e}}
+          const n=Math.round(look.threads*(phone||calm?.5:1)),L=8,heart=add(x,[0,.25*K,0]);for(let i=0;i<n;i++){const turn=i/n*2*PI+b.id,life=(calm?1.5:.78)*(1+.35*((i*5)%7)/7),c=time/life+i*.381,u=c%1,h=((i*7+Math.floor(c)*3)%11)/11,far=K*(3.2+1.1*m.level+2.2*h),high=K*(-.5+3.4*(((i*5+Math.floor(c)*7)%13)/13))
+            const P=k=>{const s=clamp(k),r=far*Math.pow((1-s),1.35)+.16*K,a=turn+1.5*(1-Math.pow((1-s),2));return [heart[0]+cos(a)*r,heart[1]+high*Math.pow((1-s),1.2),heart[2]+sin(a)*r]},nose=u*1.28,tail=nose-.28;let p=P(tail);if(nose>0)for(let k=1;k<=L;k++){const s=tail+(nose-tail)*k/L,e=P(s);if(s>0&&s<=1.02){const w=k/L,light=w*w*o*(1-b.hush)*(.8+.5*s);pen.glow(p,e,K*(.030+.030*w),5,...mix(hue,WHITE,.25+.6*s*w).map(v=>v*1.5*light))}p=e}}
         }
         const list=[],most=min(MOST,Math.round(look.stones*(phone?.5:1)));if(most)for(const s of q.stones)if(s.by===b.id&&s.size>.06&&list.length<most){const r=clamp(s.size*1.35,.09,.46)*min(1,s.age*4);list.push({x:s.x,r,seed:(s.size*977)%1,c:s.mat?EARTH[s.mat&3]:[.70,.86,.95]})}
         if(list.length)hung.push({list,from:x,hue})

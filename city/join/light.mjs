@@ -3,6 +3,8 @@
 // Rule: sun, sky and the light that walks between the houses are the fight's (../../fight/daylight.glsl.mjs). A wall takes the light kept on the blocks behind it,
 //       from all eight round each point at once, so no block can be seen in it. Shadows are thrown by the skin itself, so they are as smooth as it is.
 // Mass: rooms behind glass, storeys, stone, paper (../skin/light.mjs), and what is inside a wall where the fight tore it.
+import {focus} from '../../fight/smooth-city/district.mjs'
+import {height} from '../../fight/smooth-city/height.mjs'
 import {glsl as DAY} from '../../fight/daylight.glsl.mjs'
 import {WALL,NEAR} from '../../fight/clearing.mjs'
 import {walls,bent} from '../skin/light.mjs'
@@ -123,7 +125,10 @@ layout(location=0) in vec3 aAt;layout(location=1) in vec3 aWay;layout(location=2
 layout(location=7) in vec4 aP;layout(location=8) in vec4 aQ;layout(location=9) in float aHash; // one of many (wares.mjs): where, how big, how turned
 uniform mat4 uVP;uniform mat3 uSpin;uniform vec3 uOff,uMove;uniform float uFlip,uLoose,uWare;
 out vec3 vAt,vWay,vP,vL,vKept,vPaint;out vec2 vUV;out float vOpen;flat out int vKin;flat out vec4 vHouse;flat out vec2 vSize;
+uniform float uHigh;
 vec3 kept(vec3 p,vec3 n,float open){
+  if(uHigh>0.)return daylightRound(3,n)*(.25+.75*open);
+  if(uGlobe.z>0.)return daylightRound(3,n)*(.25+.75*open);
   daylightLeft=99;vec3 E=vec3(0);float all=0.;ivec3 b=ivec3(floor(p-.5));
   for(int k=0;k<8;k++){ivec3 c=b+ivec3(k&1,k>>1&1,k>>2);if(!daylightIn(c))continue;vec3 e=max(vec3(0.),1.-abs(p-vec3(c)-.5));float w=e.x*e.y*e.z;if(w<.002)continue;uint v=texelFetch(uDaylightCity,c.xzy,0).r;if((v&255u)==0u)continue;
     for(int a=0;a<3;a++){int s=a*2+(n[a]<0.?1:0);float g=n[a]*n[a];if(g<.03||(v>>26>>s&1u)==0u)continue;E+=daylightTexel(daylightTile(v,s),daylightAcross(p-vec3(c),s))*g*w;all+=g*w;}}
@@ -152,19 +157,26 @@ vec3 window(){vec3 rim=vec3(0.);if(uFlip==0.&&uSee[0].w+uSee[1].w>.05){vec3 F=uS
 vec3 lamps(vec3 n,vec3 r,vec3 body,float gloss){vec3 c=vec3(0);for(int i=0;i<8;i++){if(uLamp[i].w<=0.)continue;vec3 l=uLamp[i].xyz-vL;float d2=dot(l,l),q=uLamp[i].w;l*=inversesqrt(max(d2,1e-4));float at=q/(d2+16.);c+=uLampC[i]*at*(max(dot(n,l),0.)*body+pow(max(dot(r,l),0.),30.)*gloss*.6+body*.06);}return c;}
 `
 export const wallFS=share+stuff+`
-in vec3 vAt,vWay,vKept,vPaint;in vec2 vUV;in float vOpen;flat in int vKin;flat in vec4 vHouse;flat in vec2 vSize;uniform mat3 uSpin;uniform float uShow;uniform int uWait;uniform vec3 uFrom,uTo;
+in vec3 vAt,vWay,vKept,vPaint;in vec2 vUV;in float vOpen;flat in int vKin;flat in vec4 vHouse;flat in vec2 vSize;uniform mat3 uSpin;uniform float uShow,uOther;uniform int uWait;uniform vec3 uFrom,uTo;
 // What a bright pane sees: the sky, and the town standing dark along the foot of it.
 vec3 around(vec3 r,vec3 near_){vec3 sky=daylightSky(vec3(r.x,abs(r.y),r.z));if(uFine==0)return mix(near_*.5,sky,smoothstep(0.,.2,r.y));float a=atan(r.z,r.x),h=.03+.30*fog(vec3(cos(a)*6.,sin(a)*6.,2.))*fog(vec3(cos(a)*2.,sin(a)*2.,7.))+.05*step(.5,fog(vec3(cos(a)*21.,sin(a)*21.,5.)));
   vec3 town=mix(near_*.42,daylightSky(normalize(vec3(r.x,.04,r.z))),.30);return mix(town,sky,smoothstep(h-.012,h+.03,r.y));}
-void main(){
+${height}
+${focus}
+vec3 wallLight(){
   vec2 f=fwidth(vUV);if(uFlip>0.&&vL.y<-.3)discard;vec3 way=facing(vWay)*(gl_FrontFacing?1.:-1.);
   if(vKin==7||vKin==${COPE}){vec3 g=cross(dFdx(vAt),dFdy(vAt));float l=length(g);if(l>1e-9)way=dot(g,way)<0.?-g/l:g/l;} // cut stone is flat to its edge
+  float screenHash=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   float show=uLoose>.5||uWait==2?uShow*smoothstep(${NEAR.toFixed(1)},${(NEAR*2).toFixed(1)},length(vP)):uShow;
-  if(show<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=show)discard; // what falls onto the lens gives way before it, as loose blocks do (../../fight/clearing.mjs)
+  if(show<1.&&screenHash>=show)discard; // what falls onto the lens gives way before it, as loose blocks do (../../fight/clearing.mjs)
+  if(uDistrict.x>0.&&screenHash>=outlineShare(show))discard;
+  if(uOther>0.&&screenHash<(uDistrict.x<0.?outlineShare(uOther):uOther))discard;
   // The blocks go the moment they are hit. The skin catches up a few pictures later, and until then it has a hole where they were.
-  if(uWait>0){vec3 q=vAt-facing(vWay)*1.05;float gone=uWait==1?textureLod(uGone,q/vec3(288.,160.,288.),0.).r:textureLod(uGone,q/vec3(288.,160.,288.),0.).g;gone+=(fog(vAt*.8)-.5)*.5*step(.04,gone);
-    if(uWait==1?gone>.5:gone<.5||any(lessThan(vAt,uFrom))||any(greaterThan(vAt,uTo)))discard;}
+  if(uWait>0){vec3 q=vAt-facing(vWay)*1.05;vec4 bits=textureLod(uGone,q/vec3(288.,160.,288.),0.);float gone=uWait==1?bits.r:uWait==3?bits.a:bits.g;gone+=(fog(vAt*.8)-.5)*.5*step(.04,gone);
+    if(uWait!=2?gone>.5:gone<.5||any(lessThan(vAt,uFrom))||any(greaterThan(vAt,uTo)))discard;}
   mat3 turned=uGlobe.z>0.?lean(upAt(uPin+spin()*(vAt-uPin)))*spin():uSpin;vec3 rim=window(),v=normalize(vP),n=turned*way,lv=v*turned;
+  if(uGlobe.z==0.||uHigh>=1.||screenHash<uHigh)
+    if(uHigh>0.)return above(n,v,rim,f);
   {vec3 t=vec3(-way.z,0.,way.x);t/=max(length(t),1e-4);vec3 ax=dFdx(vAt),ay=dFdy(vAt);vec2 ux=vec2(dFdx(vUV.x),dFdy(vUV.x));gAt=vAt;gIn=vec3(way.x,0.,way.z)/max(length(way.xz),1e-4);gAlong=t*(dot(ax,t)*ux.x+dot(ay,t)*ux.y<0.?-1.:1.);}
   Stuff s=stuffAt(vAt,way,lv,vPaint,vKin,vHouse,vUV,vSize,f.x,f.y);float torn=vKin==10?1.:0.;if(uPull.x>0.&&uLoose<.5)s.glow*=pulled(vAt);
   if(!gl_FrontFacing){s=Stuff(vec3(.085,.075,.068)*(.6+.8*fog(vAt*.9)),vec3(0),0.,0.,way,.4);torn=1.;} // the back of a wall, for the few pictures until the room behind it is there
@@ -174,7 +186,8 @@ void main(){
   float gloss=max(s.mirror,s.shine*.55),f0=mix(.03,.10,s.mirror)+.22*s.shine*(1.-s.mirror)*(1.-torn);
   c+=around(r,E)*mix(vec3(1),min(vec3(1.3),s.body*2.4),(1.-s.mirror)*.7)*(f0+(1.-f0)*f5*gloss)*mix(vOpen,1.,.35*s.mirror)*mix(1.,.5,torn);
   if(sun>0.){vec3 h=normalize(L-v+vec3(0,0,1e-5));c+=S*daylightGlint(mix(.62-.3*s.shine,.07,s.mirror),max(0.,dot(s.n,h)),max(.05,dot(L,h)),nl*sun)*mix(.05+.3*s.shine,.10,s.mirror);}
-  if(uPull.z>0.&&s.mirror>.01&&uLoose<.5)c+=clash(vAt,r)*(.11+.94*f5)*s.mirror;c+=lamps(s.n,r,s.body,gloss);oC=vec4(daylightReal(c+s.glow*1.15+rim,6e4),1.);}`
+  if(uPull.z>0.&&s.mirror>.01&&uLoose<.5)c+=clash(vAt,r)*(.11+.94*f5)*s.mirror;c+=lamps(s.n,r,s.body,gloss);return c+s.glow*1.15+rim;}
+void main(){oC=vec4(daylightReal(wallLight(),6e4),1.);}`
 
 // A block that came loose is a stone: broken along ten planes, no two alike, with one side still the wall it was, and small stones beside it.
 // The planes are asked again for every dot of the picture (STONE), so an edge is sharp however few triangles carry it. x, y, z and how far out; how much of that is luck.

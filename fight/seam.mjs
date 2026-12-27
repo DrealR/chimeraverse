@@ -12,7 +12,11 @@ const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0]
 const len=a=>hypot(a[0],a[1],a[2]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const unit=(a,other=[0,0,1])=>{const l=len(a);return l>1e-9?[a[0]/l,a[1]/l,a[2]/l]:other}
 const clip=(v,a,b)=>max(a,min(b,v)),num=(v,a,b,other)=>typeof v==='number'&&Number.isFinite(v)?clip(v,a,b):other
-const FAR=1e5,spot=v=>Array.isArray(v)&&v.length===3&&v.every(n=>typeof n==='number'&&Number.isFinite(n)&&abs(n)<=FAR)
+// The 100 km limit on a single ray or vector is independent of the origin.
+// At 1200 m/s two hours of flight cover 8,640 km. Leave room for the starting planet.
+const FAR=1e5,MAP=1e7
+const triple=(v,limit)=>Array.isArray(v)&&v.length===3&&[0,1,2].every(i=>Object.hasOwn(v,i)&&Number.isFinite(v[i])&&abs(v[i])<=limit)
+const spot=v=>triple(v,FAR),place=v=>triple(v,MAP)
 const need=(ok,what)=>{if(!ok)throw new RangeError(what)}
 const within=(v,a,b)=>typeof v==='number'&&Number.isFinite(v)&&v>=a&&v<=b
 
@@ -69,7 +73,7 @@ const L=seamLaws
 // ---------------------------------------------------------------- one beam
 // Rule: a beam is power moving one way at the speed of light. Its push is power over C.
 export function beam({id=0,from=[0,0,0],aim=[0,0,1],power=RATED,width=1,hz=146.83,phase=0}={}){
-  need(spot(from)&&spot(aim)&&len(aim)>1e-9,'a beam needs a place and a direction')
+  need(place(from)&&spot(aim)&&len(aim)>1e-9,'a beam needs a place and a direction')
   need(within(power,0,1e12),'power in watts');need(within(width,.3,12),'a width of 0.3 to 12 metres');need(within(hz,20,4000),'a note of 20 to 4000 hertz');need(within(phase,-1e6,1e6),'a phase')
   return {id,from:[...from],aim:unit(aim),spin:[0,0,0],power,width,hz,phase}
 }
@@ -99,7 +103,7 @@ export function path(b,wells=[],far=200,step=10){
   for(let gone=0;gone<far-1e-9;gone+=step){const s=min(step,far-gone);d=fall(x,d,pull,s);x=add(x,d,s);out.push([...x])}
   return out
 }
-const wellsOf=w=>Array.isArray(w)?w.slice(0,16).filter(h=>h&&spot(h.at)).map(h=>({at:h.at,strength:num(h.strength,-20,20,1)})):[]
+const wellsOf=w=>Array.isArray(w)?w.slice(0,16).filter(h=>h&&place(h.at)).map(h=>({at:h.at,strength:num(h.strength,-20,20,1)})):[]
 // Rule: parts share the power exactly. Fanning them out costs a push, and the one who splits it feels that push.
 export function split(b,parts){
   need(Array.isArray(parts)&&parts.length>0&&parts.length<=CROWD,'one to forty parts')
@@ -155,7 +159,7 @@ export function beats(hz,root){if(!(hz>0&&root>0&&hz/root<Infinity&&hz/root>0))r
 // A name made only of digits would read as a fighter's number, and one hand would drive two.
 const named=id=>Number.isSafeInteger(id)&&id>=0||typeof id==='string'&&!/^\d+$/.test(id)&&/^[\p{L}\p{N}][\p{L}\p{N}_.-]{0,39}$/u.test(id)
 export function seam({at=[0,60,0],sides=2}={}){
-  need(spot(at),'a seam is somewhere');need(Number.isSafeInteger(sides)&&sides>=2&&sides<=4,'two to four sides')
+  need(place(at),'a seam is somewhere');need(Number.isSafeInteger(sides)&&sides>=2&&sides<=4,'two to four sides')
   const s={time:0,at:[...at],p:[0,0,0],v:[0,0,0],energy:0,air:0,size:L.size(0),phase:0,swell:.3,hum:0,beat:0,strain:0,holds:HELD,squeeze:0,flux:0,mean:0,shine:0,keeps:false,sparks:0,rain:0,led:0,peak:0,vent:0,way:[0,1,0],over:null,events:[],
     side:Array.from({length:sides},(_,i)=>({i,push:[0,0,0],spill:0,r:1,gain:1,phase:0,sum:0})),lean:[]}
   s.air=RHO*4/3*PI*Math.pow(s.size,3);s.hum=L.hum(s.size,0);s.beat=L.beat(s.hum)
@@ -165,7 +169,7 @@ export function seam({at=[0,60,0],sides=2}={}){
 
   // Anyone may lean in at any time, on any side. Their note starts out of step and has to settle.
   function lean({id,side,from,hz=146.83,width=1,bond=.5}){
-    need(named(id),'a name');need(Number.isSafeInteger(side)&&side>=0&&side<sides,'a side');need(spot(from),'a place to stand')
+    need(named(id),'a name');need(Number.isSafeInteger(side)&&side>=0&&side<sides,'a side');need(place(from),'a place to stand')
     need(within(hz,20,4000),'a note of 20 to 4000 hertz');need(within(width,.3,12),'a width of 0.3 to 12 metres');need(within(bond,0,1),'a bond between 0 and 1')
     const old=find(id),turn=s.side[side],start=turn.sum>0?turn.phase+((hz*s.time)%1-.5)*1.4*PI:0
     if(old){Object.assign(old,{on:true,hz,bond,from:[...from]});if(old.side!==side)Object.assign(old,{side,lit:0,phase:start,held:[0,0],placed:false});old.body.width=width;say('join',{by:id,side},news);return old}
@@ -200,7 +204,7 @@ export function seam({at=[0,60,0],sides=2}={}){
     l.spent=0;l.recoil=[0,0,0]
     const cooled=l.heat*(1-exp(-COOL*dt));l.heat-=cooled;book.warm+=cooled
     if(l.burnt&&l.heat<.15*HANDS){l.burnt=false;say('cool',{by:l.id})}
-    if(h&&spot(h.from))l.from=[...h.from]
+    if(h&&place(h.from))l.from=[...h.from]
     if(h&&h.width!==undefined)l.body.width=num(h.width,.3,12,l.body.width)
     if(h&&h.hz!==undefined)l.hz=num(h.hz,20,4000,l.hz)
     l.here=!!h

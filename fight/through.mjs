@@ -9,6 +9,7 @@
 // The pieces take less from you than real ones would. That is a choice, so that running through a house stays a joy.
 // Somebody who was knocked away or thrown goes through as well, and there the pieces take what they really take (knock.mjs).
 import {KNOCK,struck} from './knock.mjs'
+import {sizeOf,tall} from './size.mjs'
 export const THROUGH=Object.freeze({
   from:34,on:12,stays:1.3,      // m/s that open a wall, m/s that keep it open, and s after each piece that this holds
   carry:.06,work:.35,           // how much of a piece's weight the body has to take along, and how much of its strength it has to pay
@@ -18,10 +19,10 @@ export const THROUGH=Object.freeze({
 })
 const {min,max,abs,hypot,sqrt}=Math,T=THROUGH
 // Is this piece of wall in the way of a body going along d? q: from the body to the middle of the piece, half: half a block.
-export function inWay(q,d,half){
+export function inWay(q,d,half,own=1){
   const along=q[0]*d[0]+q[1]*d[1]+q[2]*d[2];if(along<=0)return false
-  const flat=hypot(d[0],d[2]);if(flat<.7)return hypot(q[0]-d[0]*along,q[1]-d[1]*along,q[2]-d[2]*along)<half+T.round
-  const x=-d[2]/flat,z=d[0]/flat;return abs(q[0]*x+q[2]*z)<half*(abs(x)+abs(z))+T.wide&&abs(q[1]-d[1]*along*.5)<half+T.tall
+  const flat=hypot(d[0],d[2]);if(flat<.7)return hypot(q[0]-d[0]*along,q[1]-d[1]*along,q[2]-d[2]*along)<half+T.round*own
+  const x=-d[2]/flat,z=d[0]/flat;return abs(q[0]*x+q[2]*z)<half*(abs(x)+abs(z))+T.wide*own&&abs(q[1]-d[1]*along*.5)<half+T.tall*own
 }
 // Which face of a piece the old rules would push you off: the nearest one with nothing before it. Ahead of you, it would stop you dead, and that for a shoulder.
 export function faces(q,d,solid){const k=[0,1,2].sort((a,b)=>abs(q[b])-abs(q[a])).find(k=>!solid(k,-Math.sign(q[k])))??1;return q[k]*d[k]>0&&abs(d[k])>.35}
@@ -34,8 +35,8 @@ export function throughOf({s,grid,free,steered,strength,r,half=1,full=()=>false}
     meet(f,next,m,c,id){
       const hurled=!!f.knock&&!f.heldBy?.length;if(c[1]<1||!hurled&&!goes(f))return 0
       const v=hypot(f.v[0],f.v[1],f.v[2]),inside=f.through>s.time;if(v<(hurled?inside?KNOCK.goes:KNOCK.on:inside?T.on:T.from))return 0
-      const q=[m[0]-next[0],m[1]-next[1],m[2]-next[2]],flies=!!s.climb?.wings?.[f.i]&&s.climb.mode[f.i]==='air';if(!flies&&q[1]<-half-1.2)return 0
-      const d=f.v.map(x=>x/v);if(!inWay(q,d,half))return abs(q[1])<half+1.2&&(inside||faces(q,d,(k,to)=>grid.get(c[0]+(k===0?to:0),c[1]+(k===1?to:0),c[2]+(k===2?to:0))))?-1:0
+      const q=[m[0]-next[0],m[1]-next[1],m[2]-next[2]],flies=!!s.climb?.wings?.[f.i]&&s.climb.mode[f.i]==='air';const own=sizeOf(f),sole=-half-1.2-tall(f);if(!flies&&q[1]<sole)return 0
+      const d=f.v.map(x=>x/v);if(!inWay(q,d,half,own))return abs(q[1])<half+1.2*own&&(inside||faces(q,d,(k,to)=>grid.get(c[0]+(k===0?to:0),c[1]+(k===1?to:0),c[2]+(k===2?to:0))))?-1:0
       const {weight,work}=strength(id);if(.5*f.mass*v*v<work*1.5||full())return 0
       const hit=hurled?struck(v,f.mass,weight,work):null;if(hit&&!hit.through)return 0
       const w=hit?hit.speed:after(v,f.mass,weight,work),fly=hit?hit.pieces:min(T.most,v*T.fly),spread=()=>(r()-.5)*T.scatter
@@ -45,8 +46,8 @@ export function throughOf({s,grid,free,steered,strength,r,half=1,full=()=>false}
       // around the hole the wall is cracked, and some of it comes along
       const share=rimOf(v),a=abs(d[0])>abs(d[2])?[0,0,1]:[1,0,0]
       for(let y=-1;y<=1;y++)for(let k=-1;k<=1;k++){if(!y&&!k)continue
-        const [x,h,z]=[c[0]+a[0]*k,c[1]+y,c[2]+a[2]*k];if(h<1||!grid.get(x,h,z)||!flies&&q[1]+y*half*2<-half-1.2||r()>=share)continue
-        if(!inWay([q[0]+a[0]*k*half*2,q[1]+y*half*2,q[2]+a[2]*k*half*2],d,half)&&!full())free(x,h,z,d.map((e,n)=>e*fly*.3*r()+spread()*.6+(n===1?1:0)))
+        const [x,h,z]=[c[0]+a[0]*k,c[1]+y,c[2]+a[2]*k];if(h<1||!grid.get(x,h,z)||!flies&&q[1]+y*half*2<sole||r()>=share)continue
+        if(!inWay([q[0]+a[0]*k*half*2,q[1]+y*half*2,q[2]+a[2]*k*half*2],d,half,own)&&!full())free(x,h,z,d.map((e,n)=>e*fly*.3*r()+spread()*.6+(n===1?1:0)))
       }
       return 1
     }

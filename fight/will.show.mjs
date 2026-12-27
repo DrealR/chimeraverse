@@ -84,7 +84,7 @@ export function makeShow({calm = false, phone = false, before = () => [], palm =
     const mode = e.type === 'will-push' ? 'push' : 'pull', f = s.f[e.by], o = e.to >= 0 ? s.f[e.to] : null; if (!f) return
     const key = e.by * 2 + (mode === 'push' ? 1 : 0), again = s.time - (last.get(key) ?? -9) < .62; last.set(key, s.time) // held on, it goes on more softly
     const a = [...(before()[e.by] ?? f.x)], b = o ? [...(before()[e.to] ?? o.x)] : [...e.at], D = max(2, hypot(...sub(b, a))), dv = o ? hypot(...sub(o.v, was[e.to] ?? o.v)) : 40
-    const q = {mode, by: e.by, to: o ? e.to : -1, k: again ? .30 : clamp(dv / 62, .45, 1), again, quiet: !!e.quiet, t: 0, D, a, b, from: null, dir: unit(sub(b, a)), seed: (turn = (turn + .37) % 1), n: 0, landed: false, met: false, panes: [], energy: e.energy ?? 0, law: mode === 'push' ? pushOf(D) : pullOf(D), bits: null}
+    const q = {mode, by: e.by, to: o ? e.to : -1, k: again ? .30 : clamp(dv / 62, .45, 1), again, t: 0, D, a, b, from: null, dir: unit(sub(b, a)), seed: (turn = (turn + .37) % 1), n: 0, landed: false, met: false, panes: [], energy: e.energy ?? 0, law: mode === 'push' ? pushOf(D) : pullOf(D), bits: null}
     while (blows.length >= (phone ? 3 : 5)) blows.shift(); blows.push(q); if (again) return
     q.still = stillOf(mode, D, calm)
     if (o) { const fold = o.down > .2; if (q.still) held.set(o.i, {by: q, at: b, off: null, age: 0, still: true}); if (fold && !calm) worn.set(o.i, {v: was[o.i] ?? [...o.v], q, fold: mode === 'push' ? .42 : .55}) }
@@ -95,14 +95,14 @@ export function makeShow({calm = false, phone = false, before = () => [], palm =
   function land(q, s) {
     const o = s.f[q.to], at = o ? held.get(q.to)?.at ?? o.x : add(q.a, q.dir, q.D), k = q.k, mine = tint(q.by)
     if (q.mode === 'push') {
-      if (o) { ring(at, q.dir, calm ? 6 : round(14 * few), .9 * k); if (!calm && !q.quiet) flash(add(at, q.dir, -1.2), 300 * k * clamp(q.D / 26, .3, 1), mine.map(v => .5 + v * .8), .20)
+      if (o) { ring(at, q.dir, calm ? 6 : round(14 * few), .9 * k); if (!calm) flash(add(at, q.dir, -1.2), 300 * k * clamp(q.D / 26, .3, 1), mine.map(v => .5 + v * .8), .20)
         for (let i = 0; i < (calm ? 8 : 30) * few; i++) { const w = [r() - .5, r() - .5, r() - .5]; spark(add(at, w, 1.6), add(q.dir.map(v => v * (50 + 80 * r()) * k), w, 46), .25 + .3 * r(), .055, (i % 3 ? [1, 1.05, 1.15] : mine).map(v => v * 1.9), 1.1, 5) } }
       if (!calm) feel(.62 * k, 1.05 * k); sound('hit', at, q)
     } else { if (o) for (let i = 0; i < (calm ? 4 : 10) * few; i++) puff(add(at, [r() - .5, r() - .5, r() - .5], 2.4), q.dir.map(v => -v * (14 + 16 * r())), .7, 4, .5, [.9, .93, .98], .22); if (!calm) feel(.12 * k, .42 * k); sound('tug', at, q) }
   }
   // Drawn close enough to take hold of: both stop for an instant.
   function meet(q, s) {
-    q.met = true; const f = s.f[q.by], o = s.f[q.to], at = mix(f.x, o.x, .5); if (!calm) { for (const g of [f, o]) held.set(g.i, {by: q, at: [...g.x], off: null, age: 0, still: true, left: .08}); feel(.55, .95); if (!q.quiet) flash(at, 90, tint(q.by).map(v => .5 + v * .7), .18) }
+    q.met = true; const f = s.f[q.by], o = s.f[q.to], at = mix(f.x, o.x, .5); if (!calm) { for (const g of [f, o]) held.set(g.i, {by: q, at: [...g.x], off: null, age: 0, still: true, left: .08}); feel(.55, .95); flash(at, 90, tint(q.by).map(v => .5 + v * .7), .18) }
     ring(at, q.dir, calm ? 5 : round(12 * few), .7); for (let i = 0; i < (calm ? 6 : 22) * few; i++) spark(at, [(r() - .5) * 70, (r() - .5) * 70, (r() - .5) * 70], .2 + .22 * r(), .05, (i % 2 ? [1.8, 1.9, 2.1] : tint(q.by).map(v => v * 2)), 1.2, 12); sound('jolt', at, q)
   }
   function put(from, x) { if (!held.size) return x; const all = before(); for (const [i, q] of held) if (all[i] === from) { if (q.still) return [...q.at]; q.off ??= sub(q.at, x); return add(x, q.off, exp(-q.age * 12)) } return x }

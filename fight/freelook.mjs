@@ -11,11 +11,13 @@ const {hypot,abs,min,max,sin,cos,asin,atan2,exp,log,PI,tan,ceil}=Math
 export const CLOSE=4.2,FAR=420                      // the arm, from over the shoulder to the whole city
 export const LOW=-1.48,HIGH=1.48                    // 85 degrees down and up
 export const REST_TILT=-.14                         // how it looks at somebody when nobody asked for anything else
-export const PLACES=Object.freeze({shoulder:10,runner:14,wide:28}) // the three places the camera button steps through
+export const PLACES=Object.freeze({shoulder:10,runner:18,wide:34}) // the three places the camera button steps through
 export const WAITS=1.5,BEHIND=1.05                  // s after a hand before it drifts, and how fast it drifts at most, 1/s
 export const GROUP=70,MOST=3.4                      // how near somebody counts as near, m, and how much longer the arm may get for them
 export const REACHES=18,CONE=.62,SIGHT=230          // arm's length, m. How far off the middle of the view somebody still counts, rad. How far a move finds somebody, m
-export const HOLD=160                                // how near somebody has to be to lock on to them, m. Past SIGHT it lets go
+export const HOLD=160                                // up to here the one you look at comes first, m. Further out it is whoever you fight
+export const KEEPS=8000                              // a lock reaches and holds this far, m. A long knock never loses them
+export const SWING=.34                               // s: after the press the lens does the turning, and a thumb that shakes the stick does not count
 export const FLY=38,RUSH=4.6,EDGE=640,ROOF=520      // the free camera: m/s, times faster with boost, how far out and how high it goes, m
 export const KEEP=10                                 // no wall brings the lens nearer than this by itself: two and a half times as far as the body is tall, m
 export const GLIDE=.3                                // s
@@ -24,6 +26,9 @@ const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0]
 const clamp=(v,a,b)=>max(a,min(b,v)),soft=v=>{const t=clamp(v,0,1);return t*t*(3-2*t)},fine=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite),near=(rate,dt)=>1-exp(-rate*dt)
 export const turn=(a,b)=>{const d=(b-a)%(2*PI);return d>PI?d-2*PI:d<-PI?d+2*PI:d}
 const ahead=(yaw,tilt)=>[sin(yaw)*cos(tilt),sin(tilt),-cos(yaw)*cos(tilt)],right=yaw=>[cos(yaw),0,sin(yaw)]
+export const TOW=Object.freeze({back:.58,close:.2,side:.14,up:.1,per:.045,quick:2.6,gives:9.5,used:420}) // the most it is left behind, as a part of the arm: behind you, in front, to the side, up. per: s. quick: how soon its own speed is yours, 1/s. gives: how soon it gives way, 1/s. used: at this speed, m/s, one more push moves it half as much
+// What the lens lags by, m: d is your speed less its own, m/s.
+export const towOf=(d,yaw,tilt,dist,own=0)=>{const F=ahead(yaw,tilt),R=right(yaw),U=[-sin(yaw)*sin(tilt),cos(tilt),cos(yaw)*sin(tilt)],on=a=>(d[0]*a[0]+d[1]*a[1]+d[2]*a[2])*TOW.per,less=1/(1+Math.pow((own/TOW.used),2)),hold=(q,most)=>most*Math.tanh(q/most),part=1-soft((dist-14)/26),f=on(F),b=hold(f,(f>0?TOW.back:TOW.close)*dist)*part*less,r=hold(on(R),TOW.side*dist)*part*less,u=hold(on(U),TOW.up*dist)*part*less;return [0,1,2].map(k=>-(F[k]*b+R[k]*r+U[k]*u))}
 const heading=v=>atan2(v[0],-v[2]),flat=v=>hypot(v[0],v[2])
 
 // eye: start from a picture there is already, wherever its lens is. It glides from there.
@@ -53,7 +58,7 @@ function room(p,d,most,w,is=tight){
 export const clear=(p,d,most,w)=>room(p,d,most,w),fits=(p,w)=>!tight(p,w)
 // The shoulder: a little to the right of the body and above it, so the body never hides what is ahead. From far away the body is the middle.
 // Over somebody in the water it stays above the surface, so the lens keeps its place while they sink in, and comes over the edge of a quay beside them.
-const pivotOf=(x,yaw,dist,w,k=1-soft((dist-6)/20))=>{if(x[1]<w.low&&!inside(x,w)){const up=[x[0],max(x[1]+.55+.65*k,w.low+.35),x[2]];return k<=0?up:add(up,right(yaw),room(up,right(yaw),1.3*k,w))}const up=add(x,[0,1,0],wall(x,w)?.55:room(x,[0,1,0],.55+.65*k,w));return wall(x,w)||k<=0?up:add(up,right(yaw),room(up,right(yaw),1.3*k,w))}
+const pivotOf=(x,yaw,dist,w,k=1-soft((dist/w.size-6)/20),z=w.size)=>{if(x[1]<w.low&&!inside(x,w)){const up=[x[0],max(x[1]+(.55+.65*k)*z,w.low+.35),x[2]];return k<=0?up:add(up,right(yaw),room(up,right(yaw),1.3*k*z,w))}const up=add(x,[0,1,0],wall(x,w)?.55*z:room(x,[0,1,0],(.55+.65*k)*z,w));return wall(x,w)||k<=0?up:add(up,right(yaw),room(up,right(yaw),1.3*k*z,w))}
 // Right beside a wall the shoulder gives way a little, so there is room for the lens to rise along it.
 const ASIDE=.75,gap=(p,d,w)=>{for(let s=.25;s<=ASIDE+1e-9;s+=.25)if(wall(add(p,d,s),w)){let a=s-.25,b=s;for(let k=0;k<4;k++){const m=(a+b)/2;if(wall(add(p,d,m),w))b=m;else a=m}return a}return ASIDE}
 const giving=(p,w)=>wall(p,w)||wall(add(p,[0,2,0]),w)?[0,0,0]:[[1,0,0],[0,0,1]].reduce((o,d)=>{const clear=d=>min(gap(p,d,w),gap(add(p,[0,2,0]),d,w)),a=clear(d),b=clear(d.map(v=>-v));return add(o,d,(a-b)/(a<ASIDE&&b<ASIDE?2:1))},[0,0,0])
@@ -62,7 +67,7 @@ const backOf=(yaw,tilt)=>ahead(yaw,tilt).map(v=>-v)
 const need=d=>d*soft((d-LONG)/(OVER-LONG))*(1-soft((d-OPEN)/(FREE-OPEN)))
 // How much steeper the lens has to look down for an arm of that length. A short arm is short already, so it keeps all of it, up to KEEP.
 function climb(p,yaw,tilt,dist,w,spin,v=null){
-  const far=need(dist),want=max(min(dist,KEEP),far),is=far>KEEP?wall:tight,top=tilt+STEEP,has=(y,t,q=p)=>room(q,backOf(y,t),want,w,is),full=want-1e-6
+  const far=need(dist),want=max(min(dist,KEEP*max(1,w.size)),far),is=far>KEEP?wall:tight,top=tilt+STEEP,has=(y,t,q=p)=>room(q,backOf(y,t),want,w,is),full=want-1e-6
   const one=(y,q=p)=>{
     const flat=has(y,tilt,q);if(flat>=full)return 0;let a=0,b=null,best=flat,at=0
     for(let l=.12;l<top+.12;l+=.12){const t=min(l,top),r=has(y,tilt-t,q);if(r>=full){b=t;break}a=t;if(r>best+.05){best=r;at=t}}
@@ -85,7 +90,7 @@ const SOON=[[.09,.12],[.18,.35],[.32,.68]]
 function length(p,yaw,tilt,dist,w,spin,v){
   const cast=(p,yaw,tilt)=>{const d=backOf(yaw,tilt),floor=d[1]<0?max(.5,(p[1]-w.low)/-d[1]):1/0,most=min(dist,floor),l=room(p,d,most,w);return {l,floor,hit:l<most-1e-6}} // looking up from below, the ground is where the arm would like to end
   const {l:n,floor,hit}=cast(p,yaw,tilt),l=hit?n:dist,past=soft((dist-OPEN)/(FREE-OPEN)),hard=l+(dist-l)*past,ground=min(hard,floor);if(dist>OVER&&past>.5)return {hard,goal:ground}
-  let goal=ground;const fast=len(v);if(abs(spin[0])+abs(spin[1])>.1||fast>2)for(const [t,k] of SOON){const m=min(fast*t,12),q=cast(fast>2?add(p,v,m/fast):p,yaw+clamp(spin[0]*t,-.8,.8),clamp(tilt+clamp(spin[1]*t,-.5,.5),LOW,HIGH));if(!(fast>2&&wall(add(p,v,m/fast),w)))goal=min(goal,max(q.l+(dist-q.l)*k,dist<=LONG?min(ground,KEEP):0))} // nearer than KEEP only for a wall that is there, not for one that may come
+  let goal=ground;const fast=len(v);if(abs(spin[0])+abs(spin[1])>.1||fast>2)for(const [t,k] of SOON){const m=min(fast*t,12),q=cast(fast>2?add(p,v,m/fast):p,yaw+clamp(spin[0]*t,-.8,.8),clamp(tilt+clamp(spin[1]*t,-.5,.5),LOW,HIGH));if(!(fast>2&&wall(add(p,v,m/fast),w)))goal=min(goal,max(q.l+(dist-q.l)*k,dist<=LONG?min(ground,KEEP*max(1,w.size)):0))} // nearer than KEEP only for a wall that is there, not for one that may come
   return {hard,goal:max(goal,min(ground,2))}
 }
 
@@ -105,27 +110,27 @@ export function vantage(world,{dist=PLACES.shoulder}={}){
 // input: turn [right, up] in radians, zoom a factor (it glides there), pinch a factor (fingers, so it goes with them), one press each of centre, ahead, lock, free, face, and next, -1 or 1: the one to the left or right of whom it is locked on to. fly [right, up, forward] and fast are for the free camera.
 // world: hero {x,v,face}. foes [{i,x,friend}], whoever is there. A friend is kept in the picture and never aimed at. target: who the fight means. solid(p). low, the ground. travel: the player's own hands move the body. boost: at full speed, which widens the picture a little. way: where the body travels, if not along v.
 const quiet={x:[0,0,0],v:[0,0,0],face:[0,0,1]}
-const tidy=w=>({foes:[],target:null,solid:()=>false,low:-1/0,aspect:1.6,calm:false,drift:true,travel:false,boost:false,way:null,...w,hero:{...quiet,...w?.hero}})
+const tidy=w=>({foes:[],size:1,target:null,solid:()=>false,low:-1/0,aspect:1.6,calm:false,drift:true,travel:false,boost:false,way:null,...w,hero:{...quiet,...w?.hero}})
 export function step(s,input={},world={},dt=0){
   dt=Number.isFinite(dt)?clamp(dt,0,.1):0;const w=tidy(world);if(!fine(w.hero.x))return s
-  const a=Number.isFinite(input.turn?.[0])?input.turn[0]:0,b=Number.isFinite(input.turn?.[1])?input.turn[1]:0,pinch=input.pinch>0&&Number.isFinite(input.pinch)?input.pinch:1,zoom=(input.zoom>0&&Number.isFinite(input.zoom)?input.zoom:1)*pinch
+  const swings=(s.swing??0)>0,a=!swings&&Number.isFinite(input.turn?.[0])?input.turn[0]:0,b=!swings&&Number.isFinite(input.turn?.[1])?input.turn[1]:0,pinch=input.pinch>0&&Number.isFinite(input.pinch)?input.pinch:1,zoom=(input.zoom>0&&Number.isFinite(input.zoom)?input.zoom:1)*pinch
   const turned=a!==0||b!==0;let rest=turned?0:s.rest+dt;const x=w.hero.x,v=fine(w.hero.v)?w.hero.v:[0,0,0]
   const went=s.hero?sub(x,s.hero):[0,0,0],going=!!w.way||len(went)>1e-6 // the fight may stand still, or run backwards
-  let {yaw,tilt,ask,dist,pull,set,lock,on,goal,lift,reach,slip,from,place}=s;yaw+=a;tilt=clamp(tilt+b,LOW,HIGH);if(turned)goal=null
+  let {yaw,tilt,ask,dist,pull,set,lock,on,goal,lift,reach,slip,from,place}=s,swing=max(0,(s.swing??0)-dt);yaw+=a;tilt=clamp(tilt+b,LOW,HIGH);if(turned)goal=null
   const even=near(w.calm?1e9:6,dt),wider=!turned&&w.boost&&w.travel&&going&&!w.calm&&len(v)>20?WIDE+FAST:s.wide>WIDE+FAST||!turned?WIDE:s.wide,base={...s,cut:false,rest,yaw,tilt,wide:s.wide+(wider-s.wide)*(s.wide>WIDE+FAST+1e-6||w.calm?even:near(wider>s.wide?2:3.4,dt)),lean:s.lean*(1-even)}
   if(input.free){if(s.free)return settle({...base,free:null,from:null,slip:[0,0,0],hero:null,cut:true},w,0);return {...base,free:{at:eyeOf(s,w),v:[0,0,0]}}}
   if(s.free)return {...base,free:drift(s.free,yaw,tilt,input,zoom,w,dt),hero:[...x]}
   // whom it is locked on to
   const rivals=w.foes.filter(f=>!f.friend),behind=()=>{const h=flat(v)>8?v:w.hero.face;goal={yaw:fine(h)&&flat(h)>.05?heading(h):yaw,tilt:REST_TILT}}
-  if(input.lock){lock=!lock;on=null;goal=null;if(lock){on=pick(x,yaw,tilt,rivals,w.target);if(on===null){lock=false;behind()}}} // nobody near: it goes behind them instead
-  if(lock&&input.next){const to=beside(x,on,rivals,input.next);if(to!==null&&to!==on){on=to;rest=9}}
-  const held=lock?rivals.find(f=>f.i===on&&len(sub(f.x,x))<SIGHT):null,foe=lock?held??rivals.find(f=>f.i===(on===null?pick(x,yaw,tilt,rivals,w.target):inView(x,yaw,tilt,rivals,HOLD))):null;lock=!!foe;on=foe?foe.i:null // gone: somebody else in the picture, or it lets go
-  const mean=rivals.find(f=>f.i===w.target)??nearest(x,rivals),toward=o=>{const d=sub(o.x,x),l=flat(d);return {yaw:l>1?heading(d):yaw,tilt:clamp(atan2(d[1],max(l,1))*.8+REST_TILT*.7,-1,1)}}
+  if(input.lock){lock=!lock;on=null;goal=null;if(lock){on=pick(x,yaw,tilt,rivals,w.target);if(on===null){lock=false;behind()}else swing=SWING}} // nobody near: it goes behind them instead
+  if(lock&&input.next){const to=beside(x,on,rivals,input.next);if(to!==null&&to!==on){on=to;rest=9;swing=SWING}}
+  const held=lock?rivals.find(f=>f.i===on&&len(sub(f.x,x))<KEEPS):null,foe=lock?held??rivals.find(f=>f.i===(on===null?pick(x,yaw,tilt,rivals,w.target):inView(x,yaw,tilt,rivals,HOLD))):null;lock=!!foe;on=foe?foe.i:null;if(!foe)swing=0 // gone: somebody else in the picture, or it lets go
+  const mean=rivals.find(f=>f.i===w.target)??nearest(x,rivals),toward=o=>{const d=sub(o.x,x),l=flat(d);const e=atan2(d[1],max(l,1)),steep=soft((abs(e)-.55)/.5);return {yaw:l>1?heading(d):yaw,tilt:clamp(e*(.8+.2*steep)+REST_TILT*.7*(1-steep),max(LOW,-1.35),min(HIGH,1.35))}}
   if(input.centre){behind();ask=place;set=false}
   if(input.ahead){const h=fine(w.way)?w.way:v;if(flat(h)>.05)goal={yaw:heading(h),tilt:REST_TILT}} // where they are going, and nothing about how far away
   if(input.face&&mean)goal=toward(mean)
   if(foe){ // the hand first, then the one it is locked on to
-    const g=toward(foe),k=soft((rest-.5)/.7),r=near((w.calm?3:6.5)*k,dt),most=(w.calm?1.6:4.5)*dt;yaw+=clamp(turn(yaw,g.yaw)*r,-most,most);tilt+=clamp((g.tilt-tilt)*r,-most,most)
+    const g=toward(foe),k=swing>0?1:soft((rest-.25)/.45),r=near((swing>0?(w.calm?4:15):w.calm?3:6.5)*k,dt),most=(swing>0?(w.calm?4:15):w.calm?1.6:4.5)*dt;yaw+=clamp(turn(yaw,g.yaw)*r,-most,most);tilt+=clamp((g.tilt-tilt)*r,-most,most)
   }else if(goal){const r=near(w.calm?5:9,dt);yaw+=turn(yaw,goal.yaw)*r;tilt+=(goal.tilt-tilt)*r;if(abs(turn(yaw,goal.yaw))<.004&&abs(tilt-goal.tilt)<.004)goal=null}
   else if(w.drift&&w.travel&&going&&rest>WAITS){ // behind them, while they go somewhere. Flying towards the lens leaves it alone.
     const go=fine(w.way)?w.way:v,speed=flat(go),k=BEHIND*soft((speed-9)/45)*soft((rest-WAITS)/1.5)*(1-soft((dist-40)/60));if(k>0){yaw+=sin(turn(yaw,heading(go)))*k*dt;const up=clamp(asin(clamp(go[1]/max(len(go),1e-6),-1,1))*.35,-.35,.35);tilt+=(REST_TILT+up-tilt)*near(k*.5,dt)}
@@ -133,20 +138,22 @@ export function step(s,input={},world={},dt=0){
   // how long the arm is
   if(zoom!==1){if(pull!==1&&!set){ask=clamp(ask*pull,CLOSE,FAR);pull=1}ask=clamp(ask*zoom,CLOSE,FAR);set=true}
   const want=set?1:crowd(x,yaw,tilt,ask,w);if(rest>.6||set)pull+=(want-pull)*near(want>pull?1.5:.5,dt)
-  const target=min(FAR,ask*pull*(w.room>1?min(w.room,2):1)),whole=s.reach>=s.dist-1e-3;dist=clamp(dist*pinch,min(dist,target),max(dist,target));dist=exp(log(dist)+(log(target)-log(dist))*near(11,dt));if(abs(dist-target)<1e-4)dist=target
+  const target=min(FAR,ask*pull*(w.room>1?min(w.room,2):1)*w.size),whole=s.reach>=s.dist-1e-3;dist=clamp(dist*pinch,min(dist,target),max(dist,target));dist=exp(log(dist)+(log(target)-log(dist))*near(11,dt));if(abs(dist-target)<1e-4)dist=target
   // A body that is somewhere else at once: the lens keeps its place, and comes after it.
   const jump=s.hero?[sub(went,v.map(q=>q*dt)),sub(went,s.went)].reduce((m,q)=>len(q)<len(m)?q:m):[0,0,0],far=len(jump); // at once means: neither by their speed nor as they went a picture ago
+  const own=s.own&&far<=4?s.own.map((q,k)=>q+(v[k]-q)*near(TOW.quick,dt)):[...v],aim_=w.calm||s.arm===null?[0,0,0]:towOf(sub(v,own),yaw,tilt,dist,len(own)),tow=s.tow&&!w.calm?s.tow.map((q,k)=>q+(aim_[k]-q)*near(TOW.gives,dt)):aim_;if(s.tow)slip=sub(slip,s.tow)
   slip=slip.map(q=>q*exp(-(w.calm?14:8)*dt));if(far>4+len(v)*dt+1.5*len(s.went))slip=add(slip,jump,-min(1,60/far))
   const lag=w.calm?[0,0,0]:v.map(q=>-q*min(.02,1.1/max(len(v),1e-6)));slip=s.arm===null||far>4?slip:slip.map((q,k)=>q+(lag[k]-q)*near(1.5,dt))
   // From far away the lens follows their course and not every dart. They move in the picture instead of the city, and stay in it.
   const slack=.7*soft((dist-40)/160);if(slack>.01&&s.arm&&s.hero){const d=sub(x,s.hero),most=dist*.24;slip=s.slip.map((q,k)=>(q-d[k])*exp(-dt/slack));const l=len(slip);if(l>most)slip=slip.map(q=>q*most/l)}
+  slip=add(slip,tow)
   const spin=dt>0?[(yaw-s.yaw)/dt,(tilt-s.tilt)/dt].map((q,k)=>s.spin[k]+(q-s.spin[k])*near(18,dt)):s.spin
-  return settle({...base,hand:hypot(yaw-s.yaw,tilt-s.tilt)*dist+abs(dist-s.dist)+len(sub(slip,s.slip)),yaw,tilt,spin,ask,dist,pull,set,lock,on,goal,lift,reach,slip,from,place,went,pace:dt>0?min(len(went),len(s.went))/dt:0,hero:[...x]},w,dt,whole)
+  return settle({...base,swing,hand:hypot(yaw-s.yaw,tilt-s.tilt)*dist+abs(dist-s.dist)+len(sub(slip,s.slip)),yaw,tilt,spin,ask,dist,pull,set,lock,on,goal,lift,reach,slip,tow,own,from,place,went,pace:dt>0?min(len(went),len(s.went))/dt:0,hero:[...x]},w,dt,whole)
 }
 // Where that leaves the lens, with the walls and the ground asked.
 function settle(s,w,dt,whole=false){
   const v=fine(w.hero.v)?w.hero.v:[0,0,0]
-  const x=w.hero.x,shoulder=pivotOf(x,s.yaw,s.dist,w),by=o=>{const p=add(shoulder,o);return wall(p,w)?shoulder:p},short=min(s.dist,KEEP),arms=(p,l)=>room(p,backOf(s.yaw,s.tilt-l),short,w)
+  const x=w.hero.x,shoulder=pivotOf(x,s.yaw,s.dist,w),by=o=>{const p=add(shoulder,o);return wall(p,w)?shoulder:p},short=min(s.dist,KEEP*max(1,w.size)),arms=(p,l)=>room(p,backOf(s.yaw,s.tilt-l),short,w)
   let to=giving(shoulder,w),up=climb(by(to),s.yaw,s.tilt,s.dist,w,s.spin,v)
   if(s.dist<=LONG&&arms(by(to),up)<short-.1){const mid=pivotOf(x,s.yaw,s.dist,w,0),o=add(sub(mid,shoulder),giving(mid,w)),l=climb(by(o),s.yaw,s.tilt,s.dist,w,s.spin,v);if(arms(by(o),l)>arms(by(to),up)+1){to=o;up=l}} // no room over the shoulder: then right over the head
   let aside=dt>0?s.aside.map((q,k)=>q+(to[k]-q)*near(10,dt)):to,p=by(aside),lift=up>s.lift?s.lift+(up-s.lift)*near(s.dist>LONG?9:6,dt||1):s.lift+(up-s.lift)*near(s.dist>LONG?1.6:4,dt||1),{hard,goal}=length(p,s.yaw,s.tilt-lift,s.dist,w,s.spin,v)
@@ -179,7 +186,8 @@ function inView(x,yaw,tilt,foes,most){
 }
 // Whom a lock takes: the one they look at, then the one the fight means, then the nearest. Null when nobody is near.
 function pick(x,yaw,tilt,foes,target){
-  const by=foes.filter(f=>len(sub(f.x,x))<HOLD);return inView(x,yaw,tilt,by,HOLD)??by.find(f=>f.i===target)?.i??nearest(x,by)?.i??null
+  const by=foes.filter(f=>len(sub(f.x,x))<HOLD),close=inView(x,yaw,tilt,by,HOLD)??by.find(f=>f.i===target)?.i??nearest(x,by)?.i;if(close!==undefined&&close!==null)return close
+  const out=foes.filter(f=>len(sub(f.x,x))<KEEPS);return out.find(f=>f.i===target)?.i??inView(x,yaw,tilt,out,KEEPS)??nearest(x,out)?.i??null
 }
 // The next one round the body, to the right or to the left. It comes round to everybody.
 function beside(x,on,foes,side){

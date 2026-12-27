@@ -13,7 +13,7 @@ export function obey(a,out,{yaw=PI/2,free=true,time=0}={}){
   a.until??=time+a.seconds
   if(a.move&&free){out.move=[sin(yaw)*a.move[2]+cos(yaw)*a.move[0],a.move[1],-cos(yaw)*a.move[2]+sin(yaw)*a.move[0]];out.boost=!!a.boost}
   if(a.guard)out.guard=true;if(a.gather&&free)out.gather=true;if(a.bear)out.bear=true;if(a.act)out.act=a.act;if(Number.isInteger(a.mate))out.mate=a.mate;if(a.lean!==undefined)out.lean=a.lean;if(a.tilt)out.tilt=a.tilt
-  if(!a.sent){if(a.stroke)out.stroke??=a.stroke;if(a.power)out.power??=a.power;a.sent=true}
+  if(!a.sent){if(a.say)out.say??=a.say;if(a.stroke)out.stroke??=a.stroke;if(a.power)out.power??=a.power;a.sent=true}
   return time<a.until
 }
 // What is asked for you, and not for them: come here, guard me, mend me. Only a friend is asked these.
