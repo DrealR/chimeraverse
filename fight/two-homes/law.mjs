@@ -1,3 +1,6 @@
+import {assemble,answer,works,serve,spent,ruins,workMass,countSquare} from './square.mjs'
+import {NAMES} from '../wishes/law.mjs'
+import {night,lend,fingerprint} from './watch.mjs'
 import {receive,putAboard,unload,tagMine,recover,settle,scatter} from './cargo.mjs'
 import {flyLanterns} from './lantern.mjs'
 import {COUNT,homeSide,homeSlot,middle,foot,bearing,reached,sail,where,newDay,pace,passTime} from './sky.mjs'
@@ -149,6 +152,10 @@ function buildArchTable(pA,pB,samples=256){
 
 // Tape helper for bit-for-bit replay of player presses (zero per-tick JSON serialization!).
 function checkInput(seat,raw,total){
+  if(raw?.vote!==undefined&&(![0,1].includes(raw.vote?.side)||!NAMES.includes(raw.vote?.kind)||
+     (seat>=0&&homeSide(seat)!==raw.vote.side)||total!==COUNT))throw RangeError('invalid morning vote')
+  if(raw?.lean!==undefined&&(![0,1,-1].includes(raw.lean)||(raw.lean&&raw.raise!==true)))throw RangeError('invalid brace')
+  if(raw?.raise!==undefined&&(typeof raw.raise!=='boolean'||(seat<0&&raw.raise)))throw RangeError('invalid share')
   if(!Number.isInteger(seat)||seat<-1||seat>=total)throw new RangeError('invalid seat')
   if(raw?.plan!==undefined&&(seat<0||!knownPlan(raw.plan)))throw new RangeError('invalid crew plan')
   if(raw?.wish!==undefined){
@@ -180,6 +187,7 @@ function makeTapeReader(tape,total){
 function sameRawInput(a,b){
   if(a===b)return true
   if(!a||!b)return false
+  if(a.vote?.side!==b.vote?.side||a.vote?.kind!==b.vote?.kind)return false
   if(a.plan!==b.plan||a.wish?.id!==b.wish?.id||a.wish?.job!==b.wish?.job)return false
   const am=a.move,bm=b.move
   if((am?am[0]:0)!==(bm?bm[0]:0)||(am?am[1]:0)!==(bm?bm[1]:0)||(am?am[2]:0)!==(bm?bm[2]:0))return false
@@ -187,7 +195,7 @@ function sameRawInput(a,b){
     !!a.guard===!!b.guard&&!!a.gather===!!b.gather&&!!a.grab===!!b.grab&&
     !!a.give===!!b.give&&!!a.build===!!b.build&&!!a.siphon===!!b.siphon&&
     !!a.breakPlanet===!!b.breakPlanet&&!!a.launch===!!b.launch&&
-    !!a.poolLight===!!b.poolLight&&!!a.acceptHand===!!b.acceptHand&&
+    !!a.raise===!!b.raise&&(a.lean||0)===(b.lean||0)&&!!a.poolLight===!!b.poolLight&&!!a.acceptHand===!!b.acceptHand&&
     !!a.dropBody===!!b.dropBody&&!!a.deposit===!!b.deposit&&!!a.launchSolo===!!b.launchSolo
 }
 
@@ -196,6 +204,7 @@ function copyRawInput(raw){
   const out={}
   if(Array.isArray(raw.move))out.move=[+raw.move[0]||0,+raw.move[1]||0,+raw.move[2]||0]
   if(raw.plan!==undefined)out.plan=raw.plan
+  if(raw.vote)out.vote={side:raw.vote.side,kind:raw.vote.kind}
   if(raw.wish)out.wish={id:raw.wish.id,job:raw.wish.job}
   if(raw.boost)out.boost=true
   if(raw.strike)out.strike=true
@@ -208,6 +217,8 @@ function copyRawInput(raw){
   if(raw.siphon)out.siphon=true
   if(raw.breakPlanet)out.breakPlanet=true
   if(raw.launch)out.launch=true
+  if(raw.raise)out.raise=true
+  if(raw.lean)out.lean=raw.lean
   if(raw.poolLight)out.poolLight=true
   if(raw.acceptHand)out.acceptHand=true
   if(raw.dropBody)out.dropBody=true
@@ -417,16 +428,30 @@ export function createMatch({
     poolLight:false,acceptHand:false,target:-1,targetShip:-1,
   }
 
+  // Keep small exchanges beside the large shared reserve over many days.
+  // Subtracting the previous rounding error on the next transfer preserves
+  // yields that would otherwise fall between adjacent floating point values.
+  function transfer(j){
+    const a=s.atom
+    if(!paths||!j||j===-a.reserveJ){
+      a.reserveJ+=j
+      if(j&&paths)a.tail=0
+      return
+    }
+    const net=j-(a.tail??0),next=a.reserveJ+net
+    a.tail=next-a.reserveJ-net
+    a.reserveJ=next
+  }
   function returnToAtom(joules){
     if(joules>0){
-      s.atom.reserveJ+=joules
+      transfer(joules)
       s.atom.returnedJ+=joules
     }
   }
 
   function drawFromAtom(want){
     const got=min(max(0,want),s.atom.reserveJ)
-    s.atom.reserveJ-=got
+    transfer(-got)
     s.atom.drawnJ+=got
     return got
   }
@@ -735,6 +760,7 @@ export function createMatch({
     p.heartAlive=false
     p.heartHp=0
     // Strictly conserve every remaining block and joule on the broken planet!
+    if(paths)ruins(s,p)
     s.wreckage.stoneKg+=p.groundStoneKg+p.stockpile.stoneKg
     s.wreckage.metalKg+=p.groundMetalKg+p.stockpile.metalKg
     returnToAtom(p.groundLightJ+p.heartLightJ+p.stockpile.lightJ+(br?br.investedJ:0))
@@ -848,6 +874,7 @@ export function createMatch({
     if(p.stockpile.metalKg<needMetal||p.stockpile.stoneKg<needStone)return null
     p.stockpile.metalKg-=needMetal
     p.stockpile.stoneKg-=needStone
+    if(paths)spent(s,p)
     const lx=p.yardAt[0]+(s.ships.length%3-1)*8
     const lz=p.yardAt[2]+(sideId?6:-6)
     const sh={
@@ -1468,8 +1495,9 @@ export function createMatch({
     if(it.siphon&&p.owner!==f.side&&p.heartAlive&&!p.broken&&dist3(f.localPos,p.heartAt)<=22){
       const work=min(f.charge,7e5*dt)
       f.charge-=work;returnToAtom(work)
-      const capLeft=max(0,1.2e7*dt-(p._tickSiphon??0))
-      const taken=min(p.heartLightJ,HEART_SIPHON_RATE*dt,capLeft)
+      const wall=paths&&works(s,p.index,'wall'),scale=wall?0.5:1
+      const capLeft=max(0,1.2e7*dt*scale-(p._tickSiphon??0))
+      const taken=min(p.heartLightJ,HEART_SIPHON_RATE*dt*scale,capLeft)
       p._tickSiphon=(p._tickSiphon??0)+taken
       p.heartLightJ-=taken
       const arrived=taken*0.85
@@ -1490,8 +1518,9 @@ export function createMatch({
       s.sides[f.side].lightStolenJ+=kept
       f.fatigue=max(0,f.fatigue-dt*0.12)
       const dmgCap=p.heartLightJ>0?0.017*dt:0.026*dt
-      const dmgLeft=max(0,dmgCap-(p._tickHeartDmg??0))
-      const dHp=min(HEART_DAMAGE_RATE*dt,dmgLeft)
+      const dmgLeft=max(0,dmgCap*scale-(p._tickHeartDmg??0))
+      const dHp=min(HEART_DAMAGE_RATE*dt*scale,dmgLeft)
+      if(wall&&(dHp>0||taken>0)&&wall.tick!==s.tick){wall.tick=s.tick;serve(wall,1)}
       p._tickHeartDmg=(p._tickHeartDmg??0)+dHp
       p.heartHp=max(0,p.heartHp-dHp)
       f.siphoning=true
@@ -1936,6 +1965,7 @@ export function createMatch({
   function sideLightJ(sideId){
     let J=0
     for(let i=0;i<fighters.length;i++)if(fighters[i].side===sideId)J+=fighters[i].charge
+    if(paths)J+=s.stats.day.watch?.[sideId]?.charge??0
     const home=s.planets[s.sides[sideId].homePlanet]
     if(!home.broken)J+=home.heartLightJ+home.stockpile.lightJ
     for(let k=0;k<s.ships.length;k++){
@@ -2035,9 +2065,17 @@ export function createMatch({
   function audit(){
     let stoneKg=s.wreckage.stoneKg,metalKg=s.wreckage.metalKg,lightJ=s.atom.reserveJ
     let minPoolJ=s.atom.reserveJ
+    if(paths&&s.stats.day.quays){
+      const built=workMass(s)
+      stoneKg+=built.stoneKg;metalKg+=built.metalKg
+    }
     if(paths)for(const a of s.stats.day.arks){
       stoneKg+=a.stoneKg;metalKg+=a.metalKg;lightJ+=a.charge
       minPoolJ=min(minPoolJ,a.charge)
+    }
+    if(paths&&s.stats.day.watch)for(const g of s.stats.day.watch){
+      metalKg+=g.metalKg;stoneKg+=g.stoneKg;lightJ+=g.charge+g.emberJ
+      minPoolJ=min(minPoolJ,g.charge,g.emberJ)
     }
     for(const p of s.planets){
       stoneKg+=p.groundStoneKg+p.stockpile.stoneKg
@@ -2099,6 +2137,7 @@ export function createMatch({
       for(const f of fighters)if(f.hero){mix(f.uses);mix(f.until);mix(f.nextGift);mix(f.aim)}
       for(const a of s.arrows){mix(a.by);mix(a.to);mix(a.t);for(const x of [...a.at,...a.v])mix(round(x*1000))}
     }
+    if(paths){fingerprint(s,mix);countSquare(s,mix)}
     mix(round(s.atom.reserveJ/100))
     return h>>>0
   }
@@ -2126,7 +2165,7 @@ export function createMatch({
     it.boost=false;it.strike=false;it.beam=false;it.guard=false;it.gather=false
     it.mine=false;it.deposit=false;it.build=false;it.grabBody=-1;it.dropBody=false;it.giveTo=-1
     it.launchSolo=false;it.boardShip=-1;it.launchShip=-1;it.siphon=false;it.breakPlanet=false
-    it.poolLight=false;it.acceptHand=false;it.target=-1;it.targetShip=-1
+    it.raise=false;it.lean=0;it.give=false;it.poolLight=false;it.acceptHand=false;it.target=-1;it.targetShip=-1
     if(!raw||typeof raw!=='object')return it
     if(Array.isArray(raw.move)&&raw.move.length===3){
       it.move[0]=clamp(Number(raw.move[0])||0,-1,1)
@@ -2135,7 +2174,7 @@ export function createMatch({
     }
     it.boost=!!raw.boost;it.strike=!!raw.strike;it.beam=!!raw.beam;it.guard=!!raw.guard
     it.gather=!!raw.gather;it.siphon=!!raw.siphon;it.breakPlanet=!!raw.breakPlanet
-    it.poolLight=!!raw.poolLight;it.acceptHand=!!raw.acceptHand
+    it.raise=raw.raise===true;it.lean=raw.lean||0;it.give=!!raw.give;it.poolLight=!!raw.poolLight;it.acceptHand=!!raw.acceptHand
     it.launchSolo=!!raw.launchSolo;it.dropBody=!!raw.dropBody;it.build=!!raw.build
     it.deposit=!!raw.deposit
 
@@ -2226,9 +2265,9 @@ export function createMatch({
       const rec=tapeRead(s.tick)
       s.seat=rec.seat
       activeInput=rec.input
-    }else if(s.seat>=0||lastTapeSeat>=0||playerInput?.seat!==undefined){
+    }else if(s.seat>=0||lastTapeSeat>=0||playerInput?.seat!==undefined||lastTapeInput?.vote||playerInput?.vote){
       if(playerInput?.seat!==undefined)s.seat=playerInput.seat
-      const curIn=s.seat>=0?playerInput:null
+      const curIn=s.seat>=0||playerInput?.vote?playerInput:null
       if(s.seat!==lastTapeSeat||!sameRawInput(curIn,lastTapeInput)){
         lastTapeSeat=s.seat
         lastTapeInput=copyRawInput(curIn)
@@ -2258,6 +2297,7 @@ export function createMatch({
         emit('crew-wish',{by:f.i,to:id,job,accepted:reply.accepted,why:reply.why})
       }
     }
+    if(paths&&activeInput?.vote&&activeInput!==lastRequest)answer(s,s.seat,activeInput.vote,emit)
     lastRequest=activeInput
     const mem=pilots.step(s.seat)
     // Where everybody was along the way when this tick began (passes and catches are read between u0 and u).
@@ -2266,6 +2306,7 @@ export function createMatch({
     for(let i=0;i<fighters.length;i++){
       const f=fighters[i]
       const it=i===s.seat?normalizePlayerInput(f,activeInput):mem[i].intent
+      if(paths&&it.raise)lend(s,f,it,emit)
       applyFighter(f,it,STEP)
     }
     if(s.arrows.length)gifts.fly()
@@ -2275,9 +2316,11 @@ export function createMatch({
     offerHands()
     if(paths){
       passTime(s,emit)
+      night(s,emit,drawFromAtom,returnToAtom)
+      assemble(s,emit,drawFromAtom)
       const day=s.stats.day
       if(day.fall.length)settle(day,s.planets,STEP,groundHeightAt,DOWNED_FALL)
-      flyLanterns(s,STEP,emit,returnToAtom,(i,a)=>reviveHere(i,-1,a))
+      flyLanterns(s,STEP,emit,returnToAtom,(i,a)=>reviveHere(i,-1,a),drawFromAtom)
     }
     else checkEnd()
     if(stories)s.lessons.observe()

@@ -1,3 +1,4 @@
+import {works,serve} from './square.mjs'
 // The rescue lantern is small enough for the yard. Its first volunteers build
 // the frame from imported ore. It can fetch a fallen pilot, never stand them up
 // remotely. Light must still cross the heart or cradle under the ordinary rule.
@@ -60,7 +61,7 @@ function move(a,s,planet,point,dt,give){
   }
   return false
 }
-export function flyLanterns(s,dt,emit,give,wake){
+export function flyLanterns(s,dt,emit,give,wake,draw){
   const d=s.stats.day
   for(const a of d.arks){
     if(!a.built)continue
@@ -70,8 +71,16 @@ export function flyLanterns(s,dt,emit,give,wake){
     if(here){
       chargeLantern(a,home.stockpile,dt*1e6,'lightJ')
       if(a.charge<27e6)chargeLantern(a,home,Math.min(dt*5e5,home.heartLightJ-1e7),'heartLightJ')
-      if(!home.heartAlive&&a.charge>=20e6&&!a.mended){
-        a.mended=true
+      // The second siege used to leave the last passenger in port forever.
+      // Intact lanterns can collect a little dawn light at the dock. They
+      // can restart a heart once a day. Empty reserves and ruins stay dark.
+      const morning=d.number>1&&d.phase==='Morning'
+      if(morning&&draw&&a.charge<27e6&&(!home.heartAlive||home.heartLightJ<=1e7)){
+        const got=draw(Math.min(27e6-a.charge,dt*4e5))
+        a.charge+=got;a.lightIn+=got
+      }
+      if(!home.heartAlive&&a.charge>=20e6&&(!a.mended||morning&&(a.mendDay??1)<d.number)){
+        a.mended=true;a.mendDay=d.number
         burn(a,8e6,give)
         home.heartHp=.36;home.heartAlive=true
         d.dispatch=home.name+' spent 8 MJ to restart its heart';d.since=s.time
@@ -87,13 +96,21 @@ export function flyLanterns(s,dt,emit,give,wake){
       f.worldPos=plus(home.top,f.localPos);f.v.fill(0);f.state='down';f.carriedBy=-1
       const before=a.charge
       const res=wake(f.i,a)
-      if(res.ok){a.aid++;a.outJ+=before-a.charge}
+      if(res.ok){
+        a.aid++;a.outJ+=before-a.charge
+        const b=works(s,a.side,'beacon')
+        if(b&&a.called===b.day){
+          serve(b,1);b.to=f.i;b.since=s.time
+          emit('wish-home',{side:a.side,who:f.i,at:[...a.worldPos]})
+        }
+      }
+      a.called=0
       a.carryingBody=-1;a.target=-1
       continue
     }
     let target=s.fighters[a.target]
     if(!target||target.zone!=='planet'||target.state!=='down'||s.planets[target.planet].broken){
-      a.target=-1;target=null
+      a.target=-1;target=null;a.called=0
       if(!here){
         move(a,s,a.side,dock,dt,give)
         continue
@@ -107,7 +124,12 @@ export function flyLanterns(s,dt,emit,give,wake){
         const dist=distance(a.worldPos,f.worldPos)
         if(dist<best){best=dist;target=f}
       }
-      if(!target||active>4&&d.phase!=='Night')continue
+      if(!target)continue
+    if(active>4&&d.phase!=='Night'){
+      const signal=works(s,a.side,'beacon')
+      if(!signal||target.downTime<8)continue
+      signal.calls=(signal.calls??0)+1;a.called=signal.day
+    }
       a.target=target.i;a.departed=s.time
       emit('lantern-away',{side:a.side,who:a.target,at:[...a.worldPos]})
     }

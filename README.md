@@ -26,6 +26,10 @@ The front door can also be played with one button: any key, a tap, or any button
 
 Try W to move and hold G to gather light. Follow the prompt to fly out. Crew lets you switch to a friend from home. Watch keeps the day running. Train takes you to the platform. Saves live in this browser on this device. This journey runs here, with computer pilots. Shared building projects are on the train.
 
+At night, head for your own heart. Press U or tap Raise to lend light. Hold G to gather more. The last 8 MJ stay with you. After the first share, hold left or right as you brace to lean. Line up the hands with the falling ember.
+
+At dawn, open Crew in the first 36 seconds to vote for something your home needs. You can change your vote. Spectators can tip a tie in this local sky. The crew builds with stone and metal you brought back from Cinder. If there is too little, finish the delivery. See how many pilots a Day lantern brings home or how much light a Sunwell gives. Your saved sky from the previous edition can continue on the same site.
+
 The eight visitors have original moves and dialogue inspired by the old books. See the source field in each file in [fight/heroes](fight/heroes) for the text behind the visitor. No book download is needed to play.
 
 - **Break the world.** Gather light until you are full, then hold the beam until it says that all of you is in it, and let go. It takes every bit of light you have and does not stop at the first thing it meets. Aim it at the ground and it goes through the planet. The world holds for ten more seconds. Miss, and you hang there with nothing left, and anybody can hit you.

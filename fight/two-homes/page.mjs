@@ -1,3 +1,5 @@
+import {OFFERS} from '../wishes/law.mjs'
+import {minutes} from './square.mjs'
 import {homeSide,bearing} from './sky.mjs'
 import {homeOf} from './stories.mjs'
 import {knownPlan,strategies} from './yard.mjs'
@@ -6,7 +8,7 @@ import {knownPlan,strategies} from './yard.mjs'
 // Query flags: ?open&two-homes (play), ?open&two-homes&watch (director), ?open&two-homes&overview (both planets at once).
 import {STEP} from '../arena.mjs'
 import {makeHelm} from './instruments.mjs'
-import {course} from './helm.mjs'
+import {actions,course} from './helm.mjs'
 import {yardWalk,unloaded} from './walk.mjs'
 import {direction,crossed,pauseSquare} from '../games/borrow.mjs'
 import {arrows as padArrows} from '../callpad.mjs'
@@ -20,10 +22,11 @@ const {min,max,sin,cos,floor,round,hypot}=Math
 const STEPS_PER_FRAME=6
 const TAPS={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyW:'in',ArrowUp:'in',KeyS:'all',ArrowDown:'all'}
 // Keys captured directly into keys Set while seated (cleared on keyup by play.mjs) so ZERO keys ever leak into Spark City!
-const PLAY_KEYS=new Set([
-  'KeyW','KeyA','KeyS','KeyD','Space','KeyC','ShiftLeft','ShiftRight',
-  'ArrowUp','ArrowRight','ArrowLeft','ArrowDown','Digit1','Numpad1',
-  'KeyF','KeyG','KeyJ','KeyV','KeyX','KeyR','KeyK','KeyO','KeyH','KeyQ','KeyE'
+// Register every button in the same place that supplies the label on the glass.
+// Other inputs are explicit movement, alternate striking directions and camera.
+export const PLAY_KEYS=new Set([
+  ...Object.values(actions).map(([, , ,code])=>code),
+  'KeyW','KeyA','KeyS','KeyD','ShiftRight','ArrowRight','ArrowLeft','ArrowDown','Numpad1','KeyQ','KeyE'
 ])
 
 export function makeTwoHomes(game){
@@ -42,7 +45,7 @@ export function makeTwoHomes(game){
   let spent={law:0,draw:0,n:0}
   const now=()=>globalThis.performance?.now?.()??0
 
-  let born=-1,firstSeat=0,onReturn=null,sky=seed0,journal=null,nextWish
+  let born=-1,firstSeat=0,onReturn=null,sky=seed0,journal=null,nextWish,nextVote
   let choice='fly',seed=seed0,policy=['balanced','balanced'],nextOrder
   const helm=makeHelm({command,touch:game.touch,sound:()=>game.wake?.()})
   const requested=params.get('born')
@@ -50,7 +53,7 @@ export function makeTwoHomes(game){
   const ready=new Set(),walking=yardWalk()
   function release(){
     walking.clear()
-    nextOrder=undefined;nextWish=undefined
+    nextOrder=undefined;nextWish=undefined;nextVote=undefined
     game.release(true);helm.clear();ready.clear();tap=null;rightMem=null;rightTapLaunch=false
   }
   let book=null
@@ -69,7 +72,7 @@ export function makeTwoHomes(game){
     cam.setMode(overview?'overview':'auto')
     acc=0;lastCam=null;lastYaw=.4
     helm.on(true,choice)
-    if(restored)helm.message('Day '+(match.s.stats.day?.number??count)+'  ·  Back with '+(match.s.fighters[match.seat]?.name??'your crew')+'  ·  '+Math.floor(match.s.time)+' s',3.6)
+    if(restored)helm.message('Day '+(match.s.stats.day?.number??count)+'  ·  Back with '+(match.s.fighters[match.seat]?.name??'your crew')+'  ·  '+Math.floor(match.s.stats.day?match.s.time%600:match.s.time)+' s',3.6)
     else helm.message(watch?(match.s.stats.day?'Two homes. One crossing. Follow any of the thirty.':'Two worlds. Follow a pilot or take the controls.'):'Born on '+match.s.sides[born].name+'  ·  Protect your heart.',4)
   }
   function enter({watch=false,overview=false,side=side0,plan='fly',after=null,doctrines,baseSeed=seed0,role='',birthSky=baseSeed,stay=params.has('forever')}={}){
@@ -128,7 +131,17 @@ export function makeTwoHomes(game){
   function available(f){
     return !!f&&(born<0||f.side===born)&&(f.state==='up'||f.state==='aboard')
   }
-  const focusSeat=()=>cam.mode==='follow'?cam.follow:born<0?lastCam?.followId:firstSeat
+  const focusSeat=()=>{
+    if(cam.mode==='follow')return cam.follow
+    if(born>=0)return firstSeat
+    const site=lastCam?.square??lastCam?.guard
+    if(site!==undefined){
+      const crew=match.s.fighters
+      return (crew.find(f=>f.side===site&&f.state==='up'&&f.zone==='planet'&&f.planet===site)||
+        crew.find(f=>f.side===site&&available(f)))?.i
+    }
+    return lastCam?.followId
+  }
   function join(id){
     const list=match.s.fighters
     const pilot=boardPilot(list,born,firstSeat,id)
@@ -166,6 +179,11 @@ export function makeTwoHomes(game){
     if(match.result)return
     if(type==='watch'){if(helm.expanded)helm.toggle();back();return}
     if(type==='seat'&&available(match.s.fighters[extra])){join(extra);return}
+    if(type==='vote'){
+      const f=match.s.fighters[match.seat],a=minutes(match.s,extra?.side)
+      if(a&&!a.closed&&(!f||f.side===extra.side)&&a.cards.some(w=>w.kind===extra.kind))nextVote=extra
+      return
+    }
     if(type==='wish'&&match.seat>=0){
       const who=match.s.fighters[extra?.id]
       if(who&&who.side===born&&who.i!==match.seat)nextWish=extra
@@ -201,13 +219,18 @@ export function makeTwoHomes(game){
     if(hand?.power==='beam')hand.power=null
     const homeGone=!match.s.planets[match.s.sides[me.side].homePlanet].heartAlive
     const windup=!!stick?.windup
+    const shareChord=!!(stick?.glass&&!homeGone&&match.s.stats.day?.watch?.[me.side]?.emberJ&&me.planet===me.side&&me.zone==='planet')
+    const raise=!!(k('KeyU')||shareChord)
+    const steady=raise&&me.zone==='planet'&&me.planet===me.side&&match.s.stats.day?.watch?.[me.side]?.emberJ&&
+      hypot(...me.localPos.map((x,i)=>x-match.s.planets[me.side].heartAt[i]))<=15
     return walking.steer(match.s,me,{
       seat:match.seat,
-      plan:nextOrder,wish:nextWish,move,
+      plan:nextOrder,wish:nextWish,vote:nextVote,move:steady?[0,0,0]:move,
       boost:!!(k('ShiftLeft')||k('ShiftRight')||hand?.boost||stick?.boost),
       strike:!!(k('ArrowUp')||k('ArrowRight')||k('ArrowLeft')||k('ArrowDown')||touchStrike||stick?.stroke),
       beam:!!(k('Digit1')||k('Numpad1')||keys.has('Beam')||touchBeam||(!windup&&(stick?.power==='beam'||stick?.lean))),
-      guard:!!(k('KeyF')||hand?.guard||stick?.guard),
+      guard:!!(k('KeyF')||hand?.guard||(!shareChord&&stick?.guard)),
+      raise,lean:steady&&(mx>.4||mx<-.4)?Math.sign(mx):0,
       gather:!!(k('KeyG')||hand?.gather||stick?.gather),
       grab:!!(k('KeyJ')||hand?.call||(hand?.grab>(game.time?.()??pageTime))||stick?.hand),
       give:!!(k('KeyV')||hand?.act==='give'||stick?.act==='give'),
@@ -253,12 +276,26 @@ export function makeTwoHomes(game){
         const built=evs.some(q=>q.type==='lantern-built'&&q.side===e.side&&q.by===e.by)
         helm.message(unloaded(e,match.s)+(built?'  ·  Rescue lantern lit!':''),4,true)
       }
+      else if(e.type==='stand'&&e.by===match.seat)helm.message(e.role+'  ·  You lent '+e.mj+' MJ',3,true)
+      else if(e.type==='brace'&&e.by===match.seat)helm.message(e.role+'  ·  Leaning '+(e.aim<0?'west':'east'),1.6,true)
+      else if(e.type==='kneel'&&e.hit>0&&e.planet===match.s.fighters[match.seat]?.side){
+        const share=match.s.stats.day.watch[e.planet].by.find(b=>b.i===match.seat)
+        const word=e.held===e.hit?'The sky held':Math.ceil((e.hit-e.held)/1e5)/10+' MJ reached the heart'
+        helm.message(word+(share?'  ·  '+(share.backJ/1e6).toFixed(1)+' MJ returned to you':''),4,true)
+      }
       else if(e.type==='crew-plan'&&e.by===match.seat){
         policy[e.side]=strategies[e.plan]
         const fixed=match.s.ships.find(q=>q.side===e.side&&!q.built&&!q.destroyed)
         const line={ship:'Build a six-seat ship',cradle:'Build a rescue ship',fly:'Fly in a wing',rescue:'Guard the heart'}[e.plan]
         helm.message(fixed?'Finish the current hull first. Then '+line.toLowerCase()+'.':line+'  ·  Your crew heard you.',3)
       }
+      else if(e.type==='wish-voice'&&e.by===match.seat){
+        helm.message((e.by<0?'Tie-break pick':'Your vote')+'  ·  '+OFFERS[e.kind].name,2,true)
+      }
+      else if(e.type==='wish-open'&&e.side===born){
+        helm.message(match.s.fighters[e.who].name+'’s '+OFFERS[e.kind].name+' opened.',3,true)
+      }
+      else if(e.type==='wish-home'&&e.side===born)helm.message('Day lantern  ·  '+match.s.fighters[e.who].name+' is back.',3,true)
       else if(e.type==='crew-wish'){
         const name=match.s.fighters[e.to].name
         helm.message(e.job==='auto'?name+' is choosing their own job.':e.accepted?name+' agreed to '+e.job+'.':name+' declined — '+e.why+'.',3.4)
@@ -310,8 +347,8 @@ export function makeTwoHomes(game){
     acc=min(acc+dt,STEP*STEPS_PER_FRAME)
     while(acc>=STEP-1e-9&&!match.result){
       acc-=STEP
-      match.step(match.seat>=0?playerInputFromGame():null)
-      nextOrder=undefined;nextWish=undefined
+      match.step(match.seat>=0?playerInputFromGame():nextVote?{seat:-1,vote:nextVote}:null)
+      nextOrder=undefined;nextWish=undefined;nextVote=undefined
       ready.clear();helm.consume()
       hearEvents()
     }

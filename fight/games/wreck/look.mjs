@@ -53,9 +53,10 @@ export function fallen({f,g,list,from,hulls,view,distance=0,phone=false,x}){
   Object.assign(latest,{i:f.i,time:m.time,at:m.base,distance})
  }
  list.length=from
+ const middle=middleOf(m,t)
  for(const p of m.parts){
   if(p.t!==t&&!(p.t>m.wreck.still)){poseInto(m.wreck,t,p.of,p.data);p.t=t}
-  list.push({...p.entry,heat:p.entry.heat*max(0,1-t/2.2),wreck:p})
+  list.push({...p.entry,heat:p.entry.heat*max(0,1-t/2.2),wreck:p,middle})
  }
  shine(view,m,t,distance,g.calm,phone);return true
 }
@@ -96,4 +97,45 @@ export function shine(view,m,t,distance=0,calm=false,phone=false){
  for(let i=0;i<puffs;i++){const born=i*(1.5/puffs),age=t-born;if(!(age>0&&age<2.8))continue
   const c=at(m.big,born),k=.13*min(1,age*5)*(1-age/2.8);c[1]+=.5+1.6*age;glow(c,[c[0],c[1]+.2,c[2]],1+1.5*age,2,k,.95*k,.9*k)}
  return n
+}
+
+
+// The render pose may be a different object from the pilot. A detached
+// shell travels on its own trajectory. Sample that same trajectory without
+// editing either the wreck or the body the simulation keeps underneath it.
+export function shellInFlight(g,i){
+ const s=g?.s,f=(s?.airPose??s)?.f?.[i]
+ if(!f?.out||f.within>=0||!s.f[i]?.out)return null
+ const m=memo.get(f),age=s.time-m?.time
+ if(!m?.last||!m?.wreck||!m.big||!m.base||!(age>=0&&age<=FRESH))return null
+ const at=stateOf(m.big,age).x.map((x,k)=>x+m.base[k])
+ const last=m.big.legs.at(-1)
+ if(!at.every(Number.isFinite))return null
+ return {i,at,rest:last?.rest?age-last.t:-1}
+}
+
+// Check the same middle used by the lens. Live bodies take the fast
+// path already in the renderer. Only detached metal needs a second test.
+export function middleOf(m,t){
+ if(!m?.big||!m.base)return null
+ if(m.middleAt!==t||m.middleOf!==m.big){
+   m.middleAt=t;m.middleOf=m.big
+   m.middle=stateOf(m.big,t).x.map((x,k)=>x+m.base[k])
+ }
+ return m.middle
+}
+export function visibleMetal(at,VP,off,mirror){
+ if(!at)return false
+ const x=at[0]+off[0],y=(mirror?-.7-at[1]:at[1])+off[1],z=at[2]+off[2]
+ if(mirror&&x*x+y*y+z*z>55*55)return false
+ const w=x*VP[3]+y*VP[7]+z*VP[11]+VP[15]
+ return w>=-5&&Math.abs(x*VP[0]+y*VP[4]+z*VP[8]+VP[12])<w+12&&Math.abs(x*VP[1]+y*VP[5]+z*VP[9]+VP[13])<w+12
+}
+
+// Include both positions. A departing limb can remain near the original
+// fighter while the heaviest piece is already on the other side of a cut.
+export function armorVisible(q,VP,off,mirror){
+ if(!q.rush)return false
+ if(visibleMetal(q.x,VP,off,mirror))return true
+ return !!q.shed&&visibleMetal(middleOf(q.shed.m,q.shed.t),VP,off,mirror)
 }

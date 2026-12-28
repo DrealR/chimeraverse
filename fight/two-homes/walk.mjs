@@ -9,7 +9,7 @@ export function yardWalk(){
     pressed=down
     if(!down)eaten=false
     const moving=Math.hypot(...raw.move)>.14
-    const busy=blocked||raw.launch||raw.strike||raw.beam||raw.guard||raw.gather||raw.give||raw.build||raw.siphon||raw.breakPlanet
+    const busy=blocked||raw.launch||raw.strike||raw.beam||raw.guard||raw.gather||raw.raise||raw.give||raw.build||raw.siphon||raw.breakPlanet
     const p=s.planets[me.planet]
     const cargo=me.carry.stoneKg+me.carry.metalKg
     const can=me.state==='up'&&!me.launching&&me.zone==='planet'&&!p.broken&&p.index===s.sides[me.side].homePlanet&&cargo>0&&me.carryingBody<0

@@ -1,3 +1,5 @@
+import {checkSquare} from './square.mjs'
+import {nightCount} from './watch.mjs'
 // One day can be folded at any tick. The old grid is rebuilt from its seed.
 // Mined seams, the pilots' next decisions and both dice have to survive too.
 import {bell,COUNT} from './sky.mjs'
@@ -70,6 +72,9 @@ function verifyDay(s){
  const clock=bell(s.time)
  need(d&&d.number===clock.n&&d.phase===clock.name&&count(d.arks,2)&&count(d.pace,COUNT)&&count(d.source,COUNT),'the calendar')
  need(d.pace.every(n=>Number.isFinite(n)&&n>=START_SPEED&&n<=MAX_SPEED+.000001),'the earned speed')
+ need(s.atom.tail===undefined||Number.isFinite(s.atom.tail)&&Math.abs(s.atom.tail)<.00001,'reserve rounding')
+ need(nightCount(s),'the guardian ledger')
+ need(checkSquare(s),'the morning ledger')
  need([d.claim,d.held,d.hauls,d.shipped,d.roots].every(a=>count(a,2)&&a.every(positive))&&d.claim.every(n=>n<=8),'the crossing')
  const id=k=>safe(k,COUNT-1)&&k>=-1
  const land=q=>['planet','space'].includes(q.zone)&&safe(q.planet,2)&&q.planet>=0&&vector(q.localPos)
@@ -88,6 +93,8 @@ function verifyDay(s){
  }
  for(const sh of s.ships)if(sh.fromCinder)need(part(sh.fromCinder,sh.cargo),'a ship manifest')
  for(const [i,a] of d.arks.entries()){
+   need((a.mendDay===undefined||safe(a.mendDay)&&a.mendDay>0&&a.mendDay<=d.number&&a.mended===true)&&
+     (a.called===undefined||safe(a.called,d.number)&&a.called>=0&&(!a.called||a.target>=0)),'a lantern day')
    need(a.i===-1&&i===a.side&&land(a)&&vector(a.worldPos)&&positive(a.u)&&a.u<=1&&id(a.carryingBody)&&id(a.target),'a lantern')
    need(load(a)&&a.stoneKg<=108&&a.metalKg<=156&&a.built===(a.stoneKg===108&&a.metalKg===156),'a lantern hull')
    need([a.lightIn,a.charge,a.outJ].every(positive)&&a.charge<=60e6+.001&&Math.abs(a.lightIn-a.charge-a.outJ)<.1,'a lantern charge')

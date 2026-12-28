@@ -20,6 +20,7 @@ import {hide as hideDragon} from '../dragon/draw.mjs'
 import {hide as hideFolk} from '../people/body.mjs'
 import {dice} from '../build.mjs'
 import {ringside} from './harbor/angles.mjs'
+import {frameMark} from './last-fall/mark.mjs'
 import {makeEye,cellAt} from './camera.mjs'
 import {makeFar,wheel} from './far.mjs'
 import {makeSigns} from './signs.mjs'
@@ -64,16 +65,17 @@ export function makeStage({phone=false,calm=false,town,airDesk,airLevel}){
   // Before the law moves, once for each step: where everybody was. After it: what happened.
   const before=()=>{for(const f of g.s.f)was[f.i]=f.within>=0?null:[...f.x]}
   function after(){signs.hear(g.told);sparks.hear(g.s);shield.hear(g.s.events,i=>g.s.f[i]?.x,g.s.time);for(const e of g.s.events)others.hear(e);for(const a of actors)if(a.i>=0)a.p.follow(g.s.airPose??g.s,a.i,g.hands[a.i]??null)}
-  function draw(view,dt,{part=1,follow=-1,playing=false,look,aspect=1.6,rain=0,ready=true,grid=null,city,wind=0,own=null}){
+  function draw(view,dt,{part=1,follow=-1,flightMark=null,playing=false,look,aspect=1.6,rain=0,ready=true,grid=null,city,wind=0,own=null}){
     time+=dt;const {a,s}=g,body=i=>{const f=s.f[i],w=was[i];if(!w||f.jumped===s.tick&&Number.isInteger(s.tick))return f.x.slice();return [w[0]+(f.x[0]-w[0])*part,w[1]+(f.x[1]-w[1])*part,w[2]+(f.x[2]-w[2])*part]},local=s.f.map(f=>body(f.i))
     if(follow>=0)follow=bodyOf(s,follow)?.i??-1
     const at=local
     const up=s.f.filter(here),me=follow>=0?s.f[follow]:null,targetSeat=me&&!me.out&&me.target>=0&&here(bodyOf(s,me.target))?bodyOf(s,me.target).i:-1,foe=targetSeat
     // Whoever flies has the camera they know from the town. Whoever watches has the one that finds its own way.
+    const anchor=frameMark(flightMark,follow,look,playing)??at[follow]
     const handLens=playing&&me&&own?own({at:i=>at[i],solid:cellAt(s.grid)}):null,mine=g.show&&g.many===30?playerLens(handLens,me,at[follow],cellAt(s.grid),dt):handLens,far_=mine?far(mine.eye,at[follow]):0
     if(!!mine!==flown){flown=!!mine;turned=true;if(!mine)cam.cut()}
     if(mine){ear={x:mine.eye,right:mine.r,v:ear&&dt>0&&!turned?mine.eye.map((v,k)=>(v-ear.x[k])/dt):[0,0,0],wet:false};cam.yaw=mine.yaw}
-    const original=mine?{...mine,cut:turned,far:far_,whole:false}:cam.frame({who:me?at[follow]:null,foe:foe>=0?at[foe]:null,all:up.map(f=>at[f.i]),id:follow,pace:me?hypot(...me.v):0,playing,aspect,dt,solid:cellAt(s.grid),ring:g.ring()},look)
+    const original=mine?{...mine,cut:turned,far:far_,whole:false}:cam.frame({who:me?anchor:null,foe:foe>=0?at[foe]:null,all:up.map(f=>at[f.i]),id:follow,pace:me?hypot(...me.v):0,playing,aspect,dt,solid:cellAt(s.grid),ring:g.ring()},look)
     const directed=director(g,{follow,foe,at,base:original,dt,look,aspect,solid:cellAt(s.grid),playing})
     const circuit=g.show&&g.many===30
     const eye=directed
@@ -92,7 +94,7 @@ export function makeStage({phone=false,calm=false,town,airDesk,airLevel}){
     // With a wall at your back the lens comes nearer than your own shoulders. Then your own body steps out of the picture.
     const tight=!!mine&&far_<TIGHT;if(view.flesh){view.flesh.aside=tight?at[follow]:null;view.flesh.form={}}
     ;if(!g.flight&&!s.grid.district)(g.scene??town).draw(view,{eye:eye.eye,f:eye.f,fov:eye.fov,aspect,time,bodies:me?[at[follow]]:[],at:null})
-    const focusFolk=[];if(me)focusFolk.push({x:at[follow],size:me.size??1,pri:0});if(foe>=0)focusFolk.push({x:at[foe],size:s.f[foe]?.size??1,pri:0});for(const q of up)if(q.i!==follow&&q.i!==foe)focusFolk.push({x:at[q.i],size:q.size??1,pri:1})
+    const focusFolk=[];if(me)focusFolk.push({x:anchor,size:me.size??1,pri:0});if(foe>=0)focusFolk.push({x:at[foe],size:s.f[foe]?.size??1,pri:0});for(const q of up)if(q.i!==follow&&q.i!==foe)focusFolk.push({x:at[q.i],size:q.size??1,pri:1})
     const matterClear=matterWay(eye.eye,focusFolk),rockClear=(x,y,z,mode=0)=>mode>1?1:matterClear(x,y,z,1)
     const waves=g.flight?[]:city(a,part,rockClear)
     const full=new Set();for(const f of s.f)if(f.within>=0||g.flight?.coasting&&f.out)full.add(f.i)
@@ -134,7 +136,7 @@ export function makeStage({phone=false,calm=false,town,airDesk,airLevel}){
       const pair=[at[i],at[j]].filter(Boolean)
       return throughWell(role,{...lens,i,eye:local,folk:pair,dt:elapsed,wells,s,bends})
     }:null
-    const lens=wellView?wellView('main',eye,follow,foe,dt):(s.wells.length?wells.lenses(s,eye.eye):[]),folk=me?[at[follow],...(foe>=0?[at[foe]]:[])]:up.slice(0,2).map(f=>at[f.i])
+    const lens=wellView?wellView('main',eye,follow,foe,dt):(s.wells.length?wells.lenses(s,eye.eye):[]),folk=me?[anchor,...(foe>=0?[at[foe]]:[])]:up.slice(0,2).map(f=>at[f.i])
     const picture={harbor,inSpace:!!g.flight,eye:g.port?eye.eye.map((x,k)=>x+g.port.top[k]):eye.eye,base:g.port?.top??[0,0,0],f:eye.f,r:eye.r,fov:eye.fov,time,city:g.shore?.city??g.planet??g.course??0,grid:g.flight?g.shore?.grid??null:ready||s.grid.district?s.grid:grid??s.grid,lamps,folk,clearFolk:focusFolk,tints:[0,1,2,3].map(n=>wheel(max(0,actors[n]?.i??n))),rain,calm,wells:wellView?lens:lens.concat(bends).slice(0,2),
       see:[],waves,air:wind,inside:!g.flight,fieldView:circuit,crisp:circuit&&!playing,cut:old||eye.cut,blur:0}
     view.draw(picture)

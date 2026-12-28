@@ -1,3 +1,4 @@
+import {landed} from './square.mjs'
 // Per-hand amounts follow the real rocks. These are provenance tags, never
 // an additional stockpile. A partly filled hold may take a fraction.
 export const stone='stoneKg',metal='metalKg'
@@ -31,6 +32,7 @@ export function receive(s,p,side,tag,by,emit){
   for(const k of [stone,metal]){
     const use=Math.min(tag[k],p.stockpile[k],Math.max(0,(k===stone?108:156)-a[k]))
     p.stockpile[k]-=use;a[k]+=use
+    landed(d,p,k,tag[k]-use)
   }
   tag.stoneKg=0;tag.metalKg=0
   if(!a.built&&a.stoneKg===108&&a.metalKg===156){

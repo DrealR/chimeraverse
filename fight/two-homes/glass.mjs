@@ -59,6 +59,15 @@ export const glass=`body.at-twohomes :is(#top,#top2,#util,#mark,#free,#mode,#low
 #keel .touchbar{position:absolute;right:var(--mx);bottom:var(--bt);display:flex;max-width:260px;flex-wrap:wrap;gap:5px;justify-content:flex-end}
 #keel .touchbar button{min-width:64px;min-height:44px}
 #keel .signature{font-size:12px;font-weight:700;letter-spacing:.03em;margin-top:5px}
+#keel button[data-vote=true]:not([aria-pressed=true]){border-color:var(--b);color:var(--b)}
+#keel .meeting{padding:1px 0 9px;border-bottom:1px solid #a7f2e840}
+#keel .meeting .who{flex-wrap:wrap;row-gap:2px}
+#keel .meeting .signal{text-transform:none;color:var(--b);letter-spacing:.1px;font-size:12px}
+#keel .meeting .dim{line-height:1.36;font-size:12px}
+#keel .meeting .reason{margin:0 0 3px;font-size:12px;color:var(--paper)}
+#keel .meeting .pledge{font-size:14px;margin:10px 0 0;border-left:2px solid;padding:0 0 0 10px}
+#keel .meeting .pledge button{padding:5px 13px;font-size:12px;min-height:32px}
+#keel .meeting .returns{white-space:pre-line;font-size:13px;color:var(--a);line-height:1.55;margin:9px 0 3px}
 #keel .crew{width:min(410px,44vw);overscroll-behavior:contain}
 #keel .bank,#keel .stars,#keel .options{display:grid;gap:5px;grid-template-columns:1fr 1fr;margin:11px 0}
 #keel .options{grid-template-columns:repeat(4,1fr);margin:7px 0}

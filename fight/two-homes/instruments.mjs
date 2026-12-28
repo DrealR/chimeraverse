@@ -1,3 +1,7 @@
+import {minutes,point} from './square.mjs'
+import {OFFERS,decide} from '../wishes/law.mjs'
+import {report} from './forum.mjs'
+import {forecast} from './watch.mjs'
 import {progress,DAY} from './sky.mjs'
 // The glass reads the same state as the city. Each button is held like a key.
 // A short click is visible to one step even when it lands between two frames.
@@ -158,7 +162,7 @@ export function makeHelm({command,doc=globalThis.document,touch=false,sound=()=>
     const me=s.fighters[s.seat],watching=!me,overNow=!!s.result
     const active=s.fighters[c.followId]
     const who=me??active
-    const side=who?.side??home
+    const side=who?.side??c.guard??c.square??home
     const here=who?.zone==='space'?null:s.planets[who?.planet??c.planetIndex]
     const places=s.planets,living=s.stats?.day
     show(flags[2],false)
@@ -168,7 +172,8 @@ export function makeHelm({command,doc=globalThis.document,touch=false,sound=()=>
       previous=watching?'watch':'pilot'
       clear();tools(false)
     }
-    crew.paint(s,c.followId,home)
+    const town=minutes(s,side),vote=town&&!town.closed&&town.cards.length
+    crew.paint(s,c.followId,home,vote,c.square??c.guard)
     if(noticeTime>0)noticeTime-=dt
     show(notice,noticeTime>0&&!overNow)
     show(base,true);attr(seal,'data-side',side)
@@ -189,7 +194,7 @@ export function makeHelm({command,doc=globalThis.document,touch=false,sound=()=>
     attr(middle,'aria-label',s.sides[0].name+' '+alive[0]+', '+s.sides[1].name+' '+alive[1])
     show(nav,!overNow)
     show(watch,!watching);show(help,!watching);say(leave,back)
-    show(rail,watching&&!overNow);show(prompt,!watching&&!overNow)
+    show(rail,watching&&!overNow&&!crew.up);show(prompt,!watching&&!overNow)
     show(results,overNow);show(deck,!watching&&!overNow&&touch&&over.hidden)
     if(overNow){
       show(over,false);show(flags[0],false);show(flags[1],false)
@@ -201,10 +206,24 @@ export function makeHelm({command,doc=globalThis.document,touch=false,sound=()=>
       return
     }
     if(watching){
-      say(label,living&&(c.overview||s.time-living.since<6)?living.dispatch:c.subject)
+      const front=forecast(s,side)
+      const call=front&&!front.g.done?places[side].name+'  ·  '+front.g.by.length+' raising  ·  '+(front.enough?'Ready for '+round(front.g.emberJ/1e6)+' MJ':Math.ceil((front.g.emberJ-front.stats.catchJ)/1e5)/10+' MJ short')+'  ·  '+Math.ceil(front.seconds)+' s':null
+      say(label,(c.square!==undefined?c.subject:null)||call||(c.guard!==undefined?c.subject:null)||(living&&(c.overview||s.time-living.since<6)?living.dispatch:c.subject))
       say(wide,mode==='overview'?'Follow the action':living?'Three worlds':'Both worlds')
       say(take,boarding?'Play as '+boarding.name:'Join crew')
       show(take,available)
+      if(c.square!==undefined&&town){
+        const {votes}=decide(town)
+        for(let j=0;j<3;j++){
+          const w=town.cards[j],fit=w&&(!town.closed||town.choice===w.kind)
+          if(!fit||crew.up){put(j,null,'');continue}
+          const pos=point(s,side,w.kind);pos[1]+=w.kind==='beacon'?6.8:5.2
+          const spot=heading(pos,c,aspect)
+          const label=aspect<.88&&!town.closed?['Well','Lantern','Wall'][['well','beacon','wall'].indexOf(w.kind)]+' · '+votes[j]:OFFERS[w.kind].name+'  ·  '+votes[j]
+          put(j,spot&&!spot.edge?spot:null,label,w.kind==='well')
+        }
+        return
+      }
       for(let i=0;i<places.length;i++){
         const p=places[i],pt=c.overview?heading(p.at,c,aspect):null
         if(pt)pt.y+=15
@@ -233,12 +252,12 @@ export function makeHelm({command,doc=globalThis.document,touch=false,sound=()=>
     attr(meter,'aria-label',progressing?'Crossing':'Light')
     attr(meter,'aria-valuemin',0);attr(meter,'aria-valuemax',100);attr(meter,'aria-valuenow',min(100,round(100*ratio)))
     const moveHelp=pad?'Left stick moves.':touch?'Drag left to move.':'WASD moves.'
-    say(tip,q.act==='gather'&&me.charge<need?moveHelp+' Hold '+(pad?'L2':touch?'Gather':'G')+' to fill up.':q.tip)
+    say(tip,vote&&me.state==='up'&&me.zone==='planet'&&me.planet===side&&!me.carry.stoneKg&&!me.carry.metalKg?'Open Crew to vote  ·  '+report(s,side):q.bracing?q.tip+'  ·  '+(q.topUp?'Gather to lend more':pad?'Lean with the stick':touch?'Drag to lean':'U + A or D to lean'):q.act==='gather'&&!q.night&&me.charge<need?moveHelp+' Hold '+(pad?'L2':touch?'Gather':'G')+' to fill up.':q.tip)
     const acts=quickActions(s,me,q)
     for(const [i,btn] of [primary,second,third].entries()){
       const id=acts[i]
       if(!held.has(btn))show(btn,!!id)
-      if(id)drawKey(btn,id,id==='launch'?q.launch:id==='fetch'?(me.carryingBody>=0?'Release':q.label==='Yard'?(walking?'Stop':q.d<=11?'Deliver':'To yard'):q.title.startsWith('Mine')?'Mine':'Carry'):null)
+      if(id)drawKey(btn,id,id==='raise'&&q.bracing?'Brace':id==='launch'?q.launch:id==='fetch'?(me.carryingBody>=0?'Release':q.label==='Yard'?(walking?'Stop':q.d<=11?'Deliver':'To yard'):q.title.startsWith('Mine')?'Mine':'Carry'):null)
     }
     show(paths,me.zone==='planet'&&me.state==='up'&&!me.launching&&me.planet===s.sides[me.side].homePlanet&&places[me.planet].heartAlive)
     put(0,heading(q.at,c,aspect),q.label+'  ·  '+round(q.d)+' m')

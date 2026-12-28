@@ -1,3 +1,4 @@
+import {gatherRound} from './square.mjs'
 import {bearing,bell} from './sky.mjs'
 // Pilots with six jobs: gather, build, guard, cross, carry, search.
 // Decided strictly from what each pilot can see (their planet, ships/flyers in open space,
@@ -85,7 +86,7 @@ export function makePilots(s,{doctrines=['balanced','balanced'],seed=1,consts}){
     it.boost=false;it.strike=false;it.beam=false;it.guard=false;it.gather=false
     it.mine=false;it.deposit=false;it.build=false;it.grabBody=-1;it.dropBody=false
     it.giveTo=-1;it.launchSolo=false;it.boardShip=-1;it.launchShip=-1
-    it.siphon=false;it.breakPlanet=false;it.poolLight=false;it.acceptHand=false
+    it.raise=false;it.siphon=false;it.breakPlanet=false;it.poolLight=false;it.acceptHand=false
     it.target=-1;it.targetShip=-1
     return it
   }
@@ -360,8 +361,19 @@ export function makePilots(s,{doctrines=['balanced','balanced'],seed=1,consts}){
       else setDirTo(it.move,f.localPos,fallen.localPos)
       return true
     }
-    if(f.planet===2||far&&home.heartAlive)return fly()
-    if(dist3(f.localPos,home.heartAt)>9)setDirTo(it.move,f.localPos,home.heartAt)
+    if(f.planet===2)return fly()
+    // A crew can still lend on the walk to its ship. People and freight
+    // come first. Neither an empty battery nor an empty yard holds the crew.
+    const g=s.stats.day.watch?.[f.side],store=home.stockpile
+    const at=dist3(f.localPos,home.heartAt)
+    if(g?.emberJ>0&&home.heartAlive&&at<=15&&f.charge>=9e6&&
+       (f.charge>=20e6||s.time%600>=565)&&store.stoneKg>=6&&store.metalKg>=12&&
+       !(g.by.find(b=>b.i===f.i)?.mj>=12)){
+      it.raise=true
+      return true
+    }
+    if(far&&home.heartAlive)return fly()
+    if(at>9)setDirTo(it.move,f.localPos,home.heartAt)
     else it.guard=true
     it.gather=f.charge<FULL*.92
     return true
@@ -393,6 +405,7 @@ export function makePilots(s,{doctrines=['balanced','balanced'],seed=1,consts}){
 
     // ---- WHEN HOME IS GONE (Requirement 5): nomad cradle, pool light into one vessel, or accept the hand
     if(s.stats.day?.phase==='Night'&&nightWatch(f,it,homeIdx,home))return it
+    if(s.stats.day?.phase==='Morning'&&gatherRound(s,f,it,setDirTo))return it
     if(!sum.homeAlive){
       if(sum.activeCradle&&sum.activeCradle.zone==='planet'&&sum.activeCradle.planet===f.planet&&sum.activeCradle.crew.length<consts.SHIP_SEATS){
         const d=dist3(f.localPos,sum.activeCradle.localPos)

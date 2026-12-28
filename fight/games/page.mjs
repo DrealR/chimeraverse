@@ -4,6 +4,7 @@ import {interval,nextDash} from './moving/interval.mjs'
 // The page lends its hands, its lens and its ears, and gets them back where they were. The match itself is games.mjs and knows no page.
 //
 // Rule: the law runs in whole steps. A picture that comes late gets fewer of them, never a different match.
+import {landfall,nextExchange} from './last-fall/mark.mjs'
 import {makeFalls} from './last-fall/law.mjs'
 import {STEP} from '../arena.mjs'
 import {revealCoast} from './harbor/coast.mjs'
@@ -82,7 +83,7 @@ export function makeGames(game){
   if(field)wants=true
   let promised=null,walkIn=0,trip=null
   const launchable=()=>field===MOST&&canFly(g,matchNo,{auto,inside,pending:!!promised,routed:!!game.route})
-  const falls=makeFalls()
+  const falls=makeFalls(landfall)
   const up=()=>g.s.f.filter(f=>!f.out).map(f=>({i:f.i,at:f.x}))
   function begin(){
     trip=null
@@ -171,7 +172,7 @@ export function makeGames(game){
     if(g.seat>=0&&g.s.f[g.seat].out){const i=g.seat;rise(false);auto=false;follow=i;since=-1;locked=null;if(i===g.own)lines();words.say([field===MOST?'You’re out. Choose Join round '+(matchNo+1)+' to play again.':'You are out. Stand by somebody else, or go on as them.',6],3)}
     if(!(auto&&field===MOST)&&follow>=0&&g.s.f[follow].out&&falls.held!==follow&&!g.result&&g.seat<0&&since>2.6)to(g.tally[follow].by>=0&&!g.s.f[g.tally[follow].by].out?g.tally[follow].by:worth(g,-1),{by:'eye'})
     const {drag,turn,zoom}=g.seat>=0?{drag:[0,0],turn:[0,0],zoom:1}:game.look().take(dt),[lx,ly]=stick?.look??[0,0]
-    stage.draw(v,dt,{part:go?min(1,acc/STEP):1,follow,playing:g.seat>=0,look:{look:[lx+(Number(keys.has('KeyE'))-Number(keys.has('KeyQ')))*2,ly],drag,turn,scale:zoom},aspect:game.aspect(),rain:land.district&&g.seat<0?0:game.rain(),ready,grid:g.scene?.grid??game.town.grid,city:game.city,wind,own:o=>game.eye(dt,o)});if(g.seat>=0){face();const l=stage.lock;if(l!==locked){if(l!==null)words.say([`Locked on ${g.people[l].name}.`,4]);else if(!g.s.f[locked].out)words.say(['Lock off.',4]);locked=l}}
+    stage.draw(v,dt,{part:go?min(1,acc/STEP):1,follow,flightMark:falls.mark,playing:g.seat>=0,look:{look:[lx+(Number(keys.has('KeyE'))-Number(keys.has('KeyQ')))*2,ly],drag,turn,scale:zoom},aspect:game.aspect(),rain:land.district&&g.seat<0?0:game.rain(),ready,grid:g.scene?.grid??game.town.grid,city:game.city,wind,own:o=>game.eye(dt,o)});if(g.seat>=0){face();const l=stage.lock;if(l!==locked){if(l!==null)words.say([`Locked on ${g.people[l].name}.`,4]);else if(!g.s.f[locked].out)words.say(['Lock off.',4]);locked=l}}
     const t2=now();if(list>0&&(list-=dt)<=0)words.list(null);spent={law:spent.law+t1-t0,draw:spent.draw+t2-t1,n:spent.n+1}
     said(dt,input,go);strip()
   }

@@ -1,3 +1,5 @@
+import {drawSquare} from './models.mjs'
+import {drawStand} from './sentinel.mjs'
 import {worlds} from '../voyage.mjs'
 import {homeSide,COUNT,bearing} from './sky.mjs'
 // WebGL2 stage for Two Homes:
@@ -561,6 +563,8 @@ export function makeStage({phone=false,calm=false}={}){
 
     // Draw articulated Chimeras (via makeFar on planets, glowing flight silhouettes in space)
     drawLanes(view,ink,s,cam,base,eyeLocal,lamps)
+    drawSquare(view,ink,s,cam,base,lamps,calm,phone,paints)
+    drawStand(view,ink,s,cam,base,lamps,calm,phone,SIDE_HUE)
     drawFighters(view,ink,s,cam,base,eyeLocal,viewerSide,dt)
 
     // Draw spilled light motes (on planets and in open space!)

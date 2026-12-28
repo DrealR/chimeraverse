@@ -1,8 +1,9 @@
+import {makeForum} from './forum.mjs'
 // The view of an actual person, in this sky, at this tick.
 import {JOBS} from './pilots.mjs'
 import {price} from './lessons.mjs'
 export function makeCrew({nav,root,add,button,say,attr,press,show,open,command}){
- let target=-1,side=-1,model=null,picked=-1,home=-1
+ let target=-1,side=-1,model=null,picked=-1,home=-1,viewing=-1
  const entry=button(nav,'Crew',()=>{open();toggle(sheet.hidden)})
  const sheet=add(root,'section','over crew')
  attr(sheet,'aria-label','Meet the crew')
@@ -11,6 +12,7 @@ export function makeCrew({nav,root,add,button,say,attr,press,show,open,command})
  const worlds=add(sheet,'div','bank')
  const choose=i=>{side=i;target=-1;sync()}
  const tabs=[0,1].map(i=>button(worlds,'',()=>choose(i)))
+ const forum=makeForum({sheet,add,say,attr,press,show,button,command})
  const circle=add(sheet,'div','stars')
  const pilots=Array.from({length:15},(_,j)=>button(circle,'',()=>{
    target=model.sides[side].roster[j]?.id??-1;sync()
@@ -36,9 +38,10 @@ export function makeCrew({nav,root,add,button,say,attr,press,show,open,command})
  function sync(){
    if(sheet.hidden||!model)return
    const s=model,at=s.fighters[s.seat]||s.fighters[picked]
-   if(side<0)side=at?.side??(home<0?0:home)
+   if(side<0)side=at?.side??(viewing>=0?viewing:home<0?0:home)
    if(target<0)target=at?.side===side&&at.hero?at.i:s.fighters.find(f=>f.side===side&&f.hero)?.i??side*10
    for(let i=0;i<2;i++){say(tabs[i],s.sides[i].name);press(tabs[i],i===side)}
+   forum(s,side)
    for(let j=0;j<pilots.length;j++){
      const f=s.fighters[s.sides[side].roster[j]?.id],b=pilots[j]
       show(b,!!f)
@@ -81,9 +84,10 @@ export function makeCrew({nav,root,add,button,say,attr,press,show,open,command})
  }
  // Update a visible sheet at most six times per second, even on a 120 Hz screen.
  let next=-1
- return {toggle,get up(){return !sheet.hidden},paint(s,focus,here){
+ return {toggle,get up(){return !sheet.hidden},paint(s,focus,here,town,visible=-1){
+   attr(entry,'data-vote',!!town)
     if(s!==model||s.result){next=-1;toggle(false)}
-    model=s;home=here;picked=focus
+    model=s;home=here;picked=focus;viewing=visible
     show(entry,!s.result&&s.sky!=null)
     if(sheet.hidden||s.tick<next)return
     next=s.tick+20;sync()

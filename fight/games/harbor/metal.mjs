@@ -1,5 +1,6 @@
 // The same mesh, joint, perspective, depth and sunlight in all four views.
 // The shader only transforms plates. It cannot move the fighter or the camera.
+import {visibleMetal} from '../wreck/look.mjs'
 import {paintArmor} from './rush-plates.mjs'
 import {cast} from './casting.mjs'
 const head='#version 300 es\nprecision highp float;\nprecision highp int;\n'
@@ -157,10 +158,11 @@ export function paintFleet(g,list,VP,off,E,mirror,jit){
  for(const body of list){
    if(body.rush)continue
    const x=body.x[0]+off[0],y=body.x[1]+off[1],z=body.x[2]+off[2],d=x*x+y*y+z*z
-   if(d<.98||mirror&&d>55*55)continue
+   const inside=body.wreck&&visibleMetal(body.middle,VP,off,mirror)
+   if(!inside&&(d<.98||mirror&&d>55*55))continue
    const Y=mirror?2*(off[1]-.35)-y:y,w=x*VP[3]+Y*VP[7]+z*VP[11]+VP[15]
    const room=body.wreck?70:0 // its pieces lie around
-    if(w< -4-room||Math.abs(x*VP[0]+Y*VP[4]+z*VP[8]+VP[12])>w+8+room||Math.abs(x*VP[1]+Y*VP[5]+z*VP[9]+VP[13])>w+9+room)continue
+    if(!inside&&(w< -4-room||Math.abs(x*VP[0]+Y*VP[4]+z*VP[8]+VP[12])>w+8+room||Math.abs(x*VP[1]+Y*VP[5]+z*VP[9]+VP[13])>w+9+room))continue
    if(!started){
      g.enable(g.DEPTH_TEST);g.depthMask(true);g.depthFunc(g.LEQUAL);g.disable(g.BLEND);g.enable(g.CULL_FACE);g.cullFace(g.BACK)
      g.useProgram(p);g.uniform2f(u.jitter,jit?.[0]??0,jit?.[1]??0);g.uniformMatrix4fv(u.vp,false,VP)

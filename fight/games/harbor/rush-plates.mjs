@@ -3,7 +3,7 @@
 // targeting, timekeeping or damage are decided here.
 import {selectCast,castClose} from './enamel.mjs'
 import {drawPilot,suits} from './rush-body.mjs'
-import {marks,shed} from '../wreck/look.mjs'
+import {marks,shed,armorVisible} from '../wreck/look.mjs'
 import {extension} from '../blades/ignition.mjs'
 import {forms} from './rush-dies.mjs'
 import {aim} from './rush-frames.mjs'
@@ -178,13 +178,7 @@ export function paintArmor(gl,list,VP,off,E,mirror,jit){
     }
     gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);state.last=list
  }
- if(!list.some(q=>{
-    if(!q.rush)return false
-    const x=q.x[0]+off[0],y=(mirror?-.7-q.x[1]:q.x[1])+off[1],z=q.x[2]+off[2]
-    if(mirror&&x*x+y*y+z*z>55*55)return false
-    const w=x*VP[3]+y*VP[7]+z*VP[11]+VP[15]
-    return w>=-5&&Math.abs(x*VP[0]+y*VP[4]+z*VP[8]+VP[12])<w+12&&Math.abs(x*VP[1]+y*VP[5]+z*VP[9]+VP[13])<w+12
- }))return
+ if(!list.some(q=>armorVisible(q,VP,off,mirror)))return
  gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND)
  gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);castClose(gl,list,VP,off,E,mirror,jit);gl.useProgram(p)
  gl.uniformMatrix4fv(u.vp,false,VP);gl.uniform3fv(u.off,off);gl.uniform3fv(u.sun,E.uSun)

@@ -1,3 +1,6 @@
+import {minutes,point} from './square.mjs'
+import {report} from './forum.mjs'
+import {limits,END} from './stand.mjs'
 // Cameras for Two Homes:
 //   - 'auto': director telling one whole match (first ship leaving, meeting halfway, body carried home, planet break, last minute)
 //   - 'overview': both planets seen at once with ships and flyers glowing between them
@@ -37,13 +40,76 @@ export function overviewFrame(s,time=0,calm=false,aspect=16/9){
 }
 
 // Pick the most compelling moment for the match director.
+// The director follows the crew with the bigger shortfall and holds the
+// shot through impact. A player's own camera and a manual follow stay free.
+export function lastLight(s,held=null){
+ const pair=s.stats?.day?.watch
+ if(!pair)return null
+ let best=null
+ for(const g of pair){
+   const remain=END-(s.time-(g.day-1)*600),p=s.planets[g.side]
+   if(!g.emberIn||remain>13||remain< -5||p.broken)continue
+   const guard=g.done?g.blockedJ:limits(g).catchJ
+   const rank=held?.kind==='stand'&&held.id===g.side?Infinity:
+     (g.by.length?1e9:0)+max(0,g.emberIn-guard)+(g.day+g.side)%2
+   const label=p.name+'  ·  '+(g.done?(g.blockedJ===g.emberIn?'The sky held':'The heart was hit'):
+     g.by.length?'Hands to the '+(g.heading>0?'east':'west'):'Ember above the heart')
+   if(!best||best.rank<rank)best={kind:'stand',id:g.side,priority:9.5,rank,label}
+ }
+ return best
+}
+export function handLens(s,i,yaw,zoom,aspect,calm){
+ const p=s.planets[i],g=s.stats.day.watch[i]
+ const left=END-(s.time-600*(g.day-1))
+ const h=max(14,limits(g).height)
+ const t=min(1,max(0,(13-left)/13)),k=t*t*(3-2*t)
+ const az=(calm?.33:.62-.58*k)*g.heading+yaw-.4
+ const d=h*(calm?2.1:2.1-.16*k)*max(.9,zoom)*max(1,.88/max(.22,aspect))
+ const heart=add(p.top,p.heartAt),aim=add(heart,[0,h*.53,0])
+ const eye=add(aim,[d*sin(az),d*(calm?.135:.26-.37*k),d*cos(az)])
+ eye[1]=max(eye[1],p.top[1]+7)
+ const f=unit(sub(aim,eye))
+ return {eye,aim,f,r:rightOf(f),fov:.94,yaw:atan2(f[0],-f[2]),base:p.top,city:p.worldIndex,
+   planetIndex:i,overview:false,inSpace:false,followId:-1,guard:i}
+}
+
+function meeting(s){
+ const d=s.stats?.day,secs=s.time%600
+ if(d?.phase!=='Morning'||secs>55||!d.quays)return null
+ const now=secs<36?Math.floor(secs/9):Math.floor((secs-36)/9)+1
+ for(let j=0;j<=1;j++){
+   const i=(d.number+now+j)%2,a=minutes(s,i)
+   if(!a?.cards.length||s.planets[i].broken||a.closed&&!a.choice)continue
+   const label=s.planets[i].name+'  ·  '+report(s,i)+(a.closed?'':'  ·  Open Crew')
+   return {kind:'square',id:i,label,priority:9.5}
+ }
+ return null
+}
+export function squareLens(s,i,yaw,zoom,aspect,calm){
+ const p=s.planets[i],a=minutes(s,i),dir=i?-1:1
+ const near=a.closed&&a.choice,focus=near?point(s,i,a.choice):null
+ const room=near?21:38
+ const d=room*max(.76,zoom)*max(.88,1.04/max(.32,aspect))
+ const az=dir*1.57+(calm?0:sin((s.time%600)*.12)*.14)+yaw-.4
+ const aim=focus?add(focus,[0,1.18,0]):add(p.top,[dir*11,5,a.cards.length===2&&!a.cards.some(w=>w.kind==='wall')?-4:0])
+ const eye=add(aim,[sin(az)*d*.84,d*.46,cos(az)*d*.84])
+ const f=unit(sub(aim,eye))
+ return {eye,aim,f,r:rightOf(f),fov:.9,yaw:atan2(f[0],-f[2]),base:p.top,city:p.worldIndex,
+   planetIndex:i,overview:false,inSpace:false,followId:-1,square:i,
+   subject:p.name+'  ·  '+report(s,i)+(a.closed?'':'  ·  Open Crew')}
+}
+
 export function directMatch(s,currentSubject){
   // 1. Active 20-second planet break warning!
   for(let k=0;k<s.planets.length;k++){
     const p=s.planets[k]
     if(p.breaking)return {kind:'planet',id:k,label:`${p.name} — planet break warning`,priority:10}
   }
-  // 2. Mid-air clash halfway between the planets!
+
+  const last=lastLight(s,currentSubject)
+  if(last)return last
+  const town=meeting(s)
+  if(town)return town  // 2. Mid-air clash halfway between the planets!
   for(let i=0;i<s.fighters.length;i++){
     const a=s.fighters[i]
     if(a.state!=='up'||a.zone!=='space')continue
@@ -261,7 +327,7 @@ export function makeCamera({calm=false}={}){
     }else{
       heldFor+=dt
       const cand=directMatch(s,held)
-      if(!held||heldFor>=HOLD_MIN||(cand.priority>=9&&held.priority<9)){
+      if(!held||heldFor>=HOLD_MIN||(cand.priority>=9&&cand.priority>held.priority)){
         if(!held||cand.kind!==held.kind||cand.id!==held.id){
           held=cand;heldFor=0
         }else{
@@ -271,6 +337,26 @@ export function makeCamera({calm=false}={}){
       pick=held
     }
 
+    if(pick.kind==='square'){
+      const a=minutes(s,pick.id)
+      if(a&&s.time%600<=55&&(!a.closed||a.choice)){
+        const shot=squareLens(s,pick.id,yaw,zoom,aspect,calm)
+        curEye=shot.eye;curLook=shot.aim
+        return shot
+      }
+      held=null;heldFor=0
+      pick=directMatch(s,null)
+    }
+    if(pick.kind==='stand'){
+      const lens=lastLight(s,pick)
+      if(lens&&lens.id===pick.id){
+        const shot=handLens(s,pick.id,yaw,zoom,aspect,calm)
+        curEye=shot.eye;curLook=shot.aim
+        return {...shot,subject:lens.label}
+      }
+      held=null;heldFor=0
+      pick=directMatch(s,null)
+    }
     if(pick.kind==='overview'){
       const ov=overviewFrame(s,s.time,calm,aspect)
       curEye=ov.eye;curLook=ov.base

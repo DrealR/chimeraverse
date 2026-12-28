@@ -1,3 +1,5 @@
+import {forecast} from './watch.mjs'
+import {MJ,share,station} from './stand.mjs'
 import {where,progress} from './sky.mjs'
 // Helm · what can this pilot actually do from here?
 import {crewPlan} from './yard.mjs'
@@ -9,6 +11,7 @@ const {round,atan2,hypot,sin,cos,max,min,ceil}=Math
 export const mj=j=>Math.floor(j/1e5)/10
 const distance=(a,b)=>hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
 export const actions=Object.freeze({
+  raise:['Raise','U','L1 + ↓','KeyU'],
   gather:['Gather','G','L2','KeyG'], launch:['Launch','O','→','KeyO'], strike:['Strike','↑','□','ArrowUp'],
   beam:['Beam','1','R1','Digit1'], guard:['Guard','F','L1','KeyF'], rise:['Rise','Space','×','Space'],
   fall:['Descend','C','○','KeyC'], fetch:['Carry','J','R2','KeyJ'], give:['Give','V','↑','KeyV'],
@@ -142,6 +145,23 @@ export function course(s,me,plan='fly'){
   }
   if(world!==home&&world.heartAlive)return show('Take light from '+world.name,'drain',
     heart<=22?'Hold to draw light from their heart.':'Reach the heart. Get within 22 m.',mark(world.heartAt,7),'Heart',heart)
+  if(s.stats.day&&world===home&&!cargo&&home.heartAlive){
+    const front=forecast(s,me.side)
+    if(front&&!front.g.done){
+      const {g,seconds,stats}=front,at=mark(home.heartAt,6),paid=station(g,me.i)
+      const load=front.enough?'Ready':Math.ceil((g.emberJ-stats.catchJ)/1e5)/10+' MJ short'
+      const heading='Ember '+front.where+'  ·  '+ceil(seconds)+' s  ·  '+load
+      const free=share(s,g,me,{raise:true})
+      if(heart>15)return show(heading,'rise','Return to your heart to lend light.',at,'Heart',heart)
+      if(free)return show(heading,'raise','Lend '+free+' MJ. Keep at least 8 MJ.',at,'Heart',heart)
+      if(paid){
+        const mine=paid.aim===g.heading?'Braced '+front.where:'Lean '+front.where
+        return show(paid.role+'  ·  '+paid.mj+' MJ  ·  '+mine,'raise',heading,at,'Heart',heart,{bracing:true,topUp:paid.mj<12})
+      }
+      if(home.stockpile.metalKg<12||home.stockpile.stoneKg<6)return show(heading,'gather','The yard needs more stone and metal.',at,'Heart',heart,{night:true})
+      if(me.charge<9*MJ)return show(heading,'gather','Gather 9 MJ to lend one.',at,'Heart',heart,{night:true})
+    }
+  }
   if(docked)return show('A ship is ready','launch','Board for a rested crossing with up to six.',mark(nearShip.value.localPos),'Ship',nearShip.d)
   if(cargo>0)return show('Deliver '+round(cargo)+' kg','fetch',yard<=11?'Unload at the yard.':'Choose To yard to walk over and unload.',mark(world.yardAt),'Yard',yard)
   if(crewPlan(plan)||!me.kin.canFly){
