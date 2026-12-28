@@ -13,6 +13,7 @@ import {look as clearLook,through as clearThrough} from './clear.mjs'
 import {makePassing} from './passing.mjs'
 import {X,Y,Z,paints,coats,wears,PAINTS} from './city.mjs'
 import {worlds,heart,height,shadow4,cell24} from './voyage.mjs'
+const normalSkyWorlds=worlds
 import {seen as layerSeen} from './layers.mjs'
 import {gate} from './layers.gate.mjs'
 import {dice} from './build.mjs'
@@ -138,7 +139,7 @@ function* setUp(canvas,{phone=false,scale=1,sliced=false,paint:tier=phone?'phone
     sheet(q){if(sheets_.length<6)sheets_.push(q)}, // where two beams meet: {at,axis,lean,wide,open,fold,light,one,two}, one and two the light of the two sides
     begin(){cubes=0;airs=0;shells.length=sheets_.length=0;view.flesh?.begin()},setScale(s){scale=s},picture,share,dropBroadcast:()=>lose(2),get scale(){return scale},
     // eye: metres in the universe. city: which world's blocks to draw, or -1. folk: where bodies are, from `base`. air: the clock the smoke and the waves keep.
-    draw({inSpace=false,fieldView=false,sideUnits=50,harbor=null,eye,f,r,door=null,roll=0,fov,time,city=-1,grid=null,base=null,lamps=[],waves=[],wells=[],dust=[],go=[0,0,1],beta=0,blur=1,kick=0,dim=1,expo=1,cut=false,viewer=0,see=[],tints=hues,folk=see.map(v=>v.at),clearFolk=folk,air:clock=time,rain=0,calm=false,crisp=false,inside=false}){
+    draw({worlds=normalSkyWorlds,inSpace=false,fieldView=false,sideUnits=50,harbor=null,eye,f,r,door=null,roll=0,fov,time,city=-1,grid=null,base=null,lamps=[],waves=[],wells=[],dust=[],go=[0,0,1],beta=0,blur=1,kick=0,dim=1,expo=1,cut=false,viewer=0,see=[],tints=hues,folk=see.map(v=>v.at),clearFolk=folk,air:clock=time,rain=0,calm=false,crisp=false,inside=false}){
       size(fieldView,sideUnits);const level_=inside&&city>=0&&worlds[city]?layerSeen(worlds[city],eye):null,eyeT=alongWith(level_?level_.eye:eye,worlds);world_.set(level_?level_.bend:0,level_?.mid);now=null;const asp=W/H,P=perspective(fov,asp),u0=cross(r,f),c=cos(roll),s=sin(roll),R=r.map((x,k)=>x*c+u0[k]*s),U=u0.map((x,k)=>x*c-r[k]*s)
       const V=[R[0],U[0],-f[0],0,R[1],U[1],-f[1],0,R[2],U[2],-f[2],0,0,0,0,1],VP=mul(P.m,V),pix=2/P.b/H
       const order=[0,1,2,3].sort((a,b)=>height(worlds[b],eyeT)-height(worlds[a],eyeT)),near=worlds[order[3]],hn=max(.6,height(near,eyeT)),heartT=sky_.heart=heartTurned(heart,eyeT,near.at,sky_.turn),hv=sub(heartT.at,eyeT),home_=v=>level_?level_.home(v):v,out_=v=>level_?level_.out(v):v,sun=home_(unit(hv)),air=exp(-hn/(near.air*.2)),upn=home_(unit(sub(eyeT,near.at)))

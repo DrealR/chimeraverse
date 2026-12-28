@@ -22,6 +22,12 @@ The front door can also be played with one button: any key, a tap, or any button
 
 ## Things to try
 
+**Two Homes.** From City, choose Two Homes on the train. Pick Spark City or Lantern Reach to fly for a home. Watch lets you see both crews and the scouts in Cinder Field. Every ten minutes a new day starts. What you carry matters until it reaches home. A lantern can bring someone back.
+
+Try W to move and hold G to gather light. Follow the prompt to fly out. Crew lets you switch to a friend from home. Watch keeps the day running. Train takes you to the platform. Saves live in this browser on this device. This journey runs here, with computer pilots. Shared building projects are on the train.
+
+The eight visitors have original moves and dialogue inspired by the old books. See the source field in each file in [fight/heroes](fight/heroes) for the text behind the visitor. No book download is needed to play.
+
 - **Break the world.** Gather light until you are full, then hold the beam until it says that all of you is in it, and let go. It takes every bit of light you have and does not stop at the first thing it meets. Aim it at the ground and it goes through the planet. The world holds for ten more seconds. Miss, and you hang there with nothing left, and anybody can hit you.
 - **Become three.** Two more of you, out of the same light, so each has a third of it.
 - **Leave the ground like you mean it.** Stand still, hold jump and let go. The street breaks under your feet and you are up. Come down hard and you leave a crater, which the town mends.

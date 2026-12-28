@@ -1,10 +1,11 @@
+import {interchange} from '../two-homes/interchange.mjs'
 import {stops,railway,clamp,fresh,readWorks} from './route.mjs'
 import {platform,camera} from './platform.mjs'
 import {style} from './line-style.mjs'
 
 // This is a visit inside a local match. Leave a human seat and a saved
 // reservation alone. Closing the map must never give a player to a bot.
-export function makeLine({doc=globalThis.document,arena,getScene,pause,room=null,calm=false,phone=false}){
+export function makeLine({passage,sky,doc=globalThis.document,arena,getScene,pause,room=null,calm=false,phone=false}){
  const entry=doc?.getElementById?.('circuit-entry')
  if(!entry||!doc?.body?.append||!doc?.createElement||typeof doc.createElement('dialog')?.showModal!=='function')return null
  const rail=railway(),still=()=>calm||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
@@ -44,6 +45,7 @@ export function makeLine({doc=globalThis.document,arena,getScene,pause,room=null
  button(dock,'← Train',backToLine,'rail-room-close')
  const info=add(dock,'span')
  dock.hidden=true;tv.hidden=!room
+ const gate=interchange({go:passage,seed:sky,doc,add,button,dlg,top,sight,floor,arena,open,leave,inside:()=>!!aboard?.visible})
  function updateDock(){
    const s=stops[rail.index]
    info.textContent=s.name+' · '+counts[s.key]+' / 6'+(people?' · '+people+' here':'')
@@ -67,7 +69,7 @@ export function makeLine({doc=globalThis.document,arena,getScene,pause,room=null
    write();dlg.showModal();back.focus({preventScroll:true})
  }
  function leave(){
-    if(!dlg.open)return
+    if(!dlg.open||gate?.shut())return
     if(aboard?.visible){backToLine();return}
     aboard?.end();aboard=null
     if(room){counts=fresh();people=0}
@@ -97,7 +99,7 @@ export function makeLine({doc=globalThis.document,arena,getScene,pause,room=null
  dlg.addEventListener('keydown',e=>{
    e.stopPropagation()
    if(e.key==='Escape'){e.preventDefault();leave()}
-   else if(!aboard?.visible&&['ArrowLeft','ArrowRight'].includes(e.key)){
+   else if(!gate?.up&&!aboard?.visible&&['ArrowLeft','ArrowRight'].includes(e.key)){
      e.preventDefault();if(!e.repeat)go(rail.index+(e.key==='ArrowLeft'?2:1))
    }
  })
@@ -114,7 +116,11 @@ export function makeLine({doc=globalThis.document,arena,getScene,pause,room=null
      ride.hidden=entry.hidden||a?.seat>=0||!!a?.queued
      if(first&&!ride.hidden){
         first=false
-        if(new URLSearchParams(globalThis.location?.search).has('commons'))open()
+        const stop=new URLSearchParams(globalThis.location?.search)
+        if(stop.has('commons')){
+           open()
+           if(dlg.open&&stop.has('homes'))gate?.show()
+        }
      }
      if(!dlg.open)return false
    }

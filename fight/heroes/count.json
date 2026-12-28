@@ -1,0 +1,17 @@
+{
+  "id": "count",
+  "source": "Project Gutenberg ebook 345",
+  "name": "The Count",
+  "book": "Stoker · Dracula",
+  "year": "1897",
+  "land": "Transylvania",
+  "teacher": "The old histories",
+  "bond": "The three at the castle",
+  "wish": "I want the house to live forever.",
+  "doubt": "How much light would I take to keep it alive?",
+  "gift": "Dusk toll",
+  "price": 500000,
+  "use": "Strike up close to draw light from an opponent.",
+  "debt": "Guarded opponents keep their light. A lean target costs you more than you gain.",
+  "tint": "#ff8598"
+}

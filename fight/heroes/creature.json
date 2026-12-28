@@ -1,0 +1,17 @@
+{
+  "id": "creature",
+  "source": "Project Gutenberg ebook 41445",
+  "name": "The Creature",
+  "book": "Shelley · Frankenstein",
+  "year": "1818",
+  "land": "Ingolstadt",
+  "teacher": "The De Laceys, from a distance",
+  "bond": "The family at the cottage",
+  "wish": "I can carry someone home.",
+  "doubt": "Will their door open for me too?",
+  "gift": "Winter arms",
+  "price": 900000,
+  "use": "Move with a fallen friend to lift their weight.",
+  "debt": "The extra lift ends after two seconds.",
+  "tint": "#d9e5bc"
+}

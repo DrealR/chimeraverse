@@ -1,0 +1,17 @@
+{
+  "id": "achilles",
+  "source": "Project Gutenberg ebook 6130",
+  "name": "Achilles",
+  "book": "Homer · Iliad",
+  "year": "c. 8th century BCE",
+  "land": "Phthia",
+  "teacher": "Phoenix",
+  "bond": "Patroclus",
+  "wish": "I will make a path for my friend.",
+  "doubt": "What if I run so far ahead I leave him behind?",
+  "gift": "Bronze stride",
+  "price": 750000,
+  "use": "Boost toward a foe for a short burst.",
+  "debt": "A hit from behind staggers you during the burst.",
+  "tint": "#ffc368"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "monkey",
+  "source": "Chinese Wikisource · 西遊記 · 第003回",
+  "name": "Monkey King",
+  "book": "Journey to the West · chapter 3",
+  "year": "1592",
+  "land": "Mountain of Flowers and Fruit",
+  "teacher": "Patriarch Subhuti",
+  "bond": "The monkeys of his mountain",
+  "wish": "I could make a bridge out of this staff.",
+  "doubt": "Who gets to say which bank it reaches?",
+  "gift": "Rising iron",
+  "price": 800000,
+  "use": "Strike within 17 m to unfold your staff.",
+  "debt": "The longer arm slows your turn and your next swing.",
+  "tint": "#ffad48"
+}

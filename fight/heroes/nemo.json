@@ -1,0 +1,17 @@
+{
+  "id": "nemo",
+  "source": "Project Gutenberg ebook 164",
+  "name": "Captain Nemo",
+  "book": "Verne · Twenty Thousand Leagues under the Sea",
+  "year": "1869–70",
+  "land": "The Nautilus",
+  "teacher": "The deep sea",
+  "bond": "The crew of the Nautilus",
+  "wish": "I can give a stranded crew a way out.",
+  "doubt": "Who am I taking them away from?",
+  "gift": "Keel current",
+  "price": 1800000,
+  "use": "Build at the yard to feed a waiting hull.",
+  "debt": "Fuel for the ship comes from your reserve.",
+  "tint": "#65d9fa"
+}

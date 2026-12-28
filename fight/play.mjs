@@ -270,6 +270,7 @@ addEventListener('keydown',e=>{
   if(e.target instanceof HTMLButtonElement&&(e.code==='Space'||e.code==='Enter'))return
   if(e.code==='Escape'&&spy.away()){e.preventDefault();return}
   if(e.code==='Escape'&&reins.key(e)){e.preventDefault();return} // it only let go of the mouse
+  if(twoHomes?.key(e)){wake();e.preventDefault();return}
   wake();if(e.code==='KeyP'){if(!e.repeat)chalk();return}if(e.code==='Enter'||e.code==='KeyT'||e.code==='Escape'){e.preventDefault();if(!e.repeat){if(e.code==='Escape'&&!glass.open){if(door.inside)padroom.open('menu')}else talk(!glass.open,'key',e.code)}return}
   if(e.code==='KeyU'){if(!e.repeat)tuner.toggle(undefined,'key');return}if(e.code==='Period'){if(!e.repeat)tuner.next();return}if(reins.key(e)){keys.add(e.code);touched=time;e.preventDefault();return}
   if(e.code==='KeyM'){mute();return}if(e.code==='BracketRight'){if(!e.repeat)spy.press(']');return}if(e.code==='Digit0'){if(!e.repeat)shout.flip();return}if(e.code==='KeyH'){showChat(document.body.classList.contains('alone'),'key','KeyH');return}
@@ -402,11 +403,11 @@ const reach=g=>{
   if(g.stroke)hand.stroke=g.stroke==='next'?cutsOn[cutNow++%4]:g.stroke;if(g.power==='hurl'&&!(g.take&&A().arms()?.wants(self())))hand.grab=time+.35;else if(g.power&&!(g.power==='hurl'&&g.take&&A().arms()?.wants(self())))hand.power=g.power; // the same button takes the nearest thing: them if they are close, a saber that lies loose if your hand is empty, a piece of the city if not
 }
 function readPad(){ // once a frame, whoever is playing
-  if(thirty?.active&&!loaned)return inGames(readPad)
+  if(!twoHomes?.active&&thirty?.active&&!loaned)return inGames(readPad)
   let all=[];try{all=tuner.pads(timeroom.pads(Array.from(navigator.getGamepads?.()??[]),i=>i===own?0:taken_(i)||(own<0?0:-1),gone),gone)}catch{}if(posts)all=posts.pads(all); // a page inside another page may not be allowed to ask
   if(door.inside&&!padroom.checking)padroom.roll(all,all[own]?.connected?own:-1);const keyed=mine&&own<0&&time-touched<12&&!padroom.lost&&!padroom.checking;if(!all[own]?.connected)own=keyed?-1:two?.first(all)??all.findIndex(awake)
   preparePad(pads,me);const took=padroom.takes(all,i=>free(all[i],i),gone);if(keyed&&own<0)own=took // whoever presses, plays (padtakes.mjs)
-  const at=own>=0?own:keyed?-1:all.findIndex(free),g=stickNow=pads.read(all.map((p,i)=>i===at?p:null),door.inside,gone);ownHand.chord(pads.live?.b??[...(all[own>=0?own:at]?.buttons??[])].map(b=>!!b?.pressed),g,gone,typeof padroom==='undefined'?null:padroom);if(g.any&&!inHand){if(door.inside)talk(false);call(all[own>=0?own:at]?.id||'pad')}if(g.hold!==null)press(g.hold);padroom.tick(g,all,gone);if(g.zoom&&door.inside&&!globalThis.chimeraLook?.reins)look.zoom(exp(g.zoom*1.6*gone));if(!door.inside)return
+  const at=own>=0?own:keyed?-1:all.findIndex(free),g=stickNow=pads.read(all.map((p,i)=>i===at?p:null),door.inside,gone);if(twoHomes?.active){if(g.any){if(!inHand)call(all[own>=0?own:at]?.id||'pad');wake()}return}ownHand.chord(pads.live?.b??[...(all[own>=0?own:at]?.buttons??[])].map(b=>!!b?.pressed),g,gone,typeof padroom==='undefined'?null:padroom);if(g.any&&!inHand){if(door.inside)talk(false);call(all[own>=0?own:at]?.id||'pad')}if(g.hold!==null)press(g.hold);padroom.tick(g,all,gone);if(g.zoom&&door.inside&&!globalThis.chimeraLook?.reins)look.zoom(exp(g.zoom*1.6*gone));if(!door.inside)return
   if(thirty?.active){if(thirty.seat>=0){reach(g);if(g.lock)reins.ask('lock')}return}
   sea_.pad(all[own>=0?own:at]);way.pads(all,{skip:padroom.checking?all.map((_,i)=>i):[own],stay:i=>padroom.sits(i),forward:(i,r)=>two.felt(i,r)??(shot?[sin(shot.yaw),0,-cos(shot.yaw)]:null)})
   if(!padroom.checking)guestsRead(all)
@@ -826,6 +827,8 @@ const setRain=v=>{if(calmRain){rainNow=0;showRain();return}rainWant=Boolean(v);t
 rainQuery?.addEventListener?.('change',e=>{calmRain=calm||Boolean(e.matches);if(calmRain)rainNow=0;showRain()})
 import * as Plain from './plain.mjs'
 import {makeRadioPage} from './radio.page.mjs'
+import {makeTwoHomes} from './two-homes/page.mjs'
+let twoHomes
 import {makeGames} from './games/page.mjs' // thirty at once in one city (games/)
 const TIER_NAMES=['Holding back','Sabers & Pull','Flight & Wreckage','All-In']
 const TIER_SHORT=['Hold','Sabers','Flight','All-In']
@@ -1140,7 +1143,8 @@ function picture(dt){
   clockShow?.draw(view,pen,{me:mine?me:-1,puff,s,law:A().clock?.(),puppets,hue:tint,hold:bladeOf,time,dt:soft,lag,step:STEP*max(.05,s.pace),eye:local,at:i=>imp_.put(i,lerp(prev[i],s.f[i].x,lag))})
   moreShow?.draw(view,pen,{s,puppets,hue:tint,time,dt:soft,lag,step:STEP*max(.05,s.pace),eye:local,open:open_,blade:drawBlade,palm:drawPalm,at:i=>imp_.put(i,lerp(prev[i],s.f[i].x,lag)),hold:i=>({has:s.f[i].arms?puppets[i].wields??-1:open_(i)?-1:i,hot:arcs[i].hot??0,on:arcs[i].on??1})})
   if(drake){const on=door.inside&&!T&&!s.aloft&&city===0;if(on){drakeYou.at=H;drakeYou.face=f;drakeYou.v=self().v;drakeIn.grid=s.grid;drakeIn.sea=a.sea();drakeIn.loose=s.loose;drakeIn.dt=soft;drakeIn.time=time;drakeIn.sun=view.light?.sun;if(!drakeIn.folk||!(s.tick%30))drakeIn.folk=[H,X2,...(girls?.at?.spots??[]).map(q=>q.x)];drake.frame(drakeIn)}else drake.hide()}
-  thirty?.street(view,door.inside&&!T&&!s.aloft&&city===0&&here===0&&!two.on,H,local,dt,door.inside&&!T&&!two.on&&!glass.open&&!padroom.page)
+  twoHomes?.street(view,door.inside&&!T&&!s.aloft&&city===0&&here===0&&!two.on,H,local,dt)
+  if(!twoHomes?.active)thirty?.street(view,door.inside&&!T&&!s.aloft&&city===0&&here===0&&!two.on,H,local,dt,door.inside&&!T&&!two.on&&!glass.open&&!padroom.page)
   folks?.frame({on:door.inside&&!T&&!s.aloft&&city===here,city,s,dt:soft,lag,eye:local,look:f,two:!!two?.on,at:[H,X2],clear:small,solid:solidAt,sun:view.light?.sun,ear:ear(),sisters:girls?.at?.spots?.map(q=>q.x),me,...asks?.hints})
   workDesk?.step(time,door.inside&&!T&&!s.aloft);asks?.step()
   girls?.draw(view,{on:door.inside&&!T&&!s.aloft,dt:soft,time,eye:local,look:f,at:[H,X2],two:[p,o],solid:solidAt});fallen?.draw(s,{lag,flesh:view.flesh,pen,eye:local,at:i=>imp_.put(i,lerp(prev[i],s.f[i].x,lag)),tint,dt:soft,time,calm});lost(s,lag);byHand(a,p,H)
@@ -1262,6 +1266,7 @@ function send(text,outside=false){
   if(m.kind==='chalk')chalk();if(m.kind==='go')flyOut(m.to);if(m.kind==='chat')talk(m.show);if(m.kind==='watch'){watching=!!HEADS;auto()}if(m.kind==='stay'){if(m.here)ours.on?ours.stay():stayHere();else{acts.length=0;mineNow()}}if(m.kind==='play'){watching=false;mineNow()}if(m.kind==='move'){watching=false;mineNow();const mate=m.act.act?named(text,who,me):-1;acts.push({...m.act,...(mate>=0?{mate}:null)});if(acts.length>6)acts.shift()}
 }
 $('talk').addEventListener('submit',e=>{
+  if(twoHomes?.submit(e)){talk(false);return}
   e.preventDefault();wake();if(!lineBox.value.trim()){talk(false);return}if(/^\s*(?:autopilot|let them fight|you play)(?: please)?[.!]?\s*$/i.test(lineBox.value)||voice.direct(lineBox.value)||!asks?.heard(lineBox.value)&&!workDesk?.heard(lineBox.value))send(lineBox.value);lineBox.value='';log_.scrollTop=log_.scrollHeight})
 for(const b of document.querySelectorAll('[data-say]'))b.addEventListener('click',()=>{wake();send(b.dataset.say);log_.scrollTop=log_.scrollHeight})
 function chatLine(by,what){asks?.toLine();workDesk?.close();showChat(true,by,what);if(inHand)voice.pad()}
@@ -1324,7 +1329,7 @@ const beat={avg:16,worst:0}
 const liveSky=$('sky');if(liveSky)liveSky.fightPainted=-1
 function frame(now){const seeT=seeAll?performance.now():0;
   requestAnimationFrame(frame);if(held_||document.hidden){last=now;return}
-  const raw=(now-last)/1000;last=now;gone=max(0,min(.05,raw));if(buildLine?.draw(gone))return;readPad();planetTurn.before(gone);if(timeroom.work()||raw<=0||padroom.held&&!ours.on)return // a page of the controller lies over the fight, and the fight stands still under it
+  const raw=(now-last)/1000;last=now;gone=max(0,min(.05,raw));if(!twoHomes?.active&&buildLine?.draw(gone))return;readPad();planetTurn.before(gone);if(timeroom.work()||raw<=0||padroom.held&&!ours.on)return // a page of the controller lies over the fight, and the fight stands still under it
   one(min(.05,raw));if(liveSky)liveSky.fightPainted=now;beat.avg+=(raw*1000-beat.avg)*(1-exp(-3*raw))
   view.smooth?.step(raw);closer.step(raw);seeAll?.timed(seeT) // a device that falls behind gives up dots before it drops a frame, and gets them back once it keeps up
 }
@@ -1334,7 +1339,8 @@ $('sky').addEventListener('webglcontextlost',e=>{e.preventDefault();held_=true;i
 $('sky').addEventListener('webglcontextrestored',()=>{view=makeView($('sky'),{phone});if(!training||kinds)view.flesh=makeFlesh(view.gl,people);if(smooth)smooth.restore(view,skinned(),cities,here);else cities.forEach(a=>view.work(a.s.grid,1e9));posts?.wear(view);closer.meet(view);rays.meet(view);cut=true;$('err').hidden=true;last=performance.now();held_=false})
 const broadly=o=>{const k=document.body.classList.contains('alone')||!door.inside?1:glass.broad(o);return {tx:o.tx*k,ty:o.ty*k}} // Wide view
 let breathed=0;const breath=dt=>{const on=A().s.phase==='slow'&&!filming&&!trip?.v;breathed=on?breathed+dt:0;return on&&!(breathed>.5&&A().wake?.()?.drops())}
-function one(dt){if(thirty?.active){time+=dt;thirty.frame(dt);fieldSound.frame(dt,thirty,thirty.match?.port?.key??worlds[0].key);if(!thirty.active)picture(dt);return}
+function one(dt){if(twoHomes?.active){time+=dt;twoHomes.frame(dt);if(!twoHomes.active)picture(dt);return}
+  if(thirty?.active){time+=dt;thirty.frame(dt);fieldSound.frame(dt,thirty,thirty.match?.port?.key??worlds[0].key);if(!thirty.active)picture(dt);return}
   if(timeroom.work())return;planetTurn.after(dt);if(!ours.on)two?.before(dt,()=>advance(STEP*6));time+=dt;wind+=dt*timeroom.clock.pace;if(timeroom.still&&mine)touched=time;glass.step(dt,{far:!!trip?.v,hands:touch&&mine&&!inHand});door.step(dt);threshold();doorway.step(dt);hush.step(dt,breath(dt));giftShow.step(dt,!!A().own?.(me)?.out);present(quiet.step(dt),A().s);timeroom.speed(padroom.clock.goal,'practice');advance(ours.on?dt:timeroom.flow(dt*door.pace*hush.time*quiet.time*giftShow.time,dt));picture(dt);hangChat(dt);if(time-painted>.1){painted=time;paint()}seeAll?.tick(dt)}
 // For the test rig: run the law ahead without drawing, then draw one picture.
 // ------------------------------------------------------------- slower, stopped, back
@@ -1417,7 +1423,7 @@ globalThis.chimeraMoves=(...more)=>{shout.moves.add(...more)}
 globalThis.chimeraLook={options:reins.options,get reins(){return reins}}
 if(typeof globalThis.dispatchEvent==='function')globalThis.dispatchEvent(new Event('chimera-look-ready'))
 globalThis.chimera={flyOut,clear:(p,opts)=>thirty?.active?thirty.clear(p,opts):clearViewOf(p,{s:A().s,solid:(x,y,z)=>solidAt([x,y,z]),clouds:[...(view.airClouds?.(A().s.grid)??[]),...puffs.map(q=>({x:q.x,r:q.size,a:q.thick})),...trail.steam.puffs.map(q=>({x:q.x,r:q.size,a:.55}))]},opts),get folks(){return folks},get dragon(){return drake},takeOver(i=me){if(!kinds||!training)return false;watching=false;if(i===me){mineNow();return true}return become(i)},handBack(){if(!kinds||!training)return false;setWatch(true);return true},get body(){return me},shout,see:seeAll,two,padroom,get gears(){return cogs},get crisp(){return crisp},setCrisp,get rain(){return rainMm()},setRain,get rainTarget(){return rainTarget()},get escalation(){return readEscalation()},get choreo(){return readChoreo()},get impact(){return readImpact()},get coherence(){return readCoherence()},nextWorld(){if(!training&&door.inside&&!trip){wake();flyOut();return true}return false},paths:P,bent,foe,way,desk,get scouting(){return !!scout},open(){door=makeDoor({open:true,calm});outside(false,true);threshold();arrived=true},press,chalk,get door(){return door},cities,get people(){return training?[]:puppets},get view(){return view},ears,beat,send:t=>send(t,true),leave,get here(){return here},get trip(){return trip},get arena(){return A()},get me(){return me},become,training,finish:()=>closer.finish(),closer,rays,get shot(){return shot},hold(v){held_=v;last=performance.now()},
-  run(seconds,dt=1/60){if(thirty?.active)return thirty.run(seconds);for(let t=0;t<seconds;t+=dt){time+=dt;wind+=dt;advance(dt);age(dt);if(trip?.v){sail(1);base=trip.zero}bare=lookAt(dt);shot=laid(dt,self().x,rival().x)}},one,settle:()=>view.settle(cities[here].s.grid),look,pad:readPad,strike(s,p){mineNow();hand.stroke=s;hand.power=p}}
+  run(seconds,dt=1/60){if(thirty?.active)return thirty.run(seconds);if(twoHomes?.active)return twoHomes.run(seconds);for(let t=0;t<seconds;t+=dt){time+=dt;wind+=dt;advance(dt);age(dt);if(trip?.v){sail(1);base=trip.zero}bare=lookAt(dt);shot=laid(dt,self().x,rival().x)}},one,settle:()=>view.settle(cities[here].s.grid),look,pad:readPad,strike(s,p){mineNow();hand.stroke=s;hand.power=p}}
 // Between the street and the roofs, and near each other: they fly far, and you came to see two people in a place.
 const town=p=>p[1]>9&&p[1]<Y*CELL&&abs(p[0])<X*CELL/2&&abs(p[2])<Z*CELL/2,meet=()=>{const a=self().x,b=rival().x;return len(sub(a,b))<POSE&&town(a)&&town(b)}
 const posed=()=>{if(!bare||!meet())return false;const {eye}=lens(bare),free=p=>{const d=sub(p,eye),l=hypot(...d);for(let k=.2;k<l-1.4;k+=.35)if(solidAt(add(eye,d,k/l)))return false;return true};return free(self().x)&&free(rival().x)}
@@ -1457,6 +1463,8 @@ if(roaming&&!HEADS)globalThis.chimera.thirty=thirty=makeGames({phone,calm,touch,
     if(home){cut=true;oldEye=null;look.jump();keys.clear();hand.guard=hand.call=hand.gather=hand.boost=false;hand.rise=0}},
   sound:fieldSound.effect})
 const buildLine=thirty&&makeLine({
+  sky:()=>twoHomes?.sky??1,
+  passage:opts=>!twoHomes?.active&&thirty?.seat<0&&!thirty?.queued&&twoHomes?.enter(opts),
   arena:()=>thirty,getScene:()=>({view,base:worlds[0].top,grid:cities[0].s.grid}),
   calm,phone,room:null,
   pause(on){
@@ -1467,4 +1475,10 @@ const buildLine=thirty&&makeLine({
     if(on||!document.hidden)ears.rest(on)
   }
 })
+if(roaming&&!HEADS)globalThis.chimera.twoHomes=twoHomes=makeTwoHomes({phone,calm,touch,view:()=>view,aspect:shape,time:()=>time,ears,wake,
+  available:(invite=false)=>!trip&&!ours.on&&!glass.open&&!padroom.held&&!padroom.checking&&guests.length<2&&!two?.on&&(invite||A().s.climb?.mood!=='fight')&&!timeroom.still&&!timeroom.busy&&!thirty?.active,
+  input:()=>({keys,pad,hand,stick:stickNow,inHand,cross:pads.live?.b?.slice(12,16)}),look:()=>look,fingers:dt=>{heard(look.tick(dt));showHands()},
+  start:()=>{wake();mineNow();acts.length=0},
+  release:home=>{hand.stroke=hand.power=hand.act=hand.held=null;hand.grab=0;if(home){cut=true;oldEye=null;look.jump();keys.clear();hand.guard=hand.call=hand.gather=hand.boost=false;hand.rise=0}}})
+
 start(roaming?{inside:true}:{}) // the open world has no door to hold: you are standing in it
