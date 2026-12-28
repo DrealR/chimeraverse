@@ -7,7 +7,7 @@
 // Rule: whoever comes back starts at the song after the one they heard last.
 const {min,max,cos,sin,PI,floor}=Math,some=(v,or=0)=>Number.isFinite(v)?v:or,clean=(v,n)=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,n):''
 export const STATIONS=Object.freeze(['his','fresh','own','off'])
-export const NAMES=Object.freeze({his:'Reemy’s songs',fresh:'New from practice',own:'The fight’s own',off:'Off'})
+export const NAMES=Object.freeze({his:'High Tide',fresh:'Reemy’s songs',own:'The fight’s own',off:'Off'})
 export const CROSS=4,LIMIT=64 // seconds in which one song gives way to the next, and how many songs a list may have
 // The list beside the songs. Somebody may have written it by hand, so a line that is not a song is left out and never stops the rest.
 const song=q=>{const file=typeof q?.file==='string'&&/^[a-z0-9][a-z0-9-]{0,60}\.(m4a|mp3)$/.test(q.file)?q.file:'',name=clean(q?.name,40),seconds=some(q?.seconds);return file&&name&&seconds>=20&&seconds<=1200?Object.freeze({file,name,seconds,...(clean(q.note,120)?{note:clean(q.note,120)}:{})}):null}
@@ -15,7 +15,8 @@ export function readList(o){const take=v=>Object.freeze((Array.isArray(v)?v:[]).
 const listOf=(lists,station)=>station==='his'||station==='fresh'?lists[station]:[]
 export const offered=lists=>STATIONS.filter(s=>s==='own'||s==='off'||listOf(lists,s).length>0)
 // What was on last time, if it is still there. Nobody has chosen yet: the songs, when there are any.
-export function begin(lists,was){let o=null;try{o=typeof was==='string'?JSON.parse(was):was}catch{}const all=offered(lists),station=all.includes(o?.station)?o.station:all[0]
+export function begin(lists,was){let o=null;try{o=typeof was==='string'?JSON.parse(was):was}catch{}if(o?.station==='his'&&!lists.his.some(q=>q.file===o.last)&&lists.fresh.some(q=>q.file===o.last))o={...o,station:'fresh'}
+  const all=offered(lists),station=all.includes(o?.station)?o.station:all[0]
   const list=listOf(lists,station),i=list.findIndex(q=>q.file===o?.last);return Object.freeze({station,at:list.length?(i+1)%list.length:0})}
 export const now=(lists,s)=>listOf(lists,s.station)[s.at]??null
 export const next=(lists,s)=>{const n=listOf(lists,s.station).length;return Object.freeze({...s,at:n?(s.at+1)%n:0})}

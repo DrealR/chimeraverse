@@ -28,7 +28,7 @@ export function makeRadioPage({ears,wake=()=>{},stage=document.getElementById('s
   const mix={...levels()},slide=(k,label)=>{const out=make('output',{},String(mix[k])),box=make('input',{type:'range',min:'0',max:String(STEPS),step:'1'});box.value=String(mix[k]);box.setAttribute('aria-label',label)
     box.addEventListener('input',()=>set(k,Number(box.value)));box.addEventListener('pointerup',()=>box.blur());return {k,box,out,row:make('label',{},label,box,out)}}
   const select=make('select',{id:'track-pick'}),route=make('p',{id:'song-route'}),done=make('button',{type:'button',id:'mix-done'},'Back to play')
-  select.setAttribute('aria-label','Choose one of my songs')
+  select.setAttribute('aria-label','Choose a radio track')
   function choose(i){if(!Number.isInteger(i)||i<0||i>=(ears.radio.tracks?.length??0))return;wake();ears.radio.choose?.(i);paint()}
   select.addEventListener('change',e=>{if(e.isTrusted&&select.value!=='')choose(Number(select.value))})
   // On macOS a native pop-up button may reserve arrows for the open menu.
@@ -48,7 +48,7 @@ export function makeRadioPage({ears,wake=()=>{},stage=document.getElementById('s
     select.hidden=!choices.length
     if(key!==offered){
       offered=key
-      select.replaceChildren(make('option',{value:'',disabled:true},'Pick a song'),...choices.map((q,i)=>make('option',{value:String(i)},q.name+(q.live?'':' · Local'))))
+      select.replaceChildren(make('option',{value:'',disabled:true},'Pick a song'),...choices.map((q,i)=>make('option',{value:String(i)},q.name)))
     }
     const index=ears.radio.selected,track=choices[index]
     if(select.value!==(track?String(index):''))select.value=track?String(index):''

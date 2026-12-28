@@ -130,7 +130,7 @@ and presses Enter. It prints one line. Each of you opens that line in the browse
 
 ## Your own music
 
-Three songs are in the game: Knock Twice, Green Lights and Three Windows, played on guitar by Reemy. They stay under the [MIT license](LICENSE-MIT.md), so you may hear, copy, change and reuse them.
+Press **U** in a fight to pick a track. High Tide plays Breakaway, Redline and Crosscurrent. The guitar station keeps Knock Twice, Green Lights and Three Windows, played by Reemy. You can also choose the fight score or Off. All [six recordings](MUSIC.md) can be copied, changed and reused under MIT.
 
 The fight also plays its own music, made while you play. If you want yours, put `my-song.m4a` or `my-song.mp3` into `fight/music/` and name it in `songs.json`:
 
@@ -185,7 +185,7 @@ To try one at a time: `node --test tests/copy.test.mjs` checks that every file t
 
 GNU AGPL, version 3 or later. Play it, copy it, change it, make your own. If you share a changed version, or run one online for other people, offer them your source code too, under the same license. That way it stays open for everybody. What you send in here comes under the same license. See [LICENSE](LICENSE).
 
-Earlier versions came out under MIT and stay that way. See [LICENSE-MIT.md](LICENSE-MIT.md).
+Earlier versions retain their [MIT license](LICENSE-MIT.md). The [music notice](MUSIC.md) also grants MIT permission for the three new High Tide tracks.
 
 ## Thanks
 
