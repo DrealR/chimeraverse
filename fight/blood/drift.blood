@@ -1,0 +1,454 @@
+namespace rules
+
+// Yield opcodes returned by drift_core:
+// 0 = done
+// 1 = run whole block n in JS (has_clock, mode == 1, or mode > 1)
+// 2 = run star.stone(n * 3, dt) in JS, then resume stage 4
+// 3 = run pelt check (hypot + fighters) in JS, then resume stage 1
+// 4 = run sea.sink(L, n, nx, ny, nz, dt, drop) in JS; JS sets stage=0 if sunk/handled, else 2
+// 5 = run say('land', ...) check in JS, then resume stage 3
+
+@overflow(wrap)
+priv fn drop_block(
+    n: i32,
+    mut ln: i32,
+    mut lx: [f64],
+    mut lv: [f64],
+    mut lid: [u8],
+    mut lhome: [i32],
+    mut lage: [f32],
+    mut lmode: [u8],
+    mut lby: [u8]
+) {
+    let last: i32 = ln - 1
+    ln = last
+    if n == last { return }
+    let nu: u32 = n.to_u32()
+    let eu: u32 = last.to_u32()
+    let nj: u32 = nu * 3
+    let ej: u32 = eu * 3
+    lid[nu] = lid[eu]
+    lhome[nu] = lhome[eu]
+    lage[nu] = lage[eu]
+    lmode[nu] = lmode[eu]
+    lby[nu] = lby[eu]
+    lx[nj] = lx[ej]
+    lx[nj + 1] = lx[ej + 1]
+    lx[nj + 2] = lx[ej + 2]
+    lv[nj] = lv[ej]
+    lv[nj + 1] = lv[ej + 1]
+    lv[nj + 2] = lv[ej + 2]
+}
+
+@overflow(wrap)
+priv fn rest_core(
+    n: i32,
+    cell: f64,
+    x_dim: i32,
+    y_dim: i32,
+    z_dim: i32,
+    has_sea: i32,
+    mut ln: i32,
+    mut dice_a: u32,
+    mut rc: i32,
+    mut lx: [f64],
+    mut lv: [f64],
+    mut lid: [u8],
+    mut lhome: [i32],
+    mut lage: [f32],
+    mut lmode: [u8],
+    mut lby: [u8],
+    mut cells: [u8],
+    origin0: [u8],
+    mut rest_out: [i32],
+    held: [i32],
+    held_n: i32
+) -> bool {
+    let half_x: f64 = x_dim.to_f64() / 2.0
+    let half_z: f64 = z_dim.to_f64() / 2.0
+    let nu: u32 = n.to_u32()
+    let ju: u32 = nu * 3
+    let px: f64 = lx[ju]
+    let py: f64 = lx[ju + 1]
+    let pz: f64 = lx[ju + 2]
+    let x: i32 = min_i32(x_dim - 1, max_i32(0, cx_of(px, cell, half_x)))
+    let z: i32 = min_i32(z_dim - 1, max_i32(0, cz_of(pz, cell, half_z)))
+    let y: i32 = max_i32(0, min_i32(y_dim - 1, cy_of(py, cell)))
+
+    // Nothing lies on open water.
+    if has_sea != 0 && y == 0 {
+        let oa: i32 = cx_of(px, cell, half_x)
+        let oc: i32 = cz_of(pz, cell, half_z)
+        let is_rock: bool = oa >= 0 && oc >= 0 && oa < x_dim && oc < z_dim && origin0[(oa + x_dim * oc).to_u32()] > 0
+        if !is_rock {
+            lv[ju] = 0.0
+            lv[ju + 1] = -2.0
+            lv[ju + 2] = 0.0
+            return false
+        }
+    }
+
+    // Occupied cell: nudge toward the first open neighbour, or pop out randomly.
+    if grid_get(cells, x, y, z, x_dim, y_dim, z_dim) != 0 {
+        let off_a: [i32; 6] = [0, 1, -1, 0, 0, 0]
+        let off_b: [i32; 6] = [1, 0, 0, 0, 0, -1]
+        let off_c: [i32; 6] = [0, 0, 0, 1, -1, 0]
+        let k: u32 = 0
+        while k < 6 {
+            let a: i32 = off_a[k]
+            let b: i32 = off_b[k]
+            let c: i32 = off_c[k]
+            let nx: i32 = x + a
+            let ny: i32 = y + b
+            let nz: i32 = z + c
+            if ny >= 0 && ny < y_dim && nx >= 0 && nx < x_dim && nz >= 0 && nz < z_dim && grid_get(cells, nx, ny, nz, x_dim, y_dim, z_dim) == 0 {
+                let mx: f64 = mid_x(nx, cell, half_x)
+                let my: f64 = mid_y(ny, cell)
+                let mz: f64 = mid_z(nz, cell, half_z)
+                lx[ju] = lx[ju] + (mx - lx[ju]) * 0.2
+                lx[ju + 1] = lx[ju + 1] + (my - lx[ju + 1]) * 0.2
+                lx[ju + 2] = lx[ju + 2] + (mz - lx[ju + 2]) * 0.2
+                lv[ju] = a.to_f64() * 4.0
+                lv[ju + 1] = if b > 0 { 5.0 } else { 0.0 }
+                lv[ju + 2] = c.to_f64() * 4.0
+                return false
+            }
+            k += 1
+        }
+        let r1: f64 = dice_next(mut dice_a)
+        let r2: f64 = dice_next(mut dice_a)
+        lv[ju] = (r1 - 0.5) * 8.0
+        lv[ju + 1] = 6.0
+        lv[ju + 2] = (r2 - 0.5) * 8.0
+        return false
+    }
+
+    // Nothing below: keep falling.
+    if y > 0 && grid_get(cells, x, y - 1, z, x_dim, y_dim, z_dim) == 0 {
+        lv[ju] = 0.0
+        lv[ju + 1] = min_f64(0.0, lv[ju + 1])
+        lv[ju + 2] = 0.0
+        return false
+    }
+
+    // On a steep heap, tip to a lower side.
+    if y > 0 && lage[nu].to_f64() < 20.0 {
+        let o: i32 = floor_i32(dice_next(mut dice_a) * 4.0)
+        let sa: [i32; 4] = [1, 0, -1, 0]
+        let sc: [i32; 4] = [0, 1, 0, -1]
+        let q: i32 = 0
+        while q < 4 {
+            let idx4: u32 = ((q + o) & 3).to_u32()
+            let a: i32 = sa[idx4]
+            let c: i32 = sc[idx4]
+            let nx: i32 = x + a
+            let nz: i32 = z + c
+            if nx >= 0 && nx < x_dim && nz >= 0 && nz < z_dim && grid_get(cells, nx, y, nz, x_dim, y_dim, z_dim) == 0 && grid_get(cells, nx, y - 1, nz, x_dim, y_dim, z_dim) == 0 {
+                lv[ju] = a.to_f64() * 7.0
+                lv[ju + 1] = 2.5
+                lv[ju + 2] = c.to_f64() * 7.0
+                return false
+            }
+            q += 1
+        }
+    }
+
+    // Settle into the grid and record (cell_idx, home_idx) for JS home/dirty update.
+    let i: i32 = grid_at(x, y, z, x_dim, z_dim)
+    // Somebody stands here: it hops up and tries again.
+    let hk: u32 = 0
+    while hk < held_n.to_u32() {
+        if held[hk] == i {
+            lv[ju] = 0.0
+            lv[ju + 1] = 3.0
+            lv[ju + 2] = 0.0
+            return false
+        }
+        hk += 1
+    }
+    cells[i.to_u32()] = lid[nu]
+    let bh: i32 = lhome[nu]
+    let rcu: u32 = rc.to_u32() * 2
+    rest_out[rcu] = i
+    rest_out[rcu + 1] = bh
+    rc += 1
+    drop_block(n, mut ln, mut lx, mut lv, mut lid, mut lhome, mut lage, mut lmode, mut lby)
+    true
+}
+
+@overflow(wrap)
+priv fn drift_core(
+    dt_in: f64,
+    cell: f64,
+    mut lx: [f64],
+    mut lv: [f64],
+    mut lid: [u8],
+    mut lhome: [i32],
+    mut lage: [f32],
+    mut lmode: [u8],
+    mut lby: [u8],
+    mut cells: [u8],
+    origin0: [u8],
+    wells: [f64],
+    well_dist: [f64],
+    mut rest_out: [i32],
+    mut state: [i32],
+    mut yield_f64: [f64],
+    held: [i32]
+) -> i32 {
+    let ln: i32 = state[0]
+    let dice_a: u32 = state[1].to_u32()
+    let rc: i32 = state[2]
+    let x_dim: i32 = state[7]
+    let y_dim: i32 = state[8]
+    let z_dim: i32 = state[9]
+    let flags: i32 = state[10]
+    let has_sea: i32 = flags & 2
+    let has_fri: i32 = flags & 4
+    let has_clock: i32 = flags & 8
+    let has_star: i32 = flags & 16
+    let carried_mode: u8 = state[11].to_u8()
+    let saved_n: i32 = state[12]
+    let num_wells: i32 = state[13]
+
+    let half_x: f64 = x_dim.to_f64() / 2.0
+    let half_z: f64 = z_dim.to_f64() / 2.0
+    let half_cell: f64 = cell * 0.5
+    let max_x: f64 = (half_x - 0.6) * cell
+    let min_x: f64 = (-half_x + 0.6) * cell
+    let max_z: f64 = (half_z - 0.6) * cell
+    let min_z: f64 = (-half_z + 0.6) * cell
+    let grav_dt: f64 = yield_f64[9] * dt_in
+    let held_n: i32 = state[22]
+
+    let n: i32 = state[16]
+    let stage: i32 = state[17]
+
+    while n > 0 || stage != 0 {
+        let dt: f64 = dt_in
+        let age: f64 = 0.0
+        let vx: f64 = 0.0
+        let vy: f64 = 0.0
+        let vz: f64 = 0.0
+        let nx: f64 = 0.0
+        let ny: f64 = 0.0
+        let nz: f64 = 0.0
+        let sp: f64 = -1.0
+        let x1: i32 = 0
+        let z1: i32 = 0
+        let have_xz: bool = false
+
+        if stage == 0 {
+            n -= 1
+            let nu: u32 = n.to_u32()
+            let mode: u8 = lmode[nu]
+            if has_fri != 0 && mode == carried_mode { continue }
+            if has_clock != 0 || mode != 0 {
+                state[0] = ln
+                state[1] = dice_a.to_i32()
+                state[2] = rc
+                state[16] = n
+                state[17] = 0
+                return 1
+            }
+
+            let ju: u32 = nu * 3
+            let next_age_f32: f32 = (lage[nu].to_f64() + dt).to_f32()
+            lage[nu] = next_age_f32
+            age = next_age_f32.to_f64()
+
+            // Gravity.
+            lv[ju + 1] = lv[ju + 1] - grav_dt
+
+            // Gravity wells.
+            if num_wells > 0 {
+                if has_star != 0 {
+                    state[0] = ln
+                    state[1] = dice_a.to_i32()
+                    state[2] = rc
+                    state[16] = n
+                    state[17] = 4
+                    yield_f64[0] = dt
+                    yield_f64[7] = age
+                    return 2
+                } else {
+                    let wi: i32 = 0
+                    while wi < num_wells {
+                        let wb: u32 = wi.to_u32() * 3
+                        let g0: f64 = wells[wb] - lx[ju]
+                        let g1: f64 = wells[wb + 1] - lx[ju + 1]
+                        let g2: f64 = wells[wb + 2] - lx[ju + 2]
+                        let l: f64 = well_dist[(wi * saved_n + n).to_u32()]
+                        let pull: f64 = 300000.0 / (l * l + 144.0)
+                        let k: f64 = pull * dt * 1.5 / max_f64(1.0, l)
+                        let damp: f64 = if l < 14.0 { 2.2 } else { 0.0 }
+                        lv[ju] = lv[ju] + (g0 * k - lv[ju] * dt * damp)
+                        lv[ju + 1] = lv[ju + 1] + (g1 * k - lv[ju + 1] * dt * damp)
+                        lv[ju + 2] = lv[ju + 2] + (g2 * k - lv[ju + 2] * dt * damp)
+                        wi += 1
+                    }
+                }
+            }
+        } else {
+            dt = yield_f64[0]
+            nx = yield_f64[1]
+            ny = yield_f64[2]
+            nz = yield_f64[3]
+            vx = yield_f64[4]
+            vy = yield_f64[5]
+            vz = yield_f64[6]
+            age = yield_f64[7]
+            sp = yield_f64[8]
+        }
+
+        let nu: u32 = n.to_u32()
+        let ju: u32 = nu * 3
+
+        // Stage 0 or Stage 4 (after star.stone): compute candidate next position & fast-stone pelt check.
+        if stage == 0 || stage == 4 {
+            stage = 0
+            sp = -1.0
+            vx = lv[ju]
+            vy = lv[ju + 1]
+            vz = lv[ju + 2]
+            nx = lx[ju] + vx * dt
+            ny = lx[ju + 1] + vy * dt
+            nz = lx[ju + 2] + vz * dt
+            if age < 1.2 && age > 0.02 {
+                let v2: f64 = vx * vx + vy * vy + vz * vz
+                if !(v2 < 8099.0) {
+                    state[0] = ln
+                    state[1] = dice_a.to_i32()
+                    state[2] = rc
+                    state[16] = n
+                    state[17] = 1
+                    yield_f64[0] = dt
+                    yield_f64[1] = nx
+                    yield_f64[2] = ny
+                    yield_f64[3] = nz
+                    yield_f64[4] = vx
+                    yield_f64[5] = vy
+                    yield_f64[6] = vz
+                    yield_f64[7] = age
+                    yield_f64[8] = -1.0
+                    return 3
+                }
+            }
+        }
+
+        // Stage 0 or Stage 1 (after pelt check): world bounds and sea check.
+        if stage == 0 || stage == 1 {
+            stage = 0
+            x1 = cx_of(nx, cell, half_x)
+            z1 = cz_of(nz, cell, half_z)
+            have_xz = true
+            if x1 < 0 || x1 >= x_dim || z1 < 0 || z1 >= z_dim {
+                lv[ju] = lv[ju] * -0.4
+                lv[ju + 2] = lv[ju + 2] * -0.4
+                lx[ju] = min_f64(max_x, max_f64(min_x, lx[ju]))
+                lx[ju + 2] = min_f64(max_z, max_f64(min_z, lx[ju + 2]))
+                continue
+            }
+
+            if has_sea != 0 && ny <= 1.0 {
+                let is_rock: bool = origin0[(x1 + x_dim * z1).to_u32()] > 0
+                if ny <= 0.0 || !is_rock {
+                    state[0] = ln
+                    state[1] = dice_a.to_i32()
+                    state[2] = rc
+                    state[16] = n
+                    state[17] = 2
+                    yield_f64[0] = dt
+                    yield_f64[1] = nx
+                    yield_f64[2] = ny
+                    yield_f64[3] = nz
+                    yield_f64[4] = vx
+                    yield_f64[5] = vy
+                    yield_f64[6] = vz
+                    yield_f64[7] = age
+                    yield_f64[8] = sp
+                    return 4
+                }
+            }
+        }
+
+        // Stage 0 or Stage 2 (after sea.sink returned false): free flight, bounce, or rest.
+        if stage == 0 || stage == 2 {
+            stage = 0
+            if !have_xz {
+                x1 = cx_of(nx, cell, half_x)
+                z1 = cz_of(nz, cell, half_z)
+            }
+            let y1: i32 = cy_of(ny, cell)
+            let hit_cell: bool = y1 >= 0 && y1 < y_dim && cells[grid_at(x1, y1, z1, x_dim, z_dim).to_u32()] != 0
+            if !(ny <= half_cell || hit_cell) {
+                lx[ju] = nx
+                lx[ju + 1] = ny
+                lx[ju + 2] = nz
+                continue
+            }
+
+            let cur_vy: f64 = lv[ju + 1]
+            if abs_f64(cur_vy) > 9.0 && age < 9.0 {
+                if n % 7 == 0 {
+                    let v2: f64 = vx * vx + vy * vy + vz * vz
+                    if !(v2 < 675.0) {
+                        state[0] = ln
+                        state[1] = dice_a.to_i32()
+                        state[2] = rc
+                        state[16] = n
+                        state[17] = 3
+                        yield_f64[0] = dt
+                        yield_f64[1] = nx
+                        yield_f64[2] = ny
+                        yield_f64[3] = nz
+                        yield_f64[4] = vx
+                        yield_f64[5] = vy
+                        yield_f64[6] = vz
+                        yield_f64[7] = age
+                        yield_f64[8] = sp
+                        return 5
+                    }
+                }
+                let b: f64 = bounce_of(lid[nu] & 7) * 0.55
+                let sign_y: f64 = if ny < lx[ju + 1] { 1.0 } else { -1.0 }
+                lv[ju + 1] = abs_f64(cur_vy) * b * sign_y
+                lv[ju] = lv[ju] * 0.55 + (dice_next(mut dice_a) - 0.5) * 5.0
+                lv[ju + 2] = lv[ju + 2] * 0.55 + (dice_next(mut dice_a) - 0.5) * 5.0
+                if ny < half_cell {
+                    lx[ju + 1] = half_cell
+                }
+                continue
+            }
+
+            let _ = rest_core(
+                n, cell, x_dim, y_dim, z_dim, has_sea,
+                mut ln, mut dice_a, mut rc,
+                mut lx, mut lv, mut lid, mut lhome, mut lage, mut lmode, mut lby,
+                mut cells, origin0, mut rest_out, held, held_n
+            )
+            continue
+        }
+
+        // Stage 3: resume bounce immediately after JS say('land', ...).
+        if stage == 3 {
+            stage = 0
+            let cur_vy: f64 = lv[ju + 1]
+            let b: f64 = bounce_of(lid[nu] & 7) * 0.55
+            let sign_y: f64 = if ny < lx[ju + 1] { 1.0 } else { -1.0 }
+            lv[ju + 1] = abs_f64(cur_vy) * b * sign_y
+            lv[ju] = lv[ju] * 0.55 + (dice_next(mut dice_a) - 0.5) * 5.0
+            lv[ju + 2] = lv[ju + 2] * 0.55 + (dice_next(mut dice_a) - 0.5) * 5.0
+            if ny < half_cell {
+                lx[ju + 1] = half_cell
+            }
+        }
+    }
+
+    state[0] = ln
+    state[1] = dice_a.to_i32()
+    state[2] = rc
+    state[16] = 0
+    state[17] = 0
+    0
+}

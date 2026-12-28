@@ -1,3 +1,4 @@
+import {label as bookName} from './books/company.mjs'
 // The few words. Everything else is told by light. One line for whom you stand by, one for what just happened, one for the hands.
 //
 // Rule: a line stays long enough to be read, and only what matters to you or to everybody gets one.
@@ -8,7 +9,7 @@ export const NOT_YET=4
 // What the hands are called: {go, back, side, out, hand}.
 export const names=(pad,touch)=>pad?{side:'left or right',go:'up',back:'down',out:'keep the right arrow down',hand:'right arrow',lock:'the right stick pressed in',gift:'L2 and the right stick'}:touch?{side:'left or right',go:'up',back:'down',out:'two fingers',hand:'join'}:{side:'A or D',go:'W',back:'S',out:'comma',hand:'N',lock:'9',gift:'['}
 export function line(g,e,{follow=-1,playing=false}={}){
-  const n=i=>i===follow&&playing?'you':g.people[i]?.name??'somebody',mine=i=>i===follow,N=i=>big(n(i)),are=i=>n(i)==='you'?'are':'is',up=()=>g.s.f.filter(f=>!f.out).length
+  const n=i=>i===follow&&playing?'you':(bookName(g.people[i])||'somebody'),mine=i=>i===follow,N=i=>big(n(i)),are=i=>n(i)==='you'?'are':'is',up=()=>g.s.f.filter(f=>!f.out).length
   switch(e.type){
     case 'fall':{const m=up();if(mine(e.to))return [`${N(e.to)} ${are(e.to)} out. ${e.by>=0?`${N(e.by)}, with ${WAYS[e.way]?.word.toLowerCase()??'a guard'}.`:''}`,5];if(mine(e.by))return [`${N(e.by)} took ${n(e.to)} out. ${m} still up.`,4];return [`${N(e.to)} is out. ${m} still up.`,m<=6?3:1]}
     case 'grow':return mine(e.by)?[`${N(e.by)} ${e.kind==='new'?`learned ${WAYS[e.way].word}: ${WAYS[e.way].does}`:`now know${n(e.by)==='you'?'':'s'} ${WAYS[e.way].word} ${SHAPES[e.level]}`}.`,4]:e.kind==='new'&&(e.way==='step'||e.way==='well')?[`${N(e.by)} found ${WAYS[e.way].word}: ${WAYS[e.way].does}.`,2]:null

@@ -22,7 +22,7 @@ export const SLACK=4,CATCH=8,FAR=360 // presses that may wait, steps one tick ma
 const AGAIN=500,ASKS=20
 
 // silent: how long the way between them may hold its breath before somebody else goes on with the count (another computer: longer).
-export function makePeer({id,birth,bodies=2,send,world,say=()=>{},silent=SILENT}){
+export function makePeer({id,birth,bodies=2,send,world,say=()=>{},silent=SILENT,goneAfter=GONE,far=FAR,live=false}){
   let state='out',w=null,r=0,boss=null,base=0             // out, look, ask, in, keeper. Which world, which reign, who counts, and the last step of the reign before
   let n=0,high=0,top=0,line=[],log=new Map                // the step this window has lived, the last one it knows without a gap, the last it has heard of, who is in
   let offers=new Map,asks=0,asked=-1/0,mend=null,mended=0,undone=0,due=0,dry=true,least=[] // least: how many steps were left over, lately
@@ -51,7 +51,7 @@ export function makePeer({id,birth,bodies=2,send,world,say=()=>{},silent=SILENT}
   }
   function cut(b,now){base=b;for(const k of [...log.keys()])if(k>b)log.delete(k);if(high>b){line=log.get(b)?.line??line;high=b}top=high;if(n>b)need(now)}
   const need=now=>{if(mend===null){mend=now-AGAIN;asks=0}}
-  function ask(now){if(now-asked<AGAIN)return;asked=now;if(++asks>ASKS){stop();say('lost');return}tell({k:'ask',birth},now)}
+  function ask(now){if(now-asked<(live&&asks?2000:AGAIN))return;asked=now;if(++asks>ASKS){stop();say('lost');return}tell({k:'ask',birth},now)}
   function stop(){state='out';boss=null;mend=null;line=[];log=new Map;queues=new Map;wait=new Set;news=[];open=[];offers=new Map;back=new Set;gone=new Set;sums=new Map;theirs=new Map;acks=new Map;lines=new Map;check=null;due=0;high=top=n}
   const missing=()=>{const l=[];for(let k=high+1;k<top&&l.length<1;k++)if(!log.has(k))l.push(k);return l[0]}
 
@@ -59,7 +59,9 @@ export function makePeer({id,birth,bodies=2,send,world,say=()=>{},silent=SILENT}
   function reign(now){r++;boss=id;base=rank=high;state='keeper';ended=now+GRACE;quiet=0;queues=new Map;news=[];wait=new Set;lines=new Map(people().map(q=>[q,now]));from=high+1;check=null;mend=null;owed=new Map;claimed=now
     for(const q of people())if(gone.has(q)&&q!==id)news.push(['went',q]);tell({k:'claim',r,n:high},now)}
   const queue=who=>{let q=queues.get(who);if(!q)queues.set(who,q={used:acks.get(who)??0,list:[],last:new Map,dry:0});return q}
-  function put(who,seqs,list){const q=queue(who),mine=seat(who);list.forEach((e,i)=>{const k=seqs+i;if(k<=q.used||q.list.some(o=>o.q===k)||q.list.length>=PRESSES)return
+  function put(who,seqs,list){const q=queue(who),mine=seat(who);list.forEach((e,i)=>{const k=seqs+i;if(k<=q.used||q.list.some(o=>o.q===k))return
+    if(live&&world.withdraw?.(e.hands,mine)){q.used=k-1;q.list=q.list.filter(o=>o.q>k)}
+    if(q.list.length>=PRESSES)return
     q.list.push({q:k,hands:e.hands.filter(([b])=>mine.includes(b)),words:e.words.filter(s=>mine.includes(s[1]))})});q.list.sort((a,b)=>a.q-b.q)}
   const clash=(a,b)=>a.hands.some(([k,h])=>{const o=b.hands.find(p=>p[0]===k)?.[1];return h&&o&&ONCE.some(f=>f in h&&f in o)})
   function next(who){
@@ -94,10 +96,10 @@ export function makePeer({id,birth,bodies=2,send,world,say=()=>{},silent=SILENT}
     state:()=>state,n:()=>n,high:()=>high,line:(at=line)=>at.map(q=>[...q]),lineAt:()=>log.get(n)?.line??line,seats:()=>state==='in'||state==='keeper'?seat(id,peer.lineAt()):[],watching:()=>(state==='in'||state==='keeper')&&!seat(id).length,
     behind:()=>high-n,view:()=>({state,w,r,boss,base,n,high,mended,undone,kept:log.size,known:lines.size+wait.size+queues.size,open:open.length,line:peer.line()}),
     // Begin: this window's world is the one that is shared, and it flies these bodies.
-    share(mine,now,name=id){if(state!=='out'&&state!=='look')return false;stop();w='w'+name;r=1;boss=id;rank=base=n=high=top=0;line=mine.length?mine.map(b=>[id,b]):[[id,-1]];state='keeper';ended=now;from=1;seq=0;last=now;mended=0;lines=new Map([[id,now]]);return true},
+    share(mine,now,name=id,at=0){if(state!=='out'&&state!=='look')return false;stop();w='w'+name;r=1;boss=id;rank=base=n=high=top=at;line=mine.length?mine.map(b=>[id,b]):[[id,-1]];state='keeper';ended=now;from=at+1;seq=0;last=now;mended=0;lines=new Map([[id,now]]);return true},
     look(now){if(state==='in'||state==='keeper'||now-looked<100)return;looked=now;if(state==='out')state='look';w??='w'+id;tell({k:'hello'},now)},
     offers:()=>[...offers.values()],
-    join(which,now){const o=offers.get(which);if(!o||state==='in'||state==='keeper')return false;w=o.w;boss=o.id;r=o.r;base=o.b;state='ask';asks=0;asked=-1/0;log=new Map;high=n=0;top=0;seq=0;open=[];acks=new Map;mended=0;quiet=0;last=now;ask(now);return true},
+    join(which,now,keeper){const o=offers.get(which)??(live&&keeper&&which==='w'+keeper?{id:keeper,w:which,r:1,b:0}:null);if(!o||state==='in'||state==='keeper')return false;w=o.w;boss=o.id;r=o.r;base=o.b;state='ask';asks=0;asked=-1/0;log=new Map;high=n=0;top=0;seq=0;open=[];acks=new Map;mended=0;quiet=0;last=now;ask(now);return true},
     sit(now){if(state==='in')tell({k:'ask',birth,sit:true},now);else if(state==='keeper'&&!seat(id).length&&free()>=0)news.push(['came',id,free()])},
     leave(now){if(state==='keeper'||state==='in'){flush(now);tell({k:'bye',n:high},now)}stop()},
     // At the back nobody draws and nobody counts. Whoever keeps the count gives it to somebody who can be seen.
@@ -106,19 +108,20 @@ export function makePeer({id,birth,bodies=2,send,world,say=()=>{},silent=SILENT}
     tick(now,u,words=[]){
       const dt=last===null?0:Math.max(0,Math.min(50,now-last));last=now // a window that was asleep has not listened, so its sleep is nobody's silence
       if(state==='look')return;if(state==='ask'){quiet+=dt;if(quiet>1500){quiet=0;tell({k:'hello'},now)}ask(now);return}if(state==='out')return
-      const mine=seat(id);if(mine.length){const e={q:++seq,hands:mine.map(b=>[b,u[b]?clean(u[b]):null]),words:words.map(s=>word(s,bodies)).filter(s=>s&&s[0]==='out'&&mine.includes(s[1])).slice(0,2)}
-        if(state==='keeper')put(id,e.q,[e]);else{open.push(e);if(open.length>PRESSES){const [a,b]=open;open.splice(0,2,{q:b.q,words:[...a.words,...b.words].slice(0,4),hands:b.hands.map(([k,h])=>[k,merge(a.hands.find(p=>p[0]===k)?.[1]??null,h)])})}}}else open=[]
+      const mine=seat(id);if(mine.length&&(!live||mine.some(b=>u[b]!==undefined))){const e={q:++seq,hands:mine.map(b=>[b,u[b]?clean(u[b]):null]),words:words.map(s=>word(s,bodies)).filter(s=>s&&s[0]==='out'&&mine.includes(s[1])).slice(0,2)}
+        if(state==='keeper')put(id,e.q,[e]);else{open.push(e);if(open.length>PRESSES){const [a,b]=open;open.splice(0,2,{q:b.q,words:[...a.words,...b.words].slice(0,4),hands:b.hands.map(([k,h])=>[k,merge(a.hands.find(p=>p[0]===k)?.[1]??null,h)])})}}}else if(!mine.length)open=[]
       if(state==='keeper'){
         if(now<ended){if(people().every(q=>q===id||back.has(q)||gone.has(q)||owed.get(q)<=high))ended=now;else{if(now-claimed>=30){claimed=now;tell({k:'claim',r,n:high},now)}return}}
         if(ended){ended=0;base=rank=high}
-        for(const [who,t] of lines)if(who!==id&&now-t>GONE){lines.delete(who);if(inside(who)&&!news.some(q=>q[1]===who))news.push(['went',who])}
+        for(const [who,t] of lines)if(who!==id&&now-t>goneAfter){lines.delete(who);if(inside(who)&&!news.some(q=>q[1]===who))news.push(['went',who])}
+        if(live&&world.framing?.())return
         seal(u);due=high-n>CATCH?CATCH:high-n;return
       }
       quiet+=dt;const others=people().filter(q=>q!==boss&&!back.has(q)&&!gone.has(q)),place=Math.max(0,others.indexOf(id)),known=gone.has(boss)||back.has(boss)
       if(inside(id)&&!away&&quiet>(mend!==null?silent*4:known?0:silent)+TURN*place){reign(now);return}
       const hole=missing();if(hole!==undefined&&now-gap>100){gap=now;tell({k:'gap',from:hole,to:Math.max(hole,Math.min(top-1,hole+STEPS/2))},now)}
       if(mend!==null)ask(now);if(state==='out')return;if(!inside(id)){if(lone<0)lone=now;else if(now-lone>1000){lone=-1/0;need(now)}}else lone=-1/0
-      const left=high-n;if(left>FAR)need(now);if(left<=0){dry=true;due=0;return}if(dry&&left<2)return;dry=false
+      const left=high-n;if(left>far)need(now);if(left<=0){dry=true;due=0;return}if(live){due=Math.min(CATCH,left);return}if(dry&&left<2)return;dry=false
       least.push(left-1);if(least.length>MARK)least.shift();const slow=least.length===MARK&&Math.min(...least)>1;if(slow)least=[]
       due=left>6?Math.min(CATCH,1+Math.ceil(left/8)):slow?2:1
     },
@@ -151,7 +154,7 @@ export function makePeer({id,birth,bodies=2,send,world,say=()=>{},silent=SILENT}
     no(m){if(state==='ask'&&m.to===id&&m.id===boss){stop();say('no',m.why)}},
     copy(m,now){
       if(m.to!==id||!(state==='ask'||state==='in'&&mend!==null)||m.r<r||m.id!==boss&&!(state==='in'&&quiet>300))return
-      if(!world.put(m.world,m.sum)){say('bad copy');if(state==='ask'||mend!==null)return}
+      if(!world.put(m.world,m.sum,m.n)){say('bad copy');if(state==='ask'||mend!==null)return}
       if(m.r>r)log=new Map;const was=state;if(state==='in')undone+=Math.max(0,n-m.n);boss=m.id;r=m.r;rank=base=m.b;n=m.n;for(const k of [...log.keys()])if(k<=n)log.delete(k);top=Math.max(n,...log.keys());high=n;line=m.line;const rest=[...log].sort((a,b)=>a[0]-b[0]);log=new Map(rest);learn(n+1,[])
       state='in';quiet=0;dry=true;due=0;sums=new Map;theirs=new Map;asks=0;least=[];if(mend!==null)mended++;mend=null;if(was==='ask')say('in')
     },
@@ -163,8 +166,8 @@ export function makePeer({id,birth,bodies=2,send,world,say=()=>{},silent=SILENT}
         follow(m.id,m.r,m.b,now)
       }
       if(state==='keeper'){if(m.r<r&&now<ended&&inside(m.id)){learn(m.at,m.list);for(const [q,k] of m.a)if((acks.get(q)??0)<k)acks.set(q,k)}return}
-      if(m.id!==boss||m.r!==r)return;rank=m.b;if(m.b!==base)cut(m.b,now);if(m.at+m.list.length-1-high>FAR)need(now)
-      learn(m.at,m.list);for(const [q,k] of m.a)if((acks.get(q)??0)<k)acks.set(q,k);const used=acks.get(id)??0;open=open.filter(e=>e.q>used)
+      if(m.id!==boss||m.r!==r)return;rank=m.b;if(m.b!==base)cut(m.b,now);if(m.at+m.list.length-1-high>far)need(now)
+      learn(m.at,m.list);for(const [q,k] of m.a)if((acks.get(q)??0)<k)acks.set(q,k);const used=acks.get(id)??0;if(live)seq=Math.max(seq,used);open=open.filter(e=>e.q>used)
       if(m.c&&m.c[0]>=n-MARK*4){older(theirs,[m.c[0],[m.c[1],m.c[2]]]);compare(m.c[0])}
     },
     press(m){if(state==='keeper'&&inside(m.id))put(m.id,m.q,m.list)},

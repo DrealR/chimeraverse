@@ -87,7 +87,9 @@ export function makeKnows({S,g,seed,hash,street,cell,midX,midZ,stand,way,isle,sa
       else if(w.kind==='roof'&&!full(w.at[0],w.at[1]-1,w.at[2])){home(o,t);S.wish=null;S.next=t+20;return} // the roof is gone: somebody took them in
       const f=mine.find(f=>hypot(f.x[0]-w.at[0],f.x[1]-(w.at[1]+1.6),f.x[2]-w.at[2])<(w.kind==='word'?7:REACH))
       if(f){w.by=f.i;w.t=t;if(w.kind==='word'){w.phase='done';w.thank='got-word';done(w,o,t)}else{w.phase='held';w.call=0}return}
-      const near=min(1e9,...mine.map(f=>hypot(f.x[0]-w.at[0],f.x[1]-w.at[1],f.x[2]-w.at[2])));if(t-w.t>(near<60?100:48)){if(w.kind!=='word')home(o,t);if(!p.inside)say(p,'never-'+w.kind,null,w.j,true,{long:1});S.wish=null;S.wished++;S.next=t+AGAIN}
+      const near=min(1e9,...mine.map(f=>hypot(f.x[0]-w.at[0],f.x[1]-w.at[1],f.x[2]-w.at[2])));if(t-w.t>(near<60?100:48)){if(w.kind!=='word')home(o,t);w.phase='over';w.t=t}
+    }else if(w.phase==='over'){ // they wait until nobody next to them is talking, so the word is not lost
+      if(p.inside||say(p,'never-'+w.kind,null,w.j,true,{long:1})||t-w.t>6){S.wish=null;S.wished++;S.next=t+AGAIN}
     }else if(w.phase==='held'){
       const f=mine.find(f=>f.i===w.by);if(!f||hypot(f.x[0],f.x[2])>420||f.x[1]>220){home(o,t);S.wish=null;S.next=t+20;return}
       if(stands(f)&&t-w.t>.6){const c=stand(front(f,{x:f.x[0],z:f.x[2]}),2);if(c>=0){o.x=midX(c);o.z=midZ(c);o.y=street(c)*CELL;o.ox=o.x;o.oy=o.y;o.oz=o.z;o.path=[];o.face=atan2(f.x[0]-o.x,f.x[2]-o.z);o.fear=0;w.phase='done';w.t=t;w.thank='thank-'+w.kind;w.at=[o.x,o.y,o.z];done(w,o,t)}}

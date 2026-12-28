@@ -1,4 +1,5 @@
 import {guardLens} from './moving/guard-lens.mjs'
+import {reserve} from './moving/aside.mjs'
 import {wellRoom} from './moving/well.mjs'
 import {showLoose} from './returning/loose.mjs'
 // One picture of thirty. Full bodies for the few close to the lens, small ones for the rest, and the city they are breaking.
@@ -6,6 +7,7 @@ import {showLoose} from './returning/loose.mjs'
 // Rule: everything here reads the match. Leaving it out changes no joule and no step.
 import {here,bodyOf} from '../say/crossing.mjs'
 import {castHarbor} from './harbor/paint.mjs'
+import {uniformFor} from './harbor/foundry.mjs'
 import {fieldLight} from './harbor/beam-line.mjs'
 import {wear} from '../arena.mjs'
 import {CELL,X,Z} from '../city.mjs'
@@ -21,6 +23,7 @@ import {hide as hideFolk} from '../people/body.mjs'
 import {dice} from '../build.mjs'
 import {ringside} from './harbor/angles.mjs'
 import {frameMark} from './last-fall/mark.mjs'
+import {sideCam} from './last-fall/side.mjs'
 import {makeEye,cellAt} from './camera.mjs'
 import {makeFar,wheel} from './far.mjs'
 import {makeSigns} from './signs.mjs'
@@ -48,13 +51,14 @@ export function makeStage({phone=false,calm=false,town,airDesk,airLevel}){
   // One wake renderer and one roar bus for this stage across all rounds.
   const burn=makeBurn({calm,few:phone?.6:1,sides:airSides,me:()=>-1,mine:()=>false,desk:airDesk,level:airLevel})
   const wardrobe=new Map(),light=fieldLight({phone,calm})
-  const playerLens=guardLens(),director=ringside({calm}),most=phone?3:CREW,cam=makeEye({calm}),actors=[],others=makeMoreLight({calm});let ear=null,flown=false,turned=false,lock=null,lens_=null // lens_: the last picture's eye, for a test that asks who is in it
+  const fallCam=sideCam()
+  const playerLens=guardLens(),director=ringside({calm}),most=phone?3:CREW,cam=makeEye({calm}),actors=[],others=makeMoreLight({calm});let ear=null,flown=false,turned=false,lock=null,lastCast=null,lens_=null // lens_: the last picture's eye, for a test that asks who is in it
   let g=null,was=[],signs,seen,sparks,small,wells,throughWell,old=true,time=0,pick=0
   function begin(match){
     if(g?.flight)burn.hush()
     g=match;was=g.s.f.map(f=>[...f.x]);signs=makeSigns({many:g.many,calm,phone});seen=makeSeen({calm,phone});sparks=makeSparks({calm,phone,seed:g.seed});small=makeFar({seed:g.seed,many:g.many,hue:wheel})
     for(const a of actors)a.i=-1
-    others.clear();light.clear();ear=null;lens_=null;flown=false;lock=null
+    others.clear();light.clear();ear=null;lens_=null;flown=false;lock=null;lastCast=null
     throughWell=wellRoom()
     wells=makeWellShow({phone,calm,r:dice(g.seed^0x305),tint:wheel,palm:i=>actors.find(a=>a.i===i)?.p.hand,reach:()=>{},solid:([x,y,z])=>g.s.grid.get(floor(x/CELL)+X/2,floor(y/CELL),floor(z/CELL)+Z/2)})
     match.clear=(p,opts)=>clearFor(match,p,opts)
@@ -65,7 +69,7 @@ export function makeStage({phone=false,calm=false,town,airDesk,airLevel}){
   // Before the law moves, once for each step: where everybody was. After it: what happened.
   const before=()=>{for(const f of g.s.f)was[f.i]=f.within>=0?null:[...f.x]}
   function after(){signs.hear(g.told);sparks.hear(g.s);shield.hear(g.s.events,i=>g.s.f[i]?.x,g.s.time);for(const e of g.s.events)others.hear(e);for(const a of actors)if(a.i>=0)a.p.follow(g.s.airPose??g.s,a.i,g.hands[a.i]??null)}
-  function draw(view,dt,{part=1,follow=-1,flightMark=null,playing=false,look,aspect=1.6,rain=0,ready=true,grid=null,city,wind=0,own=null}){
+  function draw(view,dt,{part=1,follow=-1,flightMark=null,aside=-1,asideMark=null,playing=false,look,aspect=1.6,rain=0,ready=true,grid=null,city,wind=0,own=null}){
     time+=dt;const {a,s}=g,body=i=>{const f=s.f[i],w=was[i];if(!w||f.jumped===s.tick&&Number.isInteger(s.tick))return f.x.slice();return [w[0]+(f.x[0]-w[0])*part,w[1]+(f.x[1]-w[1])*part,w[2]+(f.x[2]-w[2])*part]},local=s.f.map(f=>body(f.i))
     if(follow>=0)follow=bodyOf(s,follow)?.i??-1
     const at=local
@@ -77,15 +81,22 @@ export function makeStage({phone=false,calm=false,town,airDesk,airLevel}){
     if(mine){ear={x:mine.eye,right:mine.r,v:ear&&dt>0&&!turned?mine.eye.map((v,k)=>(v-ear.x[k])/dt):[0,0,0],wet:false};cam.yaw=mine.yaw}
     const original=mine?{...mine,cut:turned,far:far_,whole:false}:cam.frame({who:me?anchor:null,foe:foe>=0?at[foe]:null,all:up.map(f=>at[f.i]),id:follow,pace:me?hypot(...me.v):0,playing,aspect,dt,solid:cellAt(s.grid),ring:g.ring()},look)
     const directed=director(g,{follow,foe,at,base:original,dt,look,aspect,solid:cellAt(s.grid),playing})
-    const circuit=g.show&&g.many===30
-    const eye=directed
+    const circuit=g.show&&g.many===30,wall=cellAt(s.grid)
+    let eye=directed
+    if(g.fieldGlass)eye=g.fieldGlass.frame(eye,at,follow,playing,dt,aspect,wall)
     if(eye.mode)ear={x:eye.eye,right:eye.r,v:[0,0,0],wet:false}
     if(g.show)g.shot=eye.mode??(playing?'player':'arena')
     turned=false;lock=mine?.lock??null;lens_=eye
-    pick-=dt;if(pick<=0||eye.cut){pick=.35
-      const ids=crew(g,{follow,foe,eye:eye.eye,at:i=>at[i],has:actors.map(q=>q.i),most:actors.length})
+    const cast_=[]
+    // Whoever still falls in the small picture is painted too, however far the main lens is. Only a person needs one of the few full bodies.
+    const falls=!playing&&aside>=0&&s.f[aside]?.within<0?aside:-1,shown=falls<0?cast_:uniformFor(g.people?.[falls])?[...cast_,falls]:[...new Set([follow,foe,falls,...cast_])].filter(i=>i>=0)
+    const signature=shown.join('.')
+    pick-=dt;if(pick<=0||eye.cut||signature!==lastCast){pick=.35;lastCast=signature
+      const near=crew(g,{follow,foe,eye:eye.eye,at:i=>at[i],has:actors.map(q=>q.i),most:actors.length})
+      const ids=shown.length?[...new Set([...shown,...near])].slice(0,actors.length):near
       for(const q of actors)if(!ids.includes(q.i))q.i=-1
-      for(const i of ids)if(!actors.some(q=>q.i===i)){const q=i===g.own?actors[0]:actors.find((q,n)=>q.i<0&&!(n===0&&g.own>=0));if(!q)continue;q.i=i;const kind=g.show?(g.people[i].skin??(g.people[i].own?'reemy':g.people[i].pilot==='Deji'?'deji':g.people[i].pilot==='Kestrel'?'aster':null)):null
+      if(shown.length)reserve(actors,ids,g.own)
+      for(const i of ids)if(!actors.some(q=>q.i===i)){const q=i===g.own?actors[0]:actors.find((q,n)=>q.i<0&&!(n===0&&g.own>=0&&(!shown.length||ids.includes(g.own))));if(!q)continue;q.i=i;const kind=g.show?(g.people[i].skin??(g.people[i].own?'reemy':g.people[i].pilot==='Deji'?'deji':g.people[i].pilot==='Kestrel'?'aster':null)):null
         q.base??=q.p
         const key=kind&&!g.people[i].chassis?kind+'#'+i:null
         if(key&&!wardrobe.has(key))wardrobe.set(key,makePerson(i,wear(),{kind,calm,grip:true,airborne:g.show&&g.many===30}))
@@ -98,7 +109,7 @@ export function makeStage({phone=false,calm=false,town,airDesk,airLevel}){
     const matterClear=matterWay(eye.eye,focusFolk),rockClear=(x,y,z,mode=0)=>mode>1?1:matterClear(x,y,z,1)
     const waves=g.flight?[]:city(a,part,rockClear)
     const full=new Set();for(const f of s.f)if(f.within>=0||g.flight?.coasting&&f.out)full.add(f.i)
-    const harbor=g.show&&g.many>2?castHarbor({g,at,view,pen,eye:eye.eye,follow,foe,time,dt,full,phone}):null
+    const harbor=g.show&&g.many>2?castHarbor({g,at,view,pen,eye:eye.eye,follow,foe,time,dt,full,phone,shown}):null
     for(const q of actors){if(q.i<0)continue;const f=s.f[q.i],x=at[q.i],c=wheel(q.i);if(full.has(q.i))continue;full.add(q.i);if(q.new){q.p.follow(s.airPose??s,q.i,g.hands[q.i]??null);q.new=false}
       q.p.draw(view,s.airPose?.f[q.i]??f,x,{dt,time,foe:f.target>=0?s.f[f.target]:null})
       if(tight&&f.i===follow)continue
@@ -125,6 +136,7 @@ export function makeStage({phone=false,calm=false,town,airDesk,airLevel}){
     seen.draw(view,{fighters:s.f,body:i=>at[i],hue:wheel,eye:eye.eye,follow,time,dt,line:!force})
     g.flight?.passage?.draw(burn,view,i=>at[i],eye.eye,dt)
     if(!g.flight)signs.draw(view,g,eye,{body:i=>at[i],follow,time,dt,playing,lock,means:mine?mine.on:-1})
+    g.fieldLight?.(view,at,eye,dt,playing,lamps,harbor)
     // In vacuum a soft, cool key stays with the plate. All lenses
     // see the same light, even on a fighter crossing the dark hemisphere.
     if(g.flight)for(const f of up){
@@ -139,6 +151,7 @@ export function makeStage({phone=false,calm=false,town,airDesk,airLevel}){
     const lens=wellView?wellView('main',eye,follow,foe,dt):(s.wells.length?wells.lenses(s,eye.eye):[]),folk=me?[anchor,...(foe>=0?[at[foe]]:[])]:up.slice(0,2).map(f=>at[f.i])
     const picture={harbor,inSpace:!!g.flight,eye:g.port?eye.eye.map((x,k)=>x+g.port.top[k]):eye.eye,base:g.port?.top??[0,0,0],f:eye.f,r:eye.r,fov:eye.fov,time,city:g.shore?.city??g.planet??g.course??0,grid:g.flight?g.shore?.grid??null:ready||s.grid.district?s.grid:grid??s.grid,lamps,folk,clearFolk:focusFolk,tints:[0,1,2,3].map(n=>wheel(max(0,actors[n]?.i??n))),rain,calm,wells:wellView?lens:lens.concat(bends).slice(0,2),
       see:[],waves,air:wind,inside:!g.flight,fieldView:circuit,crisp:circuit&&!playing,cut:old||eye.cut,blur:0}
+    fallCam.draw(view,picture,{g,i:playing||g.result?-1:aside,mark:asideMark,body:at,solid:p=>!!cellAt(s.grid)(...p)})
     view.draw(picture)
     old=false
     return eye
@@ -148,6 +161,6 @@ export function makeStage({phone=false,calm=false,town,airDesk,airLevel}){
   function window_(grid,eye,at,c){const d=far(eye,at),solid=cellAt(grid);let shut=0;for(let k=2;k<d-2;k+=1)if(solid(eye[0]+(at[0]-eye[0])*k/d,eye[1]+(at[1]-eye[1])*k/d,eye[2]+(at[2]-eye[2])*k/d)){shut=1;break}hole+=(shut-hole)*.2;return hole>.03?[{at,r:3.4*hole,color:c.map(v=>v*.45)}]:[]}
   function clearFor(m,p,opts={}){if(!m)return {score:0,seen:0,each:[],fighting:{visible:false,pair:null,score:0}};return clearViewOf(p,{s:m.s,solid:cellAt(m.s.grid),clouds:airClouds(m.s.grid)},opts)}
   function clear(p,opts={}){return clearFor(g,p,opts)}
-  return {begin,dress,before,after,draw,clear,cam,get yaw(){return cam.yaw},get lock(){return flown?lock:null},get ear(){return flown||lens_?.mode?ear:cam.ear},get lens(){return lens_},get actors(){return actors},get signs(){return signs},get sparks(){return sparks},
+  return {begin,dress,before,after,draw,closeSide:fallCam.off,clear,cam,get yaw(){return cam.yaw},get lock(){return flown?lock:null},get ear(){return flown||lens_?.mode?ear:cam.ear},get lens(){return lens_},get actors(){return actors},get signs(){return signs},get sparks(){return sparks},
     rest(){if(g?.flight)burn.hush();g=null;for(const a of actors)a.i=-1;hideFolk()}}
 }

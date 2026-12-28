@@ -5,6 +5,7 @@ import {makeStore,makeTools} from '../../city/join/bench.mjs'
 import {KIN} from '../../city/skin/plan.mjs'
 import {colours} from '../../city/skin/dress.mjs'
 import {landmarks} from '../skyline.mjs'
+import {outlineCrossings,outlineTower} from '../avenue/outline.mjs'
 const {abs,floor,min,max,hypot}=Math
 const up=[0,1,0],square=[[0,0],[1,0],[1,1],[0,1]]
 const ring=(x,z,r,h,k=.14,b=r)=>{
@@ -13,7 +14,7 @@ const ring=(x,z,r,h,k=.14,b=r)=>{
     [x+a,h,z+b],[x-a,h,z+b],[x-r,h,z+c],[x-r,h,z-c]]
 }
 
-export function outline({grid,key,stood},look){
+export function outline({grid,key,stood,avenue},look){
   const s=makeStore(),t=makeTools(s),C=colours(look),p=s.paint
   function paint(kind,rgb=C[kind],lit=0){
     p.kin=KIN[kind];p.rgb=rgb;p.lit=lit
@@ -58,12 +59,16 @@ export function outline({grid,key,stood},look){
       t.face([[x,2,z],[2*i,2,z],[2*i,-3,z],[x,-3,z]],[0,0,side],square)
     }
   }
-  for(const {toward:[a,c],open} of landmarks[key])for(const d of [38,58]){
-    const end=v=>[144+2*(a*d-c*v),5,144+2*(c*d+a*v)]
-    t.bar(end(-open),end(open),3.15,1)
-    for(const v of [open-1,1-open]){
-      const [x,,z]=end(v)
-      t.bar([x,2,z],[x,4,z],1.65,2.4,[a,0,c])
+  const aveLots=avenue?new Map(avenue.towers.map(q=>[q.cx+','+q.cz,q])):null
+  for(const [li,{toward:[a,c],open}] of landmarks[key].entries()){
+    if(key==='spark'&&li===0&&avenue){outlineCrossings(t,a,c,open,avenue);continue}
+    for(const d of [38,58]){
+      const end=v=>[144+2*(a*d-c*v),5,144+2*(c*d+a*v)]
+      t.bar(end(-open),end(open),3.15,1)
+      for(const v of [open-1,1-open]){
+        const [x,,z]=end(v)
+        t.bar([x,2,z],[x,4,z],1.65,2.4,[a,0,c])
+      }
     }
   }
   for(const [i,j,w,h,row,n,m] of stood){
@@ -72,6 +77,8 @@ export function outline({grid,key,stood},look){
     const band=(r,y,k,b)=>ring(x,z,r,y,k,b)
     const bronze=C[4],light=.26+.37*n
     if(key==='spark'){
+      const aveTower=aveLots?.get(i+','+j)
+      if(aveTower){outlineTower({t,C,paint,join,roof,band,ring},aveTower);continue}
       if(row){
         const e=2*(h-w)
         paint('stone',n<.5?C.stone:C.sand,light)

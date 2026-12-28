@@ -31,7 +31,7 @@ function projection({ocean=true,aspect=16/9,height=46,wind=72,hz=30}={}){
  const {g,f,falls,watch}=field(height,ocean,wind)
  const lens=makeEye({calm:true}),old=makeEye({calm:true})
  let n=0,empty=0,worst=0,release=null
- for(let k=1;k<=hz*8+1;k++){
+ for(let k=1;k<=hz*12+1&&!(release?.down&&release.left);k++){
    const t=g.s.time=k/hz
    // The old body keeps sailing east. For a stronger check, stop it on
    // the water and give it zero speed while the plate is still falling.
@@ -39,7 +39,7 @@ function projection({ocean=true,aspect=16/9,height=46,wind=72,hz=30}={}){
    if(t>1)f.v=[0,0,0]
    const here=watch(),q=landfall(g,0,true)
    if(!q)throw Error('lost the wreck')
-   if(here<0){release={t,wet:q.at[1]<-.28,still:q.rest};break}
+   if(here<0){release??={t,aside:falls.aside};if(q.over)release.down??=t;if(falls.aside<0)release.left??=t;continue}
    const mark=frameMark(falls.mark,0,{},false)
    if(!mark)throw Error('anchor missing')
    const snap=(cam,who)=>onScreen(cam.frame({who,id:0,dt:1/hz,aspect,pace:Math.hypot(...f.v)},{}),q.at,aspect)
@@ -50,10 +50,10 @@ function projection({ocean=true,aspect=16/9,height=46,wind=72,hz=30}={}){
  }
  return {n,empty,worst,release}
 }
-test('a shell stays in frame until it settles on a roof or crosses into open water',()=>{
+test('a shell stays in frame for the main half of its way down, and the small picture takes it on',()=>{
  const water=projection(),dry=projection({ocean:false})
  assert.ok(water.empty>0&&dry.empty>0)
- assert.ok(water.release.wet&&water.release.still<0&&!dry.release.wet&&dry.release.still>1.2)
+ for(const a of [water,dry]){const {t,aside,left,down}=a.release;assert.equal(aside,0);assert.ok(Math.abs(t/down-.5)<.12&&Math.abs((left-t)/t-.5)<.06,JSON.stringify(a.release))}
  assert.ok(dry.n>water.n)
  let n=0,misses=0,old=0
  for(const height of [5,17,46,125,260])
@@ -65,7 +65,7 @@ test('a shell stays in frame until it settles on a roof or crosses into open wat
    n+=a.n;old+=a.empty;misses+=Number(!a.release||a.worst>=.8)
  }
  assert.equal(misses,0)
- assert.ok(n>20000&&old>=200)
+ assert.ok(n>9000&&old>=200)
 })
 test('a hand, a full body, a new game and a passenger interrupt the shot without moving any body',()=>{
  const {g,watch,falls,f,pose}=field()
@@ -104,14 +104,14 @@ test('the only desk that saw the splash can take the exchange, even while the hi
 })
 
 test('the draw pass still admits falling armour when the body has left the picture',()=>{
- const {g,f,entry,watch}=field()
+ const {g,f,entry,watch,falls}=field()
  const VP=new Float32Array(16)
  VP[0]=1.3;VP[5]=2.2;VP[11]=-1
  const moved={rush:true,x:[84,-2.1,0]}
  const before=JSON.stringify(g)
  for(const t of [2,1,2,3]){
    g.s.time=t
-   assert.equal(watch(),0)
+   assert.ok(watch()===0||falls.aside===0,"one of the two pictures still shows it")
    const q=landfall(g,0,true)
    entry.shed.t=t
    const off=q.at.map((v,k)=>-v-(k===2?14:0))

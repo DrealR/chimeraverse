@@ -1,5 +1,6 @@
 // Each fighter sees immutable, public, world-space values from the *same* step.
 // Requests go through the existing ability, mass, collision and light laws.
+import {remember} from '../../join-field/hands.mjs'
 import {arrivals,drivers} from '../harbor/crew.mjs'
 import {footwork} from '../harbor/footwork.mjs'
 import {STEP,FULL,BOOST,CRUISE} from '../../arena.mjs'
@@ -10,7 +11,7 @@ export const pilots=Object.freeze([kestrel,deji])
 const names='Kite Axle Mica Halo Julep Spark Cobalt Torch Skip Monarch Latch Silk Helix Matchbox Sundial Salt'.split(' ')
 const tables=[graduates.lap1,graduates.heavy5,graduates.lap10,graduates.heavy20,graduates.lap15,graduates.lap5,studies.r1]
 const keys=['lap1','heavy5','lap10','heavy20','lap15','lap5','r1']
-const cut=[[0,1.4,0],[0,0,.11]]
+export const cut=[[0,1.4,0],[0,0,.11]]
 const add=(a,b,k=1)=>a.map((x,i)=>x+b[i]*k)
 const norm=v=>{const d=Math.hypot(...v)||1;return v.map(x=>x/d)}
 const freeze=Object.freeze
@@ -46,7 +47,7 @@ export function flight({s,seed,people,coat,known,still}){
  const drive=drivers(people,stats,{STEP,FULL,BOOST,CRUISE}),run=footwork(people,STEP)
  const play=(i,m)=>{
    const f=s.f[i],base=cpu[i]?still:m()
-   if(f.out||s.phase!=='fight'||people[i].own)return base
+   if(f.out||s.phase!=='fight'||people[i].own||people[i].shade)return base
    const unit=Math.floor((s.time+1e-7)/period),old=held[i]
    let o=s.f[old?.to]
    if(old?.unit!==unit||!o||o.out||o.side===f.side||o.within>=0){
@@ -65,5 +66,5 @@ export function flight({s,seed,people,coat,known,still}){
    if(f.heldBy.length){input.jobs=['out'];input.on=['out'];input.guard=true}
    return known(i,input)
  }
- return {play,stats}
+ return remember({play,stats,held},run,drive)
 }

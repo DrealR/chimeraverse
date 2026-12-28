@@ -1,3 +1,4 @@
+import {shelf} from './books/drawer.mjs'
 // Mei keeps one way into the tournament. The page owns the seat.
 // No network, clock, saved profile, camera, or separate game in this strip.
 export function choices({field=false,active=false,open=false,seat=-1,round=0,me='',queued=false,over=false,out=false,edition='',world='',travel=false}={}){
@@ -58,9 +59,11 @@ export function entry(take,doc=globalThis.document){
    return b
  }
  const a=button('act'),b=button('second'),x=button('leave')
+ const books=shelf(doc,buttons,take,{homes:true})
  function write(btn,text){btn.hidden=!text;if(text&&btn.textContent!==text)btn.textContent=text}
  return state=>{
    const pick=choices(state)
+   books(pick?state:null)
    if(!pick){root.hidden=true;last='';snapshot=null;return}
    const place=state.active?(state.seat>=0?'playing':'field'):'city'
    const sig=[place,pick.line,pick.act,pick.side,state.edition].join('|')

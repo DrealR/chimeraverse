@@ -1,5 +1,6 @@
 import {keep as keep_} from './kept.mjs'
 import {occupied as coversBody} from './games/moving/footing.mjs'
+import {makeBlood} from './blood/bridge.mjs'
 import {makeSpeech} from './say/flight.mjs'
 // A sky fight through a city made of blocks. One clock, 120 steps a
 // second. The same inputs always give the same fight. Nothing here draws.
@@ -151,14 +152,14 @@ function clean(x,n=2,me=-1){
 }
 // arena({looks:true}): in a crowd everybody means whom they look at, machines too, and nobody through a wall (look-lock). Off unless asked for.
 const LOCKS={over:24,brake:9} // m/s you keep, and how fast the rest goes, once your beam has locked
-export function arena({looks=false,endless=null,pours=false,beamContest=pours,braced=false,walls=false,shade=false,seed=1,minds=[false,true],city:kind='four',fighters,grabs,dives=false,force=false,whole=false,might:strong=false,gentle=false,drops=false,owns=null,turns:inTurn=!!owns,covers=false,things=false,climb=null,seas=false,wakes=false,tempo=false,sizes:sized=false,medium=null,noMend=false,trade=null,drive}={}){
+export function arena({looks=false,endless=null,pours=false,beamContest=pours,braced=false,walls=false,shade=false,seed=1,minds=[false,true],city:kind='four',fighters,grabs,dives=false,force=false,whole=false,might:strong=false,gentle=false,drops=false,owns=null,turns:inTurn=!!owns,covers=false,things=false,climb=null,seas=false,wakes=false,tempo=false,sizes:sized=false,medium=null,noMend=false,trade=null,drive,blood}={}){
   const district=kind?.district===true,CELL=district?kind.cell:2,EDGE=district?535*CELL/6:210,ROOF=district?1540:300
   const pane=m=>m.density*CELL*CELL*.02
   const who=seats(fighters,minds,district),N=who.seats.length,duel=N===2&&who.sides.length===2,handy=grabs??!duel
   const burst=whole?BITE*.5:BITE // J of plates one burst of light can take, so no single beam or falling star ends a third of a life
   const grid=typeof kind==='string'?city(seed,kind):kind,r=dice(seed^0x5bd1),stand=things&&kind!=='sky'?furnish(grid,seed):[],origin=grid.cells.slice(),look=glass(18),run=(n,...a)=>look.run(s.tick,n,...a)
   const plain={...grid,get:(x,y,z)=>grid.get(x,y,z)&7}
-  const home=new Map(),brokeAt=new Map(),seen=new Uint32Array(grid.cells.length);let epoch=0,breakSeq=0
+  const home=new Map(),brokeAt=new Map();let seen=new Uint32Array(grid.cells.length),epoch=0,breakSeq=0
   const L={n:0,x:new Float64Array(ROOM*3),v:new Float64Array(ROOM*3),id:new Uint8Array(ROOM),home:new Int32Array(ROOM),age:new Float32Array(ROOM),mode:new Uint8Array(ROOM),by:new Uint8Array(ROOM).fill(255)}
   const fighter=(c,i)=>({i,x:[...c.x],p:[0,0,0],v:[0,0,0],mass:c.mass,face:[...c.face],armour:wear(),chips:[],charge:8e6,guard:-1,guardWait:0,down:0,act:null,wait:0,wantGuard:false,shape:null,combo:0,sore:0,trail:[],
     name:c.name,side:c.side,home:[...c.x],target:N===2?1-i:-1,out:false,hold:null,heldBy:[],handWait:0,pause:0,flung:null,knock:null,arc:0,hurtBy:-1,bitten:false,ground:0,note:c.note??NOTES[i%NOTES.length]})
@@ -177,7 +178,7 @@ export function arena({looks=false,endless=null,pours=false,beamContest=pours,br
     return s.events.push(event)
   }
   const cx=v=>floor(v/CELL+X/2),cy=v=>floor(v/CELL),cz=v=>floor(v/CELL+Z/2),mid=(x,y,z)=>[(x+.5-X/2)*CELL,(y+.5)*CELL,(z+.5-Z/2)*CELL]
-  const cells=grid.cells,XZ=X*Z,peek=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<X&&y<Y&&z<Z?cells[x+X*(z+Z*y)]:0
+  let cells=grid.cells;const XZ=X*Z,peek=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<X&&y<Y&&z<Z?cells[x+X*(z+Z*y)]:0
   const solid=p=>peek(cx(p[0]),cy(p[1]),cz(p[2]))
   const speech=makeSpeech({s,say,solid,pals,chip,free,REACH,water:()=>sea,pace:x=>clock?clock.place(x):clockAt(s.wells,x,s.time)})
   const touch=i=>s.dirty.add(i)
@@ -202,8 +203,8 @@ export function arena({looks=false,endless=null,pours=false,beamContest=pours,br
     const i=grid.at(x,y,z);if(occupied(i))return kick(0,3,0);grid.cells[i]=L.id[n];if(L.home[n]!==i)home.set(i,L.home[n]);touch(i);drop(n);return true
   }
   // After a cut, follow the blocks around it. A piece that no longer reaches the ground comes down, lowest first.
-  const six=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],leans=[],due=new Uint8Array(grid.cells.length) // blocks already told to fall
-  const flood=new Int32Array(grid.cells.length),plain_=[0,1,2,3,4,5],upFirst=[2,0,1,4,5,3]
+  const six=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],leans=[];let due=new Uint8Array(grid.cells.length) // blocks already told to fall
+  let flood=new Int32Array(grid.cells.length);const plain_=[0,1,2,3,4,5],upFirst=[2,0,1,4,5,3]
   // Follow every block joined to this one. Returns how many; `flood` holds them in the order found.
   function follow(start,marks,mark,base,floor_,order){
     let n=1;flood[0]=start;marks[start]=mark
@@ -234,7 +235,7 @@ export function arena({looks=false,endless=null,pours=false,beamContest=pours,br
   }
   // Every tower answers for its own cuts, at the height where its foot is thinnest.
   // Towers share a quay, so each is followed upward from its cut and never through the street.
-  const tower=new Uint32Array(grid.cells.length);let walk=0
+  let tower=new Uint32Array(grid.cells.length),walk=0
   function weigh(Q,give){
     const sides=[[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]],cuts=[];let low=Y
     const beside=(c,marks,mark)=>{for(const w of six){const x=c[0]+w[0],y=c[1]+w[1],z=c[2]+w[2];if(peek(x,y,z)&&marks[grid.at(x,y,z)]===mark)return true}return false}
@@ -714,6 +715,11 @@ export function arena({looks=false,endless=null,pours=false,beamContest=pours,br
   const pour=pours&&whole?makePour({round:i=>roundOf(s,climb&&climb.worlds,i),last,s,say,foe,run,shock,mild:i=>mild(s,i),step:STEP,dice:dice(seed^0x6c1b),hands:()=>hands}):null
   const table=arms?chooser({s,arms,r:dice(seed^0x7c3d),solid,price,full:FULL,wits:drops?.wits,stand,fling:FLING,near:(x,far)=>standsBy(stand,grid,x,placeOf,far)}):null
   const will=force?makeForce({s,price,FULL,CELL,X,Y,Z,grid,home,L,solid,mid,free,say,velocity,brace:()=>laws.brace(0),pals,foe,arms}):null
+  const wasm=blood===false?null:makeBlood({option:blood,s,L,grid,origin,home,brokeAt,leans,r,X,Y,Z,CELL,ROOM,duel,gentle,whole,sea,star,clock,fri,foe,target,pane,materialOf,chip,say,touch,drop,free,mid,topple,
+    getEpoch:()=>epoch,setEpoch:v=>{epoch=v},getWalk:()=>walk,setWalk:v=>{walk=v},getBreakSeq:()=>breakSeq,setBreakSeq:v=>{breakSeq=v},
+    getArrays:()=>({lx:L.x,lv:L.v,lhome:L.home,lage:L.age,lid:L.id,lmode:L.mode,lby:L.by,cells:grid.cells,seen,tower,flood,due}),
+    bindViews:v=>{L.x=v.lx;L.v=v.lv;L.home=v.lhome;L.age=v.lage;L.id=v.lid;L.mode=v.lmode;L.by=v.lby;grid.cells=cells=plain.cells=v.cells;seen=v.seen;tower=v.tower;flood=v.flood;due=v.due},
+      stoneG:()=>medium?medium.stoneG:9.8*1.7,occupied:district?Object.assign((crew,i)=>coversBody(grid,crew,i),{reach:wide}):null})
   function fly(f,o,u,dt){
     if(clock)dt=clock.body(f,dt)
     if(f.pause>0){f.pause=max(0,f.pause-STEP);dt*=.05} // in a crowd a big hit slows only the clocks of the two who met
@@ -898,6 +904,7 @@ export function arena({looks=false,endless=null,pours=false,beamContest=pours,br
       if(best>=0)f.target=best;else if(f.target>=0&&s.f[f.target].side===f.side)f.target=-1}
   }
   function step(inputs){
+    wasm?.betweenSteps()
     s.events=[];s.rayHits?.clear();s.tick++
     const goal=s.hold>0?.05:s.phase==='slow'?(s.time-s.phaseAt>.1&&wake?.drops()?1:.22):s.linger>0?SLOWLY:1;if(s.linger>0)s.linger-=STEP;s.pace+=(goal-s.pace)*(goal<s.pace?.5:rise&&s.phase==='fight'&&!(s.linger>0)?.4:.16);s.hold=max(0,s.hold-STEP)
     const dt=STEP*s.pace;s.time+=dt
@@ -953,11 +960,15 @@ export function arena({looks=false,endless=null,pours=false,beamContest=pours,br
     lights(dt)
     for(const q of s.shocks)ringOut(q);s.shocks=s.shocks.filter(q=>s.time-q.born<1.4)
     if(s.aloft&&s.aloft.reach>BOUND)s.aloft.reach=max(BOUND,s.aloft.reach-NEARER*dt)
-    if(s.tick%4===0&&s.phase!=='mend')hang();if(s.phase!=='mend'){release();grip?.step(dt);tip(dt)}
-    drift(dt);chips(dt);rounds();rise?.step(dt,more||s.holds.length?along_:null);clock?.late();verge(s);greatest(s);return s
+    if(s.tick%4===0&&s.phase!=='mend')(wasm?.hang(hang)??hang());if(s.phase!=='mend'){release();grip?.step(dt);tip(dt)}
+    wasm?.drift(dt,drift)??drift(dt);chips(dt);rounds();rise?.step(dt,more||s.holds.length?along_:null);clock?.late();verge(s);greatest(s);return s
   }
   const sum=g=>{let n=0;for(let i=0;i<g.length;i++)if(g[i])n++;return n}
   const mix=(h,v)=>Math.imul(h^(v|0),16777619)>>>0,cityPrint=()=>{let h=2166136261;for(let i=0;i<grid.cells.length;i++)if(grid.cells[i])h=mix(mix(h,i),grid.cells[i]);return h}
+  // Blood may rebind the stone views after the initial inventory. Hold each
+  // live view directly so the writer can refill the guest's own arrays.
+  // Flood, tower and seen are scratch space, and so are their stamps: they stay in this
+  // window. A stamp that went back in time would meet its own old marks (`dice.test.mjs`).
   return  keep_({s,step,shell,get hands(){return hands}, // what each one asked for on this step
     // A field pilot can take the arena's normal hold and press while its hands are on a clash.
     // Do not call the rest of the arena AI here. It would choose a second target or roll a second attack.
@@ -968,10 +979,12 @@ export function arena({looks=false,endless=null,pours=false,beamContest=pours,br
     blocks:()=>sum(grid.cells)+L.n+(sea?.sunk()??0)+s.slabs.reduce((n,q)=>n+q.blocks.length,0),spot,city:cityPrint,cell:mid,origin,
     print(){let h=speech.print(mix,cityPrint());for(const f of s.f)for(const v of [...f.x,...f.p,f.charge])h=mix(h,Math.round(v*1e3));for(let n=0;n<L.n*3;n++)h=mix(h,Math.round(L.x[n]*1e3));if(cov)h=cov.print(mix,h);if(rise)h=rise.print(mix,h);if(sea)h=sea.print(mix,h);if(wake)h=wake.print(mix,h);if(will)h=will.print(mix,h);if(fri?.print)h=fri.print(mix,h);if(star)h=star.print(mix,h);if(ours)h=ours.print(mix,h);if(more)h=more.print(mix,h);if(clock)h=clock.print(mix,h);if(sizes)h=sizes.print(mix,h);if(line_)h=line_.print(mix,h);return arms?arms.print(mix,h):h},
     drop(){speech.clear();for(const h of [...s.holds])letGo(h,'open');kin?.clear();fri?.clear();wake?.clear();sea?.clear()},arms:()=>arms,own:i=>more?.look(i)??(ours?ours.look(i):null),more:()=>more,clock:()=>clock,sizes:()=>sizes,covers:()=>cov,climb:()=>rise,get takes(){return [...(rise?.takes??[]),...(pour?['beam','windup']:[])]},sea:()=>sea,wake:()=>wake,within:i=>stand.length&&s.f[i]&&!s.f[i].hold?standsBy(stand,grid,s.f[i].x,placeOf):null,why:i=>table?table.why(i):null,knows:i=>table?table.knows(i):[],look:()=>kin?kin.look():[],feel:()=>chi?chi.look():null,might:()=>pow?pow.look():null,force:()=>will?will.look():null,together:()=>fri?fri.look():null,deed:(i,j,worth)=>fri?.deed(s.f[i],s.f[j],worth),leave:(i,j)=>fri?.leave(s.f[i],s.f[j])??false,tug:(i,j)=>fri?.pull(s.f[i],s.f[j])??0, // every hand opens: call it before moving a body by hand
-    ground(q){speech.clear();for(const h of [...s.holds])letGo(h,'open');kin?.clear();fri?.clear();wake?.clear();sea?.clear();sea?.empty?.();cells.set(q);origin.set(q);home.clear();brokeAt.clear();due.fill(0);leans.length=0;L.n=0;for(const k of ['falling','slabs','cracks','shocks','beams','wells'])s[k]=[];s.dirty.clear();s.lift=false;s.phase='fight';s.hold=0;past.length=0;rise?.ground?.()}, // the same place with another town on it (../posts/town.mjs)
+    ground(q){speech.clear();for(const h of [...s.holds])letGo(h,'open');kin?.clear();fri?.clear();wake?.clear();sea?.clear();sea?.empty?.();cells.set(q);origin.set(q);wasm?.onGround(origin);home.clear();brokeAt.clear();due.fill(0);leans.length=0;L.n=0;for(const k of ['falling','slabs','cracks','shocks','beams','wells'])s[k]=[];s.dirty.clear();s.lift=false;s.phase='fight';s.hold=0;past.length=0;rise?.ground?.()}, // the same place with another town on it (../posts/town.mjs)
     forget(){past.length=0;chi?.forget();table?.forget();for(const m of plan){m.next=s.time+.3;m.guardUntil=0;m.turn=0;m.fill=0;m.busy=null;m.carry=null}}, // after a change of place, nobody aims at where the other one was
     throw(i,v){const f=s.f[i];f.p=body({mass:f.mass,v}).p;f.v=[...v];f.down=1.2},
     tallest(){for(let y=Y-1;y>=0;y--)for(let k=0;k<X*Z;k++)if(grid.cells[k+X*Z*y])return y;return 0},
     pull:(x,y,z)=>free(x,y,z,[0,1,0]),
-    fell(y){for(let q=y;q<y+2;q++)for(let z=0;z<Z;z++)for(let x=0;x<X;x++)if(grid.get(x,q,z))free(x,q,z,[(r()-.5)*30,2,(r()-.5)*30])}},()=>({set:[seed,minds,kind,fighters,grabs,dives,force,whole,strong,gentle,drops,covers,things,climb,seas,wakes,drive,hands,breakSeq],held:[who,N,duel,handy,burst,grid,r,stand,origin,look,plain,home,brokeAt,L,s,full,cells,XZ,six,leans,due,plain_,upFirst,lifts,kin,chi,pow,fri,arms,rise,cov,sea,wake,table,will,star,grip,past,plan]}),v_=>{[seed,minds,kind,fighters,grabs,dives,force,whole,strong,gentle,drops,covers,things,climb,seas,wakes,drive,hands,breakSeq]=v_})
+    blood:()=>wasm?.info()??null,
+    bloodGrow:(kind,minCap)=>wasm?.grow(kind,minCap)??false,
+    fell(y){for(let q=y;q<y+2;q++)for(let z=0;z<Z;z++)for(let x=0;x<X;x++)if(grid.get(x,q,z))free(x,q,z,[(r()-.5)*30,2,(r()-.5)*30])}},()=>({set:[seed,minds,kind,fighters,grabs,dives,force,whole,strong,gentle,drops,covers,things,climb,seas,wakes,drive,hands,breakSeq],held:[who,N,duel,handy,burst,grid,r,stand,origin,look,plain,home,brokeAt,L,s,full,cells,XZ,six,leans,due,plain_,upFirst,lifts,kin,chi,pow,fri,arms,rise,cov,sea,wake,table,will,star,grip,past,plan,L.x,L.v,L.id,L.home,L.age,L.mode,L.by]}),v_=>{[seed,minds,kind,fighters,grabs,dives,force,whole,strong,gentle,drops,covers,things,climb,seas,wakes,drive,hands,breakSeq]=v_})
 }

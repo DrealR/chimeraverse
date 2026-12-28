@@ -14,6 +14,7 @@ import {growPass} from './air/pass.mjs'
 import {whole} from './little.mjs'
 import {look} from './view.mjs'
 import {worlds,heart} from './voyage.mjs'
+import {sameLight,waitingLight,underGlass} from './join-field/light.mjs'
 const {min,max,exp,log,hypot}=Math
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],step3=(a,b,x)=>{const t=min(1,max(0,(x-a)/(b-a)));return t*t*(3-2*t)},clock=()=>performance.now()
 export const NEAR=[260,1400] // metres from the city's middle: inside, the camera meters by its own lines through the streets, and outside by the sky alone
@@ -28,7 +29,7 @@ const of=(grid,world)=>{let c=cities.get(grid);if(!c){const w=worlds[world],sun=
 const wake=c=>{for(const f of c.wait.splice(0))f()}
 const bar=()=>{barred=true;try{thread?.terminate()}catch{}thread=null;for(const c of asked.values()){c.out=false;wake(c)}asked.clear()} // this page may not start a thread, or it died: everything is worked out here instead
 function send(c){
-  if(c.out||c.sent||c.day||barred)return;if(typeof Worker==='undefined'){barred=true;return}
+  if(c.out||c.sent||c.day||barred||underGlass(c.grid))return;if(typeof Worker==='undefined'){barred=true;return}
   try{
     if(!thread){thread=new Worker(new URL('./dawn.mjs',import.meta.url),{type:'module'});thread.onerror=bar;thread.onmessage=({data:m})=>{const c=asked.get(m.id);if(!c)return;c.sent=m.day;c.shade=m.shade??c.shade;c.idle=false;if(m.done){c.done=true;c.out=false;asked.delete(m.id)}wake(c)}}
     const {X,Y,Z,cells}=c.grid,id=++count;thread.postMessage({id,X,Y,Z,cells,district:!!c.grid.district,cell:c.grid.cell,sky:c.sky,sun:c.sun,look:{...look},rounds:ROUNDS,disc:DISC});asked.set(id,c);c.out=true
@@ -74,7 +75,9 @@ export function* growOutdoors(gl,{phone=false,busy=()=>false}={}){
     step,get ready(){return near()},get airy(){return !!pass&&near()}, // airy: the space between things can be drawn
     // Everything that has to be known before the first wall is drawn. Gives the camera's gain.
     begin({grid,world,show,apart,eye,f,r,fov,aspect,folk,cut,time,sky,from=null,viewer=0}){
-      c=show?of(grid,world):null;if(c&&!take(c,step))c=null
+      c=show?of(grid,world):null
+      if(c&&!c.day&&!c.sent&&!c.out){send(c);if(underGlass(grid)||barred&&waitingLight(c,ROUNDS,DISC))c=null}
+      if(c&&!(c.sent&&sameLight(grid)?c.day:take(c,step)))c=null
       const at=from??c?.home;if(c&&at.some((v,k)=>v!==c.sun[k])){c.sun=[...at];c.sky=skyFor(c.w,c.sun,3);c.day.aim(c.sky);c.idle=false} // the same city at another hour, for a still
       const s=skyOf({...sky,ground:sky.ground.map(v=>max(0,v))}),wild=min(.8,expose({mid:.15*bright(s.toward)+.55*bright(s.away)+.3*bright(s.zenith)+.04,high:bright(s.toward),folk:[]}))
       if(!c||apart){open.aim(s.up?s:{...s,up:s.sunColor.some(v=>v>0)});open.work(1e4);plain.refresh()}
@@ -82,6 +85,7 @@ export function* growOutdoors(gl,{phone=false,busy=()=>false}={}){
       work(c,slice);const day=c.day,people=apart?[]:folk.slice(0,8),far=hypot(...eye.map((v,k)=>v-(k===1?60:0))),away=step3(...NEAR,far)
       if(cardOf!==day){card?.drop();card=makeCard(gl,day);cardOf=day}
       day.bodies(people.map(x=>{const k=x.size??1;return {a:[x[0],x[1]-1.6*k,x[2]],b:[x[0],x[1]+1.2*k,x[2]],r:.62*k}}));people.slice(0,3).forEach((x,i)=>day.stand(i,x));card.refresh()
+      if(apart&&!f&&away===1)return gain=wild // A sky-only daylight pass has no camera direction to remember.
       const e=eyeOf(c,viewer),new_=viewer?moved(e,eye,f,time):cut,past=e.last===null?0:min(.25,max(0,time-e.last));e.last=time;e.at=[...eye];e.f=[...f];e.wait=(e.wait??0)+past
       if(away<1&&(new_||!e.cam.gain||e.turn++%3===0)){e.cam.look({eye,f,r,fov:min(2.9,max(.06,fov)),wide:min(9.9,max(.11,aspect)),folk:people,cut:new_},new_?0:e.wait);e.wait=0}
       return gain=away<1?exp(log(e.cam.gain)*(1-away)+log(wild)*away):wild

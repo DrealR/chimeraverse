@@ -1,5 +1,6 @@
 // Keep the original Breakwater controller. It asks for ordinary arena input.
 // No hit, steering impulse or beam is awarded by the model or the stage.
+import {remember} from '../../join-field/hands.mjs'
 import {navigator} from './outlet.mjs'
 import {captain,choices} from './captains.mjs'
 import {fitShifter,shiftControl} from './city-shifter.mjs'
@@ -44,7 +45,7 @@ export function drivers(people,stats,{STEP,FULL,BOOST,CRUISE}){
    stats[i].morph=body.morph
    return body
  })
- return (s,i,foe,input)=>{
+ return remember((s,i,foe,input)=>{
     const body=carriers[i],f=s.f[i],h=people[i].chassis
     if(!h||f.out||!foe||foe.out)return input
     const v=vec(f.v),p=vec(f.x),target=vec(foe.x),delta=V(target.x-p.x,target.y-p.y,target.z-p.z)
@@ -93,5 +94,5 @@ export function drivers(people,stats,{STEP,FULL,BOOST,CRUISE}){
       gather:input.gather||f.charge<16e6&&!lock&&!input.stroke}
     return lift?{...result,liftout:true,choice:lift.into?'breach':'route',stroke:null,
       grab:false,guard:false,power:null,pull:false,push:false,gather:!lift.into}:result
- }
+ },bypass)
 }

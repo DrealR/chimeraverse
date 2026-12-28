@@ -1,4 +1,6 @@
-import {drawSquare} from './models.mjs'
+import {lights} from './fireflies.mjs'
+import {sphereSet,outlying} from './firmament.mjs'
+import {drawSquare,showGift} from './models.mjs'
 import {drawStand} from './sentinel.mjs'
 import {worlds} from '../voyage.mjs'
 import {homeSide,COUNT,bearing} from './sky.mjs'
@@ -46,7 +48,7 @@ export function makeStage({phone=false,calm=false}={}){
   const initializedGrids=new WeakSet()
   const brokenList=[null,null,null,null]
   const archPt=[0,0,0],archAhead=[0,0,0],archTail=[0,0,0],tmpA=[0,0,0],tmpB=[0,0,0]
-  let farDraw=null,farSeed=-1
+  let farDraw=null,farSeed=-1,farWorld=null
   // Reusable proxy array for games/far.mjs (zero per-frame allocation for posed Chimeras!)
   const farProxies=Array.from({length:COUNT},(_,i)=>({
     i,
@@ -65,27 +67,27 @@ export function makeStage({phone=false,calm=false}={}){
     hideFolk()
   }
 
-  function hear(events,simTime=0){
+  function hear(events,simTime=0,s){
     if(!events?.length)return
     while(brightAt.length&&simTime-brightAt[0]>1.0)brightAt.shift()
     const maxBursts=phone?14:28
     for(let i=0;i<events.length;i++){
       const e=events[i]
       if(e.type==='beam'&&e.from&&e.toPos){
-        const hue=e.by>=0?SIDE_HUE[homeSide(e.by)]:IVORY
+        const hue=e.by>=0?SIDE_HUE[s?.fighters[e.by]?.side??homeSide(e.by)]:IVORY
         beams.push({from:e.from,toPos:e.toPos,hue,age:0,life:0.32,width:e.zone==='space'?0.85:0.34})
         if(beams.length>20)beams.shift()
       }else if(e.type==='ship-hit'&&e.from&&e.toPos){
-        const hue=e.by>=0?SIDE_HUE[homeSide(e.by)]:CRADLE_HUE
+        const hue=e.by>=0?SIDE_HUE[s?.fighters[e.by]?.side??homeSide(e.by)]:CRADLE_HUE
         beams.push({from:e.from,toPos:e.toPos,hue,age:0,life:0.36,width:0.95})
         if(beams.length>20)beams.shift()
       }
       if(!e.at)continue
       let R=0,life=0.35,hue=IVORY,heavy=false
-      if(e.type==='hit'){R=sparkReach(e.energy??3.8e6);life=0.28;hue=e.by>=0?SIDE_HUE[homeSide(e.by)]:IVORY;heavy=true}
+      if(e.type==='hit'){R=sparkReach(e.energy??3.8e6);life=0.28;hue=e.by>=0?SIDE_HUE[s?.fighters[e.by]?.side??homeSide(e.by)]:IVORY;heavy=true}
       else if(e.type==='arrow-hit'){R=2.2;life=.23;hue=[.58,1,.27]}
       else if(e.type==='arrow-miss'){R=.54;life=.16;hue=[.58,.76,.22]}
-      else if(e.type==='beam'){R=sparkReach(e.energy??3.5e6)*1.15;life=0.34;hue=e.by>=0?SIDE_HUE[homeSide(e.by)]:IVORY;heavy=true}
+      else if(e.type==='beam'){R=sparkReach(e.energy??3.5e6)*1.15;life=0.34;hue=e.by>=0?SIDE_HUE[s?.fighters[e.by]?.side??homeSide(e.by)]:IVORY;heavy=true}
       else if(e.type==='ship-hit'){R=max(5.5,sparkReach(e.energy??3.5e6)*1.6);life=0.42;hue=CRADLE_HUE;heavy=true}
       else if(e.type==='ship-destroyed'){R=max(11.0,sparkReach(e.energy??1.2e7)*1.4);life=0.75;hue=WARN;heavy=true}
       else if(e.type==='mid-air-clash'){R=max(8.5,sparkReach(e.energy??8e6)*1.3);life=0.55;hue=IVORY;heavy=true}
@@ -105,10 +107,11 @@ export function makeStage({phone=false,calm=false}={}){
     }
   }
 
-  function ensureFar(seed){
-    if(!farDraw||farSeed!==seed){
+  function ensureFar(seed,s){
+    if(!farDraw||farSeed!==seed||s!==farWorld){
+      farWorld=s
       farSeed=seed
-      farDraw=makeFar({seed,many:COUNT,hue:i=>SIDE_HUE[homeSide(i)]})
+      farDraw=makeFar({seed,many:COUNT,hue:i=>SIDE_HUE[s.fighters[i]?.side??homeSide(i)]})
     }
   }
 
@@ -241,6 +244,23 @@ export function makeStage({phone=false,calm=false}={}){
       }
       ink.bead(lamp,.58+.38*strength,CRADLE_HUE,.68+strength)
       ink.curve(u=>[x+cos(u*2*PI)*1.5,y-.62,z+sin(u*2*PI)*1.5],20,.088,tint,.92)
+      // The old color and the new color share one lantern. The open
+      // arches are separate while there's a choice. They wind around the
+      // passenger only once they accept, and disappear at the dock.
+      const call=d.welcome?.calls[r.side]
+      if(call&&dist3(point,eye)<105){
+        const from=SIDE_HUE[homeSide(call.i)],travel=!!call.yes
+        const light=travel?.88:.64, radius=travel?2.85:3.45
+        for(let j=0;j<2;j++){
+          const dye=j?tint:from,way=j?1:-1
+          const path=u=>{
+            const a=spin*way*.44+PI*j+u*PI*(travel?1.75:.79)
+            return [x+radius*cos(a),y+(travel?-1+4.9*u:.08+2.85*sin(u*PI)),z+radius*sin(a)]
+          }
+          ink.curve(path,phone?10:18,.079,dye,light)
+          ink.bead(path(travel?.98:Math.min(1,(s.time-call.at)/14)),.19,dye,1.16)
+        }
+      }
       if(hoist)view.shell([x,y+2.4,z],2.48,tint,.14)
       lamps.push({at:lamp,power:15+42*strength,color:tint})
     }
@@ -440,7 +460,7 @@ export function makeStage({phone=false,calm=false}={}){
     }
 
     if(!inSpace&&!overview&&farActive.length>0){
-      ensureFar(s.seed)
+      ensureFar(s.seed,s)
       farDraw(farActive,s.time,dt)
       attire.wear(show,farActive,s,ink,base,eyeLocal)
     }else{
@@ -506,13 +526,28 @@ export function makeStage({phone=false,calm=false}={}){
     }
   }
 
+  // The street renderer knows the home cities only. A landing has its
+  // own sun and grid, even when a small card reuses an existing sky slot.
+  // Let the voxel renderer own those frames, from meshing to the last pass.
   function draw(view,s,cam,dt){
+    const first=view.old??view,town=first.smooth
+    if(!town||!s.stats.day||cam.planetIndex<2)return paint(view,s,cam,dt)
+    // The street can still be holding pieces from its previous frame.
+    town.prepare?.({grid:null})
+    first.smooth=null
+    try{return paint(view,s,cam,dt)}
+    finally{first.smooth=town}
+  }
+
+  function paint(view,s,cam,dt){
     hideDragon()
     // Feed real planet-break states to planet.glsl.mjs so broken planets shatter into 22 glowing wedges!
-    brokenList[0]=brokenList[1]=brokenList[2]=brokenList[3]=null
+    const dome=sphereSet(view.gl,s,cam,worlds)
+    brokenList.length=dome.sky.length
+    brokenList.fill(null)
     for(let k=0;k<s.planets.length;k++){
       const p=s.planets[k]
-      if(p.worldIndex>=0&&p.worldIndex<4&&p.crack)brokenList[p.worldIndex]=p.crack
+      if(dome.slots[k]>=0&&p.crack)brokenList[dome.slots[k]]=p.crack
     }
     feedBroken(brokenList,by=>by>=0&&s.fighters[by]?SIDE_HUE[s.fighters[by].side]:[1.5,0.7,0.3])
 
@@ -527,6 +562,7 @@ export function makeStage({phone=false,calm=false}={}){
     const lamps=[]
     const base=cam.base??[0,0,0]
     const eyeLocal=sub(cam.eye,base)
+    if(dome.extra.length)outlying(view,ink,dome.extra,base)
     const viewerSide=s.seat>=0?s.fighters[s.seat].side:-1
 
     if(cam.overview){
@@ -549,6 +585,7 @@ export function makeStage({phone=false,calm=false}={}){
         if(p.broken)continue
         if(dist3(cam.eye,p.top)>2500)continue
         drawHeart(view,ink,p,base,s.time,lamps)
+        if(dist3(cam.eye,p.top)<260)showGift(ink,s,p,base,SIDE_HUE,calm,phone)
         drawCrystalGlints(ink,p,base,eyeLocal)
         // Shipyard pad beacon ring
         const yAt=sub([p.top[0]+p.yardAt[0],p.top[1]+p.yardAt[1],p.top[2]+p.yardAt[2]],base)
@@ -563,6 +600,7 @@ export function makeStage({phone=false,calm=false}={}){
 
     // Draw articulated Chimeras (via makeFar on planets, glowing flight silhouettes in space)
     drawLanes(view,ink,s,cam,base,eyeLocal,lamps)
+    lights(view,ink,s,cam,base,calm,phone,paints)
     drawSquare(view,ink,s,cam,base,lamps,calm,phone,paints)
     drawStand(view,ink,s,cam,base,lamps,calm,phone,SIDE_HUE)
     drawFighters(view,ink,s,cam,base,eyeLocal,viewerSide,dt)
@@ -588,21 +626,21 @@ export function makeStage({phone=false,calm=false}={}){
 
     away(view,show,show.on&&activePlanet?attire.sheet:null,()=>view.draw({
       inSpace:cam.inSpace,
-      worlds:s.stats.day?[worlds[0],worlds[1],s.planets[2].spec,worlds[3]]:worlds,
+      worlds:dome.sky,
       eye:cam.eye,
       base,
       f:cam.f,
       r:cam.r,
       fov:cam.fov,
       time:s.time,
-      city:cam.city,
+      city:dome.city,
       grid:activePlanet&&!activePlanet.broken?activePlanet.grid:null,
       lamps,
       calm,
       crisp:true,
       blur:0,
       inside:!cam.inSpace,
-    }),horizon(view.gl,activePlanet,phone))
+    }),horizon(view.gl,activePlanet,phone),dome.sky!==worlds)
   }
 
   return {hear,draw,reset,prepare}

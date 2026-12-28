@@ -1,0 +1,28 @@
+// How much light a power still needs. Whole units of light: what it takes is
+// rounded up and what you hold is rounded down, so the number never promises too much.
+#[total]
+pub fn missing(takes: u8, holds: u8) -> u8
+    ensures enough { takes ≤ holds → result ≡ 0 }
+    ensures short { holds < takes → result + holds ≡ takes }
+{
+    if takes < holds { 0 } else { takes - holds }
+}
+
+// Which line may stand on the screen. line: 0 the show talks, 1 the answer to
+// your own press, 2 a great moment. held: the kind that stands there now, plus 4
+// while it is fresh. Only the show waits, and only for a fresh answer.
+#[total]
+pub fn speaks(line: u8, held: u8) -> u8
+    ensures stranger { 3 < line → result ≡ 0 }
+    ensures waits { line ≡ 0 → held ≡ 5 → result ≡ 0 }
+    ensures asked { line < 2 → held ≡ 7 → result ≡ 0 }
+    ensures show { line ≡ 0 → held ≠ 5 → held ≠ 7 → result ≡ 1 }
+    ensures yours { line ≡ 1 → held ≠ 7 → result ≡ 1 }
+    ensures great { 1 < line → line < 4 → result ≡ 1 }
+{
+    if line > 3 { 0 } else {
+        if line < 2 && held == 7 { 0 } else {
+            if line == 0 && held == 5 { 0 } else { 1 }
+        }
+    }
+}

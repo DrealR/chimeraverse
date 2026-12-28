@@ -45,9 +45,15 @@ export function makeWhole({told,hidden}){
   const at=(o,h,[how,a,b])=>{if(how==='h')return h?.[a]?.held[b];if(how==='s')return h?.[a]?.set[b];if(how==='p')return !(o instanceof Map)&&!(o instanceof Set)&&Object.hasOwn(o,a)?o[a]:undefined;if(how==='v')return o instanceof Map?o.get(a):undefined;if(how==='k')return o instanceof Map?[...o.keys()][a]:undefined;if(how==='i')return o instanceof Map?[...o.values()][a]:undefined;if(how==='e')return o instanceof Set?[...o][a]:undefined}
   const place=(w,p)=>`${w}/${p[0]}${p[1]}${p.length>2?','+p[2]:''}`
   // The names of the beginning. Taken once, before the first step.
-  function births(roots){
+  function births(roots,pieces=false){
     const by=new Map,names=new Map,todo=[];const see=(v,w)=>{if(thing(v)&&!names.has(v)){names.set(v,w);by.set(w,v);todo.push(v)}};roots.forEach((r,i)=>see(r,'#'+i))
-    for(let n=0;n<todo.length;n++){const o=todo[n],w=names.get(o);around(o,told(o),(v,p)=>{if(thing(v))see(v,place(w,p))})}
+    let n=0
+    function more(limit=Infinity){
+      for(const end=n+limit;n<todo.length&&n<end;n++){const o=todo[n],w=names.get(o);around(o,told(o),(v,p)=>{if(thing(v))see(v,place(w,p))})}
+      return n<todo.length
+    }
+    if(pieces)return {by,names,more}
+    more()
     return {by,names}
   }
   const print=(h,v)=>{if(typeof v==='number'){f64[0]=v===v?v:NaN;return Math.imul(Math.imul(h^u32[0],16777619)^u32[1],16777619)}const t=v===undefined?'u':String(v);for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619);return Math.imul(h^(typeof v==='string'?7:9),16777619)}

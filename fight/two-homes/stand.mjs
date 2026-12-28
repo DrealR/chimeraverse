@@ -1,15 +1,17 @@
+import {homeAt,MAX_CREW} from './accord.mjs'
 // Ra · what one hand may give, how the hands agree, and what comes back.
 // Stone and metal are a loan from the yard. Light goes where the load went.
 import {stand_share} from './watch-share.mjs'
 
 export const MJ=1e6,END=576,REACH=15
+const CAP_MJ=180
 const {min,max,hypot,cbrt,sqrt,floor,round,abs}=Math
 const close=(a,b)=>abs(a-b)<1e-5
 const quantity=x=>Number.isFinite(x)&&x>=0
 export const posts=['Eyes','Feet','Left hand','Right hand']
 
 export function body(mj){
- if(!quantity(mj)||mj>180)throw RangeError('Fifteen shares at most')
+ if(!quantity(mj)||mj>CAP_MJ)throw RangeError('At most 180 MJ')
  const scale=cbrt(mj/6)
  return {height:12*scale,kg:18*mj,frame:scale*scale,
    stride:1.3*sqrt(scale),jump:scale?3/scale:0}
@@ -37,7 +39,7 @@ function ready(s,g,f,it){
 export function share(s,g,f,it){
  let mask=ready(s,g,f,it)
  if(!mask)return 0
- const rem=12-(station(g,f.i)?.mj||0),stock=s.planets[g.side].stockpile
+ const rem=min(12-(station(g,f.i)?.mj||0),CAP_MJ-g.inJ/MJ),stock=s.planets[g.side].stockpile
  const metal=floor(stock.metalKg/12),stone=floor(stock.stoneKg/6)
  if(rem>0&&metal>0&&stone>0)mask|=64
  if(!quantity(f.charge))return 0
@@ -113,12 +115,13 @@ export function settle(s,g,back,emit){
 
 export function validStand(s,g,side){
  if(!g||g.side!==side||!Number.isSafeInteger(g.day)||g.day<1||g.day>s.stats.day.number||
-   ![1,-1].includes(g.heading)||typeof g.done!=='boolean'||!Array.isArray(g.by)||g.by.length>15)return false
- if(![g.emberIn,g.emberJ,g.inJ,g.charge,g.stoneKg,g.metalKg,g.blockedJ,g.lostJ,g.dent,g.outJ,g.spentJ,g.backJ].every(quantity)||g.emberIn>48*MJ)return false
+   ![1,-1].includes(g.heading)||typeof g.done!=='boolean'||!Array.isArray(g.by)||g.by.length>MAX_CREW)return false
+ if(![g.emberIn,g.emberJ,g.inJ,g.charge,g.stoneKg,g.metalKg,g.blockedJ,g.lostJ,g.dent,g.outJ,g.spentJ,g.backJ].every(quantity)||g.emberIn>48*MJ||g.inJ>CAP_MJ*MJ)return false
  const seen=new Set()
  let mj=0,paid=0
  for(const b of g.by){
-   if(!b||!Number.isSafeInteger(b.i)||seen.has(b.i)||s.fighters[b.i]?.side!==side||
+   if(!b||!Number.isSafeInteger(b.i)||seen.has(b.i)||!s.fighters[b.i]||
+     (s.stats.day.welcome?homeAt(s,b.i,b.at):s.fighters[b.i].side)!==side||
      b.role!==posts[seen.size%4]||![1,-1].includes(b.aim)||!Number.isInteger(b.mj)||b.mj<1||b.mj>12||
      !quantity(b.at)||b.at>s.time||b.at<(g.day-1)*600+480||b.at>=(g.day-1)*600+END||
      !quantity(b.backJ)||b.backJ>b.mj*MJ)return false

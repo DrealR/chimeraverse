@@ -1,3 +1,4 @@
+import {emblems} from '../books/emblems.mjs'
 // Fitted Breakwater armor on the game's original articulated mount points.
 // The three pictures reuse a single set of transforms. No combat inputs,
 // targeting, timekeeping or damage are decided here.
@@ -49,6 +50,7 @@ export function dress(h,a,time,lod=1,dense=false){
  const r=a.rig
  if(!dense)drawPilot(h,a,time,{lod,mid:true})
  if(!a.alive)return
+ if(a.legend)emblems(h,a,time,lod)
  const p=a.suit??suits[a.kind]
  for(const b of r.beams){
    if(!b.lit)continue

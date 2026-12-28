@@ -1,5 +1,6 @@
 // Breakwater drivers use the same throttle, fold time and turning circle as
 // on the boulevard. Read the nearest five exits when a collision persists.
+import {keep} from '../../kept.mjs'
 import {sight} from './read-draw.mjs'
 const axes=[[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]]
 const dist=(p,q)=>Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2])
@@ -28,7 +29,7 @@ export function outlet(g,p,q){
 export function navigator(dt){
  let held=0,previous=-2,lift=null,start=-1,check=0
  const end=()=>{held=0;lift=null;check=0;return null}
- return function leave(s,f,o){
+ function leave(s,f,o){
    const t=s.tick,g=s.grid
    if(previous!==t-1)end()
    previous=t
@@ -52,4 +53,5 @@ export function navigator(dt){
    }
    return lift
  }
+ return keep(leave,()=>({set:[held,previous,lift,start,check],held:[]}),v=>{[held,previous,lift,start,check]=v})
 }

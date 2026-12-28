@@ -1,3 +1,4 @@
+import {keep} from '../kept.mjs'
 // A small mind of rules for each of the thirty. It sees what anybody could see from where it floats, it takes a breath to notice,
 // and it answers with the same presses a hand on a pad gives. No model, no wish to know what the others will press next.
 //
@@ -7,7 +8,7 @@ import {NEED} from './grow.mjs'
 import {lots} from './dice.mjs'
 const {hypot,min,max,PI,cos,sin}=Math
 export const cuts=[[[0,0,0],[1,0,.1]],[[1,0,0],[0,0,.12]],[[0,0,0],[0,1,.1]],[[0,1,0],[0,0,.09]]]
-const heavy=[[0,1.4,0],[0,0,.11]]
+export const heavy=[[0,1.4,0],[0,0,.11]]
 const none=()=>({move:[0,0,0],boost:false,stroke:null,guard:false,power:null})
 const to=(a,b)=>[b[0]-a[0],b[1]-a[1],b[2]-a[2]],unit=d=>{const l=hypot(...d);return l>1e-6?d.map(v=>v/l):[0,0,1]}
 export const BEHIND=.25 // how often somebody notices what comes from behind them, beside what comes from in front
@@ -21,7 +22,7 @@ export const PLAIN=Object.freeze({cut:.22,hold:.2,beam:.2}) // how often somebod
 export const SPARE=6e6 // J somebody keeps back before they spend a light they are not good at
 
 // The fast stones of this step, over 90 m/s and in nobody's hand: looked for once, and not once for every mind.
-export function swiftOf(s){let at=-1,list=[];return ()=>{if(at===s.tick)return list;at=s.tick;list=[];const L=s.loose;for(let n=0,j=0;n<L.n;n++,j+=3){if(L.mode[n]!==0)continue;const x=L.v[j],y=L.v[j+1],z=L.v[j+2];if(x*x+y*y+z*z>8099&&hypot(x,y,z)>90)list.push(n)}return list}}
+export function swiftOf(s){let at=-1,list=[];return keep(()=>{if(at===s.tick)return list;at=s.tick;list=[];const L=s.loose;for(let n=0,j=0;n<L.n;n++,j+=3){if(L.mode[n]!==0)continue;const x=L.v[j],y=L.v[j+1],z=L.v[j+2];if(x*x+y*y+z*z>8099&&hypot(x,y,z)>90)list.push(n)}return list},()=>({set:[at,list],held:[]}),v=>{[at,list]=v})}
 export function mind(i,{s,grow,bond,left,temper,seed,ring,roofAt,swift=swiftOf(s)}){
   const lot=lots(seed^Math.imul(i+1,0x9e3779b1)),me=s.f[i],care=temper.care
   let at=lot.next()*.4,plan={kind:'circle'},aim=-1,look=0,guard=0,side=lot.yes(.5)?1:-1,turn=0,high=10+lot.next()*30,cut=0,off=0,pushed=0,pulled=0,busy=0,wanted=0,back=0,was=[...me.x],still=0,burst=0,tries=0,out=[0,1,0]
@@ -135,7 +136,7 @@ export function mind(i,{s,grow,bond,left,temper,seed,ring,roofAt,swift=swiftOf(s
   // Everything somebody does, they do on the wing. Where a press has no way of its own, it goes on the way the body is going.
   const uses=u=>u.stroke||u.guard||u.power||u.grab||u.push||u.pull||u.gather||u.throw||u.act
   const going=u=>{if(!uses(u)||hypot(...u.move)>.3)return u;const v=hypot(...me.v),flat=hypot(me.face[0],me.face[2]);return {...u,move:v>4?me.v.map(x=>x/v):flat>.3?[me.face[2]*side,.1,-me.face[0]*side]:[side,.1,0]}}
-  return function press(){return going(free(think()))}
+  return keep(function press(){return going(free(think()))},()=>({set:[at,plan,aim,look,guard,side,turn,high,cut,off,pushed,pulled,busy,wanted,back,was,still,burst,tries,out],held:[lot.next]}),v=>{[at,plan,aim,look,guard,side,turn,high,cut,off,pushed,pulled,busy,wanted,back,was,still,burst,tries,out]=v})
   function think(){
     if(me.out||s.phase!=='fight')return none()
     const u={...none(),target:aim>=0&&!s.f[aim].out&&s.f[aim].side!==me.side?aim:undefined}

@@ -1,3 +1,8 @@
+import {goods,inHand} from './parcels.mjs'
+import {taskAt} from './finder.mjs'
+import {ports} from './ports.mjs'
+import {dispatch} from './atlas.mjs'
+import {signed,homeSide,evening,canReturn,cold} from './accord.mjs'
 import {forecast} from './watch.mjs'
 import {MJ,share,station} from './stand.mjs'
 import {where,progress} from './sky.mjs'
@@ -11,6 +16,7 @@ const {round,atan2,hypot,sin,cos,max,min,ceil}=Math
 export const mj=j=>Math.floor(j/1e5)/10
 const distance=(a,b)=>hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
 export const actions=Object.freeze({
+  venture:['Lift','Z','Z','KeyZ'], hurl:['Throw','2','2','Digit2'],
   raise:['Raise','U','L1 + ↓','KeyU'],
   gather:['Gather','G','L2','KeyG'], launch:['Launch','O','→','KeyO'], strike:['Strike','↑','□','ArrowUp'],
   beam:['Beam','1','R1','Digit1'], guard:['Guard','F','L1','KeyF'], rise:['Rise','Space','×','Space'],
@@ -41,11 +47,13 @@ const near=(all,test,metric)=>{
   }
   return {value:best,d}
 }
-export const loaded=(s,me)=>!!s.stats.day&&(me.carryingBody>=0||me.carry.stoneKg>0||me.carry.metalKg>0)
+export const loaded=(s,me)=>!!s.stats.day&&(!!inHand(goods(s),me.i)||me.carryingBody>=0||me.carry.stoneKg>0||me.carry.metalKg>0)
 export function quickActions(s,me,q){
-  if(me.state==='down'||me.state==='carried')return []
+  if(me.state==='down'||me.state==='carried')return q.hail?['fetch']:[]
   if(me.state==='aboard')return [q.act]
   const hands=loaded(s,me)
+  if(q.haul)return [...new Set([q.act,'venture',me.zone==='planet'&&'hurl','guard'].filter(Boolean))].slice(0,3)
+  if(q.party)return [...new Set([q.act,'venture',q.act==='gather'?'launch':'guard','rise'].filter(Boolean))].slice(0,3)
   const others=q.act==='strike'||q.act==='beam'||me.zone==='space'
     ?['guard',!hands&&me.charge>=BEAM_COST&&'beam',!hands&&'strike',me.zone==='space'&&canHurry(me)&&'boost','rise','fall']
     :['rise',q.act==='gather'?'launch':'gather','guard']
@@ -75,19 +83,33 @@ export function course(s,me,plan='fly'){
     launch:inShip?'Depart':docked?'Board':canFly?'Launch':'Fly out',...more})
   const mark=(at,h=3)=>worldPoint(world,at,h)
   if(me.state==='down'||me.state==='carried'){
-    const lift=s.stats.day?.arks[-2-me.carriedBy]
+    const lift=s.stats.day?.arks?.[-2-me.carriedBy]
     if(lift?.carryingBody===me.i){
+      const dock=s.planets[lift.side]
       const remaining=lift.zone==='space'?Math.abs(lift.u-lift.side)*s.arch.totalM:0
-      const tip=remaining>0?(remaining/1000).toFixed(1)+' km to '+home.name:
-        lift.planet!==lift.side?'Leaving '+s.planets[lift.planet].name+' for '+home.name+'.':
-        home.heartAlive?'The lantern is bringing you to the heart.':'Waiting for the heart to relight.'
+      const tip=remaining>0?(remaining/1000).toFixed(1)+' km to '+dock.name:
+        lift.planet!==lift.side?'Leaving '+s.planets[lift.planet].name+' for '+dock.name+'.':
+        dock.heartAlive?'The lantern is bringing you to the heart.':'Waiting for the heart to relight.'
       const u=progress({destPlanet:lift.side,planet:lift.planet,u:lift.u})
-      return show('Your lantern has you',null,tip,null,'',0,{progress:u})
+      return show(lift.side===me.side?'Your lantern has you':dock.name+' has you',null,tip,null,'',0,{progress:u})
     }
+    const rescue=dispatch(s,me),call=rescue?.state
+    if(call==='Coming'){
+      const lamp=s.stats.day.arks[me.side]
+      const distanceM=distance(lamp.worldPos,me.worldPos)
+      return show('Your lantern is coming',null,(distanceM>999?(distanceM/1000).toFixed(1)+' km':round(distanceM)+' m')+' away  ·  Watch a friend while you wait.')
+    }
+    if(call==='Sent')return show('Signal received',null,rescue.tip)
+    if(call==='Call')return show('Down on '+world.name,'fetch','Call your own lantern here, or watch a friend.',null,'',0,{hail:true})
     const bearer=s.fighters[me.carriedBy]
     return show(bearer?bearer.name+' is carrying you':'You fell in '+(here?world.name:'the crossing'),null,
-      bearer?'Reach a heart or cradle to stand again.':'Watch a friend. A rescue can bring you back.')
+      bearer?'Reach a heart or cradle to stand again.':
+      s.fighters.some(o=>o.side===me.side&&(o.state==='up'||o.state==='aboard'))?
+        'Watch a friend. A rescue can bring you back.':
+        s.stats.day?.arks[me.side]?.built&&!home.broken?'Your crew is down. Watch for a rescue lantern.':'Your crew is down. Watch the crossing.')
   }
+  const task=taskAt(s,me,{show,mark,world,home,canFly,yard})
+  if(task)return task
   if(!home.heartAlive&&s.sides[1-me.side].handOffered)return show('They offered you a place','accept','Accept their hand or keep fighting with your crew.')
   if(me.launching||inShip?.lifting)return show('Leaving '+world.name,me.launching?'fall':null,
     me.launching?'Descend to cancel before you reach the crossing.':'The crew is lifting off.')
@@ -95,6 +117,8 @@ export function course(s,me,plan='fly'){
     const target=s.planets[crossing.destPlanet],u=progress(crossing)
     const text=target.name+'  ·  '+Math.floor(u*100)+'%'
     if(inShip)return show(text,null,inShip.crew.length+' aboard  ·  '+mj(inShip.fuelJ)+' MJ of fuel',null,'',0,{progress:u})
+    const w=inHand(goods(s),me.i)
+    if(w)return show(text,'guard',ports[w.origin].treasure+' aboard. Guard the crossing or drop it.',null,'',0,{progress:u,pack:'Drop',haul:true})
     if(friend.d<110&&!held)return show('Reach '+friend.value.name,'fetch','Hold as you pass. Catch them to turn for home.',friend.value.worldPos,'Rescue',friend.d,{progress:u})
     if(salvage?.d<185)return lift()
     if(loaded(s,me)&&rival.d<480)return show(text,'guard',
@@ -118,6 +142,21 @@ export function course(s,me,plan='fly'){
       atHeart?'Release at the heart to give light.':'Fly to the heart before letting go.',mark(home.heartAt,8),'Heart',heart)
     return show('Take '+held.name+' back',canFly?'launch':'gather',
       canFly?'Leave for '+home.name+'.':'Gather 32 MJ before liftoff.')
+  }
+  const next=s.planets[s.stats.day?.routes?.aim[me.i]]
+  if(next&&next!==world&&!next.broken&&!cargo)return show('Bound for '+next.name,canFly?'launch':'gather',
+    canFly?'Launch to begin the crossing. Change course in Worlds.':'Hold to gather '+mj(SOLO_LAUNCH_MIN)+' MJ before launch.',null,'',0,{launch:'Launch'})
+  if(!cargo&&evening(s.time)&&signed(s,me.i)){
+    const birth=s.planets[homeSide(me.i)]
+    if(world===birth&&!world.broken){
+      if(heart>15)return show('Back on '+birth.name,'gather','Reach your birth heart to choose.',mark(world.heartAt,7),'Heart',heart)
+      if(cold(s,me)||canReturn(s,me))return show('Home on '+birth.name,'gather','Your crew is still '+home.name+'.')
+      if(!world.heartAlive)return show('The heart went dark again','guard','You have given your spark. The crew can try again at dawn.')
+    }
+    if(world!==birth&&!birth.broken&&me.kin.canFly&&(dest===birth||dest?.index===2)){
+      const tip=dest===birth?'Fly empty to return. A full load goes to '+home.name+'.':'Cross through '+dest.name+' with empty hands.'
+      return show('Visit '+birth.name+(dest===birth?'':' via Cinder'),canFly?'launch':'gather',tip)
+    }
   }
   if(friend.d<=LINK&&world===home&&home.heartAlive&&distance(friend.value.localPos,home.heartAt)<=REVIVE_RANGE){
     return show('Help '+friend.value.name,'give',friend.value.downTime<REVIVE_DELAY_S?'Let them settle, then give light.':'Give light at the heart to revive them.',mark(friend.value.localPos),'Revive',friend.d)

@@ -205,7 +205,7 @@ export function* growDaylight(grid,{sky,look=cityLook,bounce=true,disc=.024,marg
   function touch(dirty){
     const boxes=new Map(),ring=new Set()
     for(const i of dirty){
-      if(!Number.isInteger(i)||i<0||i>=N)throw new RangeError('block');const id=cells[i],was=words[i]&ID;if(id===was)continue
+      if(!Number.isInteger(i)||i<0||i>=N)throw new RangeError('block');const id=grid.cells[i],was=words[i]&ID;if(id===was)continue
       const x=i%X,y=floor(i/(X*Z)),z=floor(i/X)%Z
       if(!id){if(bounce)free(words[i]);put(i,1<<ROOM)}else put(i,words[i]&~ID&(was?~0:0)|id)
       const key=x>>4|z>>4<<4|y>>4<<8,b=boxes.get(key);if(!b)boxes.set(key,[[x,y,z],[x,y,z],!!id!==!!was]);else{b[2]||=!!id!==!!was;const c=[x,y,z];for(let k=0;k<3;k++){b[0][k]=min(b[0][k],c[k]);b[1][k]=max(b[1][k],c[k])}}
@@ -347,10 +347,10 @@ export function* growDaylight(grid,{sky,look=cityLook,bounce=true,disc=.024,marg
   const gives=id=>[glow[id*3],glow[id*3+1],glow[id*3+2]]
   // Everything that took time to work out, to carry on with somewhere else.
   const keep=()=>{flush();return {X,Y,Z,words,tiles,held,times,home,spare,used,level,tc,round,sun:sky.sun}}
-  const missed=()=>{const out=[];for(let i=0;i<N;i++)if(cells[i]!==(words[i]&ID))out.push(i);return out} // blocks that changed while nobody told
+  const missed=()=>{const out=[];for(let i=0;i<N;i++)if(grid.cells[i]!==(words[i]&ID))out.push(i);return out} // blocks that changed while nobody told
   if(from&&!(sky.sun[0]*from.sun[0]+sky.sun[1]*from.sun[1]+sky.sun[2]*from.sun[2]>=1-margin*margin/2))throw new RangeError('sun: this light was kept for another hour')
   yield;aim(sky);if(!from)for(let i=0,n=0;i<N;i++)if(words[i]&ID||room(i)===1){if(n++%3000===0)yield;dress(i)}
-  first=[];cells=grid.cells;yield* flushing()
+  first=[];cells=null;yield* flushing() // After the first picture, Blood can replace the live grid view.
   return {X,Y,Z,bay,words,tiles,rows,look,walk,quick,inside:p=>{const c=toBlocks(p).map(floor);return solid(c[0],c[1],c[2])},sunAt,glowAt,gives,light,mirror,bodies,stand,touch,work,aim,keep,missed,get sky(){return sky},get used(){return used},get spent(){return most-left},
     // For the card: what changed since it last asked, and the few numbers it needs beside the two pictures.
     card:{size,changed,rows,disc,paint:()=>{const p=new Uint32Array(128);for(let i=0;i<64;i++){p[i*2]=pack(colour[i*3],colour[i*3+1],colour[i*3+2]);p[i*2+1]=pack(glow[i*3],glow[i*3+1],glow[i*3+2])}return p},folk:()=>folk,stands:()=>stands,plain:plainSky,rim:()=>[rim([0,0,0],0,0),rim(sky.sun,1,0).map((v,k)=>v-sky.sun[k]),rim(sky.sun,0,1).map((v,k)=>v-sky.sun[k])],top:()=>top,main:()=>S.a}}

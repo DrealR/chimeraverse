@@ -11,12 +11,18 @@ const {hypot,max,min,PI,sign,abs}=Math,dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
 export const ROUND=24,TILTS=[.12,-.08,-.28,-.5] // places round them, and how far up or down each one looks
 const TALL=4.16,SEE=[-.45,-.2,.05,.3,.46],SPOTS=[-.86,-.5,-.17,.17,.5,.86],NEAR=14,FAR=150,HALF=.7,SIDE=1.25 // half of how wide a body is, elbows in, and half of what it needs to be seen beside another
 const LIFTS=[0,.25,.5,.75] // how much lower than the middle the lens stands, in half pictures: they stand that much higher in it
+// Everything loose, laid flat once for a whole search. A big fight has two thousand blocks in the air, and a search tries hundreds of places:
+// walking all of them again for each place made the door wait for seconds. most: the largest a block can be drawn, half of it.
+const packs=new WeakSet,pack=loose=>{if(packs.has(loose))return loose;const at=new Float64Array(loose.length*4);let most=0;loose.forEach((q,i)=>{at[i*4]=q[0];at[i*4+1]=q[1];at[i*4+2]=q[2];most=max(most,(at[i*4+3]=q[3])*.6)});const all={at,most};packs.add(all);return all}
 // What a place shows. solid: is there a block at this point. loose: every block in the air, [x,y,z,size]: those near the glass and before the two are drawn small (clearing.mjs), and count as they are drawn. sun: the way to it.
 // under: the places on the page that words and the pin stand on, [left,right,bottom,top] from -1 to 1. Nobody may stand behind those.
 export function shows(shot,{h,r,solid,loose=[],sun,aspect,under=[]},enough=-1/0){
-  const {eye,f,r:right}=lens(shot),up=[right[1]*f[2]-right[2]*f[1],right[2]*f[0]-right[0]*f[2],right[0]*f[1]-right[1]*f[0]],{tx,ty}=opening(0,aspect),small=clearing(eye,[h,r]),flying=loose.map(q=>({d:sub(q,eye),s:q[3]*.6*small(q[0],q[1],q[2])})).filter(q=>q.s>0&&dot(q.d,f)>-q.s)
+  const {eye,f,r:right}=lens(shot),up=[right[1]*f[2]-right[2]*f[1],right[2]*f[0]-right[0]*f[2],right[0]*f[1]-right[1]*f[0]],{tx,ty}=opening(0,aspect)
   const free=[[0,0,0],[1.5,0,0],[-1.5,0,0],[0,1.5,0],[0,-1.5,0],[0,0,1.5],[0,0,-1.5]].every(d=>!solid(eye.map((v,k)=>v+d[k])))&&eye[1]>2
-  const air=(d,l)=>flying.some(q=>{const m=dot(q.d,d);return m>0&&m<l&&dot(q.d,q.d)-m*m<q.s*q.s})
+  // Only what a look from here can meet: no farther than the farthest of what is looked at, and not behind the lens. Asked for when the first look gets past the walls.
+  let flying=null;const fly=()=>{const {at,most}=pack(loose),small=clearing(eye,[h,r]),far=max(NEAR,...[h,r].map(p=>hypot(...sub(p,eye))+TALL)),reach=far*far+most*most+1,out=[]
+    for(let i=0;i<at.length;i+=4){const x=at[i]-eye[0],y=at[i+1]-eye[1],z=at[i+2]-eye[2];if(x*x+y*y+z*z>reach||x*f[0]+y*f[1]+z*f[2]<=-most)continue;const s=at[i+3]*.6*small(at[i],at[i+1],at[i+2]),d=[x,y,z];if(s>0&&dot(d,f)>-s)out.push({d,s})}return out}
+  const air=(d,l)=>(flying??=fly()).some(q=>{const m=dot(q.d,d);return m>0&&m<l&&dot(q.d,q.d)-m*m<q.s*q.s})
   // From wall to wall: goes from block to block along the ray, so nothing thin is stepped over.
   const wall=(from,d,most)=>{const st=d.map(v=>v<0?-1:1),tm=from.map((v,k)=>{const c=Math.floor(v/CELL)*CELL;return abs((d[k]<0?c-v:c+CELL-v)/(d[k]||1e-9))}),x=[...from];let t=0,k=0;while(t<most){if(solid(x))return {t,k};k=tm[0]<tm[1]?tm[0]<tm[2]?0:2:tm[1]<tm[2]?1:2;t=tm[k];tm[k]+=CELL/abs(d[k]||1e-9);for(let i=0;i<3;i++)x[i]=from[i]+d[i]*(t+1e-4)}return null}
   const who=[h,r].map(p=>{let open=0;for(const k of SEE){const v=[p[0]-eye[0],p[1]+k*TALL-eye[1],p[2]-eye[2]],z=dot(v,f),l=hypot(...v),d=v.map(q=>q/l);const X=dot(v,right)/z/tx,Y=dot(v,up)/z/ty,wide=HALF/z/tx,tall=HALF/z/ty
@@ -42,7 +48,7 @@ export const INSIDE=Object.freeze({spark:{tick:360,most:60,tall:[5.1,.2],broad:[
 export const inside=(key,tick,aspect)=>{const q=INSIDE[key];return q&&tick>=q.tick&&tick<=q.tick+q.most?q[aspect<1?'tall':'broad']:null}
 // h, r: the two of them. soon: the two of them a moment later, if that is known. The best of all these places, as a shot.
 export function ring({h,r,solid,loose,sun,aspect,under=[],soon=null}){
-  const {tx,ty}=opening(0,aspect),q={h,r,solid,loose,sun,aspect,under};let best=null,most=-1/0
+  const {tx,ty}=opening(0,aspect),q={h,r,solid,loose:pack(loose??[]),sun,aspect,under};let best=null,most=-1/0
   for(const tilt of TILTS)for(let i=0;i<ROUND;i++){const yaw=(i/ROUND*2-1)*PI,more=lasts(soon,yaw,tilt,tx,ty)
     for(const lift of under.length?LIFTS:[0]){const shot=stand(h,r,yaw,tilt,aspect,lift),seen=shows(shot,q,most-more),w=seen?worth(seen)+more:-1/0;if(w>most){most=w;best=shot}}}
   return best

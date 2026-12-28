@@ -79,3 +79,17 @@ test('street billboards stay in town even with the second renderer and an interr
    for(const x of [view.words,old.beams,old.words,old.gl.yard,old.yard,seen.seen])assert.equal(x,text)
  }
 })
+
+test('the richer town view cannot replace a visiting sky or follow its pilot home',()=>{
+ const calls=[],view={old:{},look_:2,setLook(n){this.look_=n;calls.push(n)}}
+ const see=()=>view.look_
+ assert.equal(away(view,{},null,see,null,false),2,'the ordinary sky keeps its light')
+ assert.equal(away(view,{},null,see,null,true),0,'the crossing uses its own five worlds')
+ assert.equal(view.look_,2)
+ view.look_=1
+ assert.throws(()=>away(view,{},null,()=>{assert.equal(see(),0);throw Error('cut')},null,true),/cut/)
+ assert.equal(view.look_,1)
+ view.look_=0
+ assert.equal(away(view,{},null,see,null,true),0)
+ assert.deepEqual(calls,[0,2,0,1])
+})

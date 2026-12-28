@@ -12,14 +12,14 @@ const {hypot,max,min,floor}=Math,CLOSE=.93,MOST=26e3,LEAST=2e5,SENDS=62,FIRM=30 
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>hypot(...a)
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],flat=v=>{const l=hypot(v[0],v[2]);return l>1e-6?[v[0]/l,0,v[2]/l]:[1,0,0]}
 export function makeGrip(w){
-  const {s,CELL,X,Y,Z,home,touch,mid,solid,spot,massOf,tough,say,foe,pals,thing=()=>null,pace=()=>1,reach=165}=w,grid=s.grid,cells=grid.cells,XZ=X*Z
+  const {s,CELL,X,Y,Z,home,touch,mid,solid,spot,massOf,tough,say,foe,pals,thing=()=>null,pace=()=>1,reach=165}=w,grid=s.grid,XZ=X*Z
   let marks=null,list=null,mark=0 // scratch paper: the mark only counts up, so nobody has to copy it
   const cellOf=p=>[floor(p[0]/CELL+X/2),floor(p[1]/CELL),floor(p[2]/CELL+Z/2)],six=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
   const placeOf=i=>{const y=i/XZ|0,q=i-y*XZ,z=q/X|0;return [q-z*X,y,z]}
-  function paper(){marks??=new Uint32Array(cells.length);list??=new Int32Array(cells.length);return ++mark}
+  function paper(){marks??=new Uint32Array(grid.cells.length);list??=new Int32Array(grid.cells.length);return ++mark}
   // Everything joined to this block, not below row `low`, not farther than `wide` blocks. 0 when there is more than one piece may be.
   function joined(at,low,wide,most){
-    const m=paper(),r2=wide*wide;let n=1;list[0]=grid.at(...at);marks[list[0]]=m
+    const cells=grid.cells,m=paper(),r2=wide*wide;let n=1;list[0]=grid.at(...at);marks[list[0]]=m
     for(let h=0;h<n;h++){const [x,y,z]=placeOf(list[h]);for(const [a,b,c] of six){const p=x+a,q=y+b,r=z+c;if(q<low||p<0||r<0||p>=X||q>=Y||r>=Z)continue;const i=p+X*(r+Z*q);if(!cells[i]||marks[i]===m)continue;if(wide<1e9&&Math.pow((p-at[0]),2)+Math.pow((q-at[1]),2)+Math.pow((r-at[2]),2)>r2)continue;if(n>=most)return wide<1e9?n:0;marks[i]=m;list[n++]=i}}
     return n
   }
@@ -27,7 +27,7 @@ export function makeGrip(w){
   function whole(at){for(const low of [1,2,3,5,8,12]){if(low>at[1])break;const n=joined(at,low,Infinity,MOST);if(n)return n}return 0}
   function tears(f,at,wide){
     if(s.slabs.length>=16)return null
-    const all=wide===Infinity,n=all?whole(at):joined(at,1,wide,1500);if(n<4)return null
+    const cells=grid.cells,all=wide===Infinity,n=all?whole(at):joined(at,1,wide,1500);if(n<4)return null
     const own=list.slice(0,n),m=mark;let bill=0
     const edge=[];for(const i of own){const [x,y,z]=placeOf(i),id=cells[i]&7;let open=false;for(const [a,b,c] of six){const o=grid.get(x+a,y+b,z+c);if(!o||marks[grid.at(x+a,y+b,z+c)]===m)continue;bill+=CELL*CELL*min(tough(o&7),tough(id));open=true}if(open)edge.push(x,y,z)}
     if(bill>f.charge){say('strain',f.x,{by:f.i,mat:cells[own[0]]&7,energy:bill});return null}

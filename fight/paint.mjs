@@ -7,6 +7,7 @@
 //
 // We learned the craft by looking at painted pictures that move, and drew our own marks.
 import {dice} from './build.mjs'
+import {wall} from './join-field/wall.mjs'
 const {floor,ceil,round,abs,min,max,sqrt}=Math // no sin, cos or pow: chips disagree on those, and the paint must be the same bytes everywhere
 const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x,wrap=(x,n)=>((x%n)+n)%n
 export const TILE=24 // metres of wall one sheet covers before it comes round again
@@ -208,7 +209,7 @@ export function makePaint(gl,{tier='full',seed=12,dials={}}={}){
   if(!Object.hasOwn(tiers,tier))throw new RangeError(`no paint tier ${tier}`)
   const t=tiers[tier],{pieces}=t;let d=dial(dials),uSheet=null,uRim=null
   const picture=(wrapT,min_)=>{const x=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,x);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,min_],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.REPEAT],[gl.TEXTURE_WRAP_T,wrapT]])gl.texParameteri(gl.TEXTURE_2D,k,v);return x}
-  if(pieces.strokes){uSheet=picture(gl.REPEAT,gl.LINEAR_MIPMAP_LINEAR);sheet(scatter(seed),{size:t.size}).levels.forEach((l,k)=>gl.texImage2D(gl.TEXTURE_2D,k,gl.RGBA8,l.n,l.n,0,gl.RGBA,gl.UNSIGNED_BYTE,l.data));const e=gl.getExtension('EXT_texture_filter_anisotropic');if(e)gl.texParameteri(gl.TEXTURE_2D,e.TEXTURE_MAX_ANISOTROPY_EXT,4)}
+  if(pieces.strokes){uSheet=picture(gl.REPEAT,gl.LINEAR_MIPMAP_LINEAR);wall(gl,uSheet,seed,t.size,()=>sheet(scatter(seed),{size:t.size}),p=>p.levels.forEach((l,k)=>gl.texImage2D(gl.TEXTURE_2D,k,gl.RGBA8,l.n,l.n,0,gl.RGBA,gl.UNSIGNED_BYTE,l.data)));const e=gl.getExtension('EXT_texture_filter_anisotropic');if(e)gl.texParameteri(gl.TEXTURE_2D,e.TEXTURE_MAX_ANISOTROPY_EXT,4)}
   if(pieces.edges){uRim=picture(gl.CLAMP_TO_EDGE,gl.LINEAR);const r=rim(chips(seed+9));gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,r.w,r.h,0,gl.RED,gl.UNSIGNED_BYTE,r.data)}
   return {
     tier,pieces,cost:t.cost,weave:source=>weave(source,pieces),

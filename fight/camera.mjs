@@ -36,9 +36,9 @@ function stray(s,times,put,home){
 const spot=(x,y,z)=>{const i=floor(x/CELL+X/2),j=floor(y/CELL),k=floor(z/CELL+Z/2);return i<0||j<0||k<0||i>=X||j>=Y||k>=Z?-1:i+X*(k+Z*j)}
 // What the lens may not enter and what light may not pass: 1 stops light, 2 stops the lens, 3 is a wall.
 export function solidOf(a){
-  const s=a.s,cells=s.grid.cells,mark=new Uint32Array(cells.length);let now=0
+  const s=a.s,mark=new Uint32Array(s.grid.cells.length);let now=0
   const add=(i,bits)=>{if(i>=0&&i<mark.length)mark[i]=(mark[i]>>>2===now?mark[i]:now<<2>>>0)|bits},put=(x,y,z,bits)=>add(spot(x,y,z),bits),home=i=>add(i,2)
-  const at=(x,y,z)=>{if(y<0)return 3;if(x<0||z<0||x>=X||y>=Y||z>=Z)return 0;const i=x+X*(z+Z*y);if(cells[i])return 3;const m=mark[i];return m>>>2===now?m&3:0}
+  const at=(x,y,z)=>{if(y<0)return 3;if(x<0||z<0||x>=X||y>=Y||z>=Z)return 0;const i=x+X*(z+Z*y);if(s.grid.cells[i])return 3;const m=mark[i];return m>>>2===now?m&3:0}
   const solid=p=>(at(floor(p[0]/CELL+X/2),floor(p[1]/CELL),floor(p[2]/CELL+Z/2))&2)!==0
   solid.at=at;solid.refresh=()=>{now=(now+1)%1e9;stray(s,[0,.1,.2],put,home)}
   return solid

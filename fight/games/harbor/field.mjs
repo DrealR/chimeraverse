@@ -1,5 +1,6 @@
 // The Games Keeper. A local pilot reads motion and contact, never the
 // other hand's target, command queue, remaining energy or next action.
+import {remember,guided} from '../../join-field/hands.mjs'
 import {X,Y,Z} from '../../city.mjs'
 import {DRAW} from '../../clashes.mjs'
 import {HURL_LOOSE} from '../../will.mjs'
@@ -165,7 +166,7 @@ export function readField(people,stats,solid,cell,grow,known,step=1/120){
    if(s.phase!=='fight')return
    for(const m of locals){
      const {i}=m,f=s.f[i],a=u[i],morph=stats[i]?.morph
-     if(i===who||!a||a.liftout||f.out||morph&&(morph.form!=='Walker'||s.tick<morph.until)){m.turn=null;continue}
+     if(guided(who,i)||!a||a.liftout||f.out||morph&&(morph.form!=='Walker'||s.tick<morph.until)){m.turn=null;continue}
      // A fighter can cast during the last beat of a guard, even as it
      // drops. Check the available material before testing for a free hand.
      if(a.power==='hurl'&&!material(s,f,solid,cell)){
@@ -308,5 +309,5 @@ export function readField(people,stats,solid,cell,grow,known,step=1/120){
      m.next=s.time+.38
    }
  }
- return {note,act}
+ return remember({note,act},locals)
 }

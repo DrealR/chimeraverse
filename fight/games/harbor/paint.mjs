@@ -1,3 +1,4 @@
+import {legend,carrying} from '../books/company.mjs'
 // Original Harbor walkers and Rush silhouettes. Position, attack and momentum
 // come only from the arena. The paint path has no access to the input queue.
 import {drawLight,crossings,warm} from '../blades/light.mjs'
@@ -130,6 +131,7 @@ export function castHarbor({g,at,view,eye,follow,foe,time,full,phone,shown=[],pe
        const target=f.act?.at??f.target,lookAt=target!=null&&target!==i&&!g.s.f[target]?.out?at[target]??null:null
        const r=pose(f,h,x,time,g.s.grid,g.s.time,g.calm,g.show&&g.many===30?(at[f.act?.at]??null):undefined,lookAt),a=rigCache.get(f)
        const lod=f.out?2:hero?(phone?1:0):distance<37?1:2
+       a.legend=legend(g.people[i]);a.calm=!!g.calm;a.moon=!!a.legend&&carrying(g)===i
        lightHands(r,f,g)
        list.push({i,x,rush:a,lod,time,distance});if(!sheds({f,g,entry:list.at(-1),view,distance,phone,x})&&wreck)list.pop()
        if(!f.out){

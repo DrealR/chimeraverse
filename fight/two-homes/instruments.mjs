@@ -1,3 +1,6 @@
+import {makeChart} from './chart.mjs'
+import {ports} from './atlas.mjs'
+import {canReturn,pending,homeSide,canKindle,cold} from './accord.mjs'
 import {minutes,point} from './square.mjs'
 import {OFFERS,decide} from '../wishes/law.mjs'
 import {report} from './forum.mjs'
@@ -7,7 +10,7 @@ import {progress,DAY} from './sky.mjs'
 // A short click is visible to one step even when it lands between two frames.
 import {makeCrew} from './crew.mjs'
 import {giftMeter,trigger} from './lessons.mjs'
-import {course,actions,heading,mj,quickActions} from './helm.mjs'
+import {course,actions,heading,mj,quickActions,loaded} from './helm.mjs'
 import {glass} from './glass.mjs'
 import {SOLO_LAUNCH_MIN} from './law.mjs'
 const {round,floor,max,min,sin,cos,hypot}=Math
@@ -54,6 +57,7 @@ export function makeHelm({command,doc=globalThis.document,touch=false,sound=()=>
     if(!code)return
     taps.add(code)
     if(code==='KeyO')command('launch')
+    if(code==='KeyZ'||code==='Digit2')command('cargo',code==='KeyZ'?'take':'throw')
   }
   const control=(p,id,cls='')=>{
     const b=button(p,'',null,cls)
@@ -90,7 +94,9 @@ export function makeHelm({command,doc=globalThis.document,touch=false,sound=()=>
   const memory=add(base,'div','dim')
   const nav=add(root,'div','nav')
   const help=button(nav,'Controls',()=>tools(over.hidden))
-  const crew=makeCrew({nav,root,add,button,say,attr,press,show,open(){tools(false);clear()},command})
+  const crew=makeCrew({nav,root,add,button,say,attr,press,show,open(){chart.toggle(false);tools(false);clear()},command})
+  const chart=makeChart({base,root,add,button,show,say,attr,press,command,
+    open(){tools(false);crew.toggle(false);clear()},close:clear,hail:()=>taps.add('KeyJ')})
   const watch=button(nav,'Watch',()=>command('watch'))
   const leave=button(nav,'City',()=>command('leave'))
   const notice=add(root,'div','notice')
@@ -101,6 +107,11 @@ export function makeHelm({command,doc=globalThis.document,touch=false,sound=()=>
   attr(meter,'role','meter')
   const tip=add(prompt,'div','tip')
   const spell=add(prompt,'div','signature')
+  const welcome=add(prompt,'div','playing')
+  const accept=button(welcome,'Join',()=>command('welcome','join'),'main')
+  const waitHome=button(welcome,'Stay',()=>command('welcome','stay'))
+  const comeHome=button(welcome,'Rejoin home',()=>command('welcome','return'),'main')
+  const relight=button(welcome,'Relight',()=>command('welcome','kindle'),'main')
   const controls=add(prompt,'div','playing')
   const primary=control(controls,'gather','main'),second=control(controls,'rise'),third=control(controls,'guard')
   const paths=add(prompt,'div','routes')
@@ -121,7 +132,7 @@ export function makeHelm({command,doc=globalThis.document,touch=false,sound=()=>
   attr(results,'role','region');attr(results,'aria-label','After the clash')
   const dusk=add(results,'span','kicker'),won=add(results,'div','title'),lineage=add(results,'div','tip')
   const go=add(results,'div','rail'),more=button(go,'Next day',()=>command('nextDay'),'main'),finish=button(go,'Back to city',()=>command('leave'))
-  const flags=[0,1,2].map(()=>add(root,'div','flag'))
+  const flags=ports.map(()=>add(root,'div','flag'))
   const deck=add(root,'div','touchbar')
   const shortcuts=['rise','fall','boost','strike'].map(k=>[control(deck,k),k])
   const over=add(root,'div','over')
@@ -134,7 +145,7 @@ export function makeHelm({command,doc=globalThis.document,touch=false,sound=()=>
   const status=add(over,'div','dim')
   over.hidden=notice.hidden=results.hidden=true
   function tools(on){
-    if(on)crew.toggle(false)
+    if(on){crew.toggle(false);chart.toggle(false)}
     clear();show(over,on);press(help,on)
     if(!on){help.blur?.();if(held.size)clear()}
   }
@@ -165,7 +176,8 @@ export function makeHelm({command,doc=globalThis.document,touch=false,sound=()=>
     const side=who?.side??c.guard??c.square??home
     const here=who?.zone==='space'?null:s.planets[who?.planet??c.planetIndex]
     const places=s.planets,living=s.stats?.day
-    show(flags[2],false)
+    chart.paint(s)
+    for(let i=2;i<flags.length;i++)if(!c.overview||i>=places.length)show(flags[i],false)
     if(pad!==!!inHand){pad=!!inHand;for(const [b,k] of all.concat(shortcuts))drawKey(b,k)}
     if((watching?'watch':'pilot')!==previous){
       noticeTime=receipt?0:noticeTime;receipt=false
@@ -187,7 +199,7 @@ export function makeHelm({command,doc=globalThis.document,touch=false,sound=()=>
     const born=side>=0?places[side]:null
     const hp=born?.heartAlive?round(born.heartHp*100):0
     const where=who?.state==='aboard'?'Aboard':who?.state==='down'?'Fallen':who?.state==='carried'?'Carried':!here&&who?floor(100*progress(flow))+'% across':speed+' km/h'
-    say(stats,who?where+'   ·   Coat '+coat+'%   ·   Heart '+hp+'%':here?'Heart '+round(here.heartHp*100)+'%':(living?'30 pilots  ·  ':'10 per world  ·  ')+Math.round(s.arch.totalM/1000)+' km')
+    say(stats,who?where+'   ·   Coat '+coat+'%   ·   '+(here&&here.index!==side?'Crew heart ':'Heart ')+hp+'%':here?'Heart '+round(here.heartHp*100)+'%':(living?'30 pilots  ·  ':'10 per world  ·  ')+Math.round(s.arch.totalM/1000)+' km')
     const alive=[0,0]
     for(const f of s.fighters)if(f.state==='up'||f.state==='aboard')alive[f.side]++
     say(left,'✦ '+alive[0]);say(time,timer(living?s.time%DAY:s.time));say(right,alive[1]+' ✦')
@@ -208,9 +220,10 @@ export function makeHelm({command,doc=globalThis.document,touch=false,sound=()=>
     if(watching){
       const front=forecast(s,side)
       const call=front&&!front.g.done?places[side].name+'  ·  '+front.g.by.length+' raising  ·  '+(front.enough?'Ready for '+round(front.g.emberJ/1e6)+' MJ':Math.ceil((front.g.emberJ-front.stats.catchJ)/1e5)/10+' MJ short')+'  ·  '+Math.ceil(front.seconds)+' s':null
-      say(label,(c.square!==undefined?c.subject:null)||call||(c.guard!==undefined?c.subject:null)||(living&&(c.overview||s.time-living.since<6)?living.dispatch:c.subject))
-      say(wide,mode==='overview'?'Follow the action':living?'Three worlds':'Both worlds')
-      say(take,boarding?'Play as '+boarding.name:'Join crew')
+      say(label,(c.square!==undefined||c.invitation?c.subject:null)||call||(c.guard!==undefined?c.subject:null)||(living&&(c.overview||s.time-living.since<6)?living.dispatch:c.subject))
+      say(wide,mode==='overview'?'Follow the action':places.length>=5?'All worlds':living?'Three worlds':'Both worlds')
+      const offer=boarding&&pending(s,boarding.i)
+      say(take,boarding?(offer&&!offer.yes?'Answer as ':'Play as ')+boarding.name:'Join crew')
       show(take,available)
       if(c.square!==undefined&&town){
         const {votes}=decide(town)
@@ -226,7 +239,7 @@ export function makeHelm({command,doc=globalThis.document,touch=false,sound=()=>
       }
       for(let i=0;i<places.length;i++){
         const p=places[i],pt=c.overview?heading(p.at,c,aspect):null
-        if(pt)pt.y+=15
+        if(pt)pt.y+=places.length>3?(i===2?-3:i>=3?12:i===0?8:10):15
         put(i,pt,i===2&&p.owner>=0?p.name+'  ·  '+places[p.owner].name:p.name,i===1||i===2&&p.owner===1)
       }
       return
@@ -235,9 +248,11 @@ export function makeHelm({command,doc=globalThis.document,touch=false,sound=()=>
     if(walking&&q.label==='Yard')q.tip='Going to the yard. Move or press Stop to take over.'
     task=q.act
     say(mission,q.title)
-    show(spell,!!me.hero)
-    if(me.hero){
-      const act=actions[trigger(me.hero)]
+    const skill=me.hero&&me.state==='up'&&me.zone==='planet'&&!me.launching&&trigger(me.hero)
+    const canUse=!!skill&&(!(skill==='strike'||skill==='beam')||!loaded(s,me))
+    show(spell,canUse)
+    if(canUse){
+      const act=actions[skill]
       say(spell,(touch?act[0]:act[pad?2:1])+'   /   '+giftMeter(s,me))
       if(spell.style)spell.style.color=me.hero.tint
     }
@@ -252,30 +267,60 @@ export function makeHelm({command,doc=globalThis.document,touch=false,sound=()=>
     attr(meter,'aria-label',progressing?'Crossing':'Light')
     attr(meter,'aria-valuemin',0);attr(meter,'aria-valuemax',100);attr(meter,'aria-valuenow',min(100,round(100*ratio)))
     const moveHelp=pad?'Left stick moves.':touch?'Drag left to move.':'WASD moves.'
-    say(tip,vote&&me.state==='up'&&me.zone==='planet'&&me.planet===side&&!me.carry.stoneKg&&!me.carry.metalKg?'Open Crew to vote  ·  '+report(s,side):q.bracing?q.tip+'  ·  '+(q.topUp?'Gather to lend more':pad?'Lean with the stick':touch?'Drag to lean':'U + A or D to lean'):q.act==='gather'&&!q.night&&me.charge<need?moveHelp+' Hold '+(pad?'L2':touch?'Gather':'G')+' to fill up.':q.tip)
+    const gatherKey=pad?'L2':touch?'Gather':'G'
+    const gatherHelp=q.liftHint?'Hold '+gatherKey+' to reach '+(need/1e6)+' MJ · '+q.liftHint:
+      moveHelp+' Hold '+gatherKey+' to fill up.'
+    say(tip,vote&&me.state==='up'&&me.zone==='planet'&&me.planet===side&&!me.carry.stoneKg&&!me.carry.metalKg?'Open Crew to vote  ·  '+report(s,side):q.bracing?q.tip+'  ·  '+(q.topUp?'Gather to lend more':pad?'Lean with the stick':touch?'Drag to lean':'U + A or D to lean'):q.act==='gather'&&!q.night&&me.charge<need?gatherHelp:q.tip)
+    const call=pending(s,me.i),ask=call&&!call.yes,backHome=canReturn(s,me)
+    const dark=cold(s,me),canLight=dark&&canKindle(s,me)
+    show(welcome,!!ask||backHome||canLight)
+    show(relight,canLight)
+    show(accept,!!ask);show(waitHome,!!ask);show(comeHome,backHome)
+    if(ask){
+      const world=s.planets[call.host].name
+      say(mission,'A light from '+world)
+      say(tip,'Fly with their crew or wait for yours. You’ll stay in '+Math.max(0,Math.ceil(14-s.time+call.at))+' s.')
+      say(accept,(pad?'↑ · ':touch?'':'Y · ')+'Join '+world)
+      say(waitHome,(pad?'↓ · ':touch?'':'N · ')+'Stay')
+    }else if(call){
+      say(mission,'Riding to '+s.planets[call.host].name)
+      say(tip,'You’ll join their crew when the heart brings you back.')
+    }else if(dark){
+       say(mission,here.name+' has gone dark')
+       say(tip,canLight?'Spend 8 MJ to wake the heart. You keep your crew.':'Hold '+(pad?'L2':touch?'Gather':'G')+' for 16 MJ. Keep 8, give 8.')
+       say(relight,(pad?'↓ · ':touch?'':'L · ')+'Relight for 8 MJ')
+    }else if(backHome){
+       say(mission,'Home on '+here.name)
+       say(tip,'Rejoin your birth crew or stay with '+places[side].name+'.')
+       say(comeHome,(pad?'↑ · ':touch?'':'Y · ')+'Rejoin '+here.name)
+     }
+    show(controls,!ask)
+    if(call||backHome||dark)show(spell,false)
     const acts=quickActions(s,me,q)
     for(const [i,btn] of [primary,second,third].entries()){
       const id=acts[i]
       if(!held.has(btn))show(btn,!!id)
-      if(id)drawKey(btn,id,id==='raise'&&q.bracing?'Brace':id==='launch'?q.launch:id==='fetch'?(me.carryingBody>=0?'Release':q.label==='Yard'?(walking?'Stop':q.d<=11?'Deliver':'To yard'):q.title.startsWith('Mine')?'Mine':'Carry'):null)
+      if(id)drawKey(btn,id,id==='venture'&&q.pack?(walking?'Stop':q.pack):id==='raise'&&q.bracing?'Brace':id==='launch'?q.launch:id==='fetch'?(q.hail?'Call lantern':me.carryingBody>=0?'Release':q.label==='Yard'?(walking?'Stop':q.d<=11?'Deliver':'To yard'):q.title.startsWith('Mine')?'Mine':'Carry'):null)
     }
     show(paths,me.zone==='planet'&&me.state==='up'&&!me.launching&&me.planet===s.sides[me.side].homePlanet&&places[me.planet].heartAlive)
-    put(0,heading(q.at,c,aspect),q.label+'  ·  '+round(q.d)+' m')
+    put(0,!dark&&!backHome&&heading(q.at,c,aspect),q.label+'  ·  '+round(q.d)+' m')
     put(1,null,'')
     if(!over.hidden){
       say(moves,pad?'Left stick moves. Right stick looks. Hold → to watch.':touch?'Drag on the left to move. Drag on the right to look. Hold a button to use it.':'WASD moves. Q and E turn. Drag to look. Press , to watch.')
-      say(status,'Born on '+s.sides[side].name+'  ·  '+s.sides[side].roster[me.slot].job+' crew. A solo crossing costs light. A ship seats six. Bring fallen friends to a heart or a cradle, then give light.')
+      say(status,'Born on '+s.sides[homeSide(me.i)].name+'  ·  '+(homeSide(me.i)!==side?'Serving '+s.sides[side].name+'  ·  ':'')+s.sides[side].roster[me.slot].job+' crew. A solo crossing costs light. A ship seats six. Bring fallen friends to a heart or a cradle, then give light.')
     }
   }
   return {
     paint,message,clear,
     get task(){return task},
     get plan(){return plan},
-    get expanded(){return !over.hidden||crew.up},
-    toggle(){if(crew.up)crew.toggle(false);else tools(over.hidden)},
+    get expanded(){return !over.hidden||crew.up||chart.up},
+    get chartOpen(){return chart.up},
+    chart(){chart.toggle()},
+    toggle(){if(chart.up)chart.toggle(false);else if(crew.up)crew.toggle(false);else tools(over.hidden)},
     on(on,next='fly'){
       root.hidden=!on
-      previous='';clear();tools(false);crew.toggle(false)
+      previous='';clear();tools(false);crew.toggle(false);chart.toggle(false)
       if(on)setPlan(next,false)
     },
     pressed(code){

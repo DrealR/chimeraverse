@@ -78,8 +78,8 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
   // --- the size of the picture: the same sum as the first one, so the two are always the same picture
   let W=0,H=0,T=null,wide=old.scale
   function size(){
-    const dpr=min(globalThis.devicePixelRatio||1,phone?1.6:2),cap=(phone?1.15e6:2.5e6)*part;let a=canvas.clientWidth*dpr*wide,b=canvas.clientHeight*dpr*wide;const k=min(1,sqrt(cap/max(1,a*b)));a=max(2,floor(a*k));b=max(2,floor(b*k));if(twin===2){const units=Math.max(1,Math.floor(Math.min(60,canvas.width/16,canvas.height/9)));a=16*units;b=9*units}if(T&&a===W&&b===H&&(twin===2||canvas.width===a&&canvas.height===b))return
-    drop();W=a;H=b;if(twin!==2){if(canvas.width!==a)canvas.width=a;if(canvas.height!==b)canvas.height=b}
+    const dpr=min(globalThis.devicePixelRatio||1,phone?1.6:2),cap=(phone?1.15e6:2.5e6)*part;let a=canvas.clientWidth*dpr*wide,b=canvas.clientHeight*dpr*wide;const k=min(1,sqrt(cap/max(1,a*b)));a=max(2,floor(a*k));b=max(2,floor(b*k));if(twin>1){const units=twin===3?20:Math.max(1,Math.floor(Math.min(60,canvas.width/16,canvas.height/9)));a=16*units;b=9*units}if(T&&a===W&&b===H&&(twin>1||canvas.width===a&&canvas.height===b))return
+    drop();W=a;H=b;if(twin<2){if(canvas.width!==a)canvas.width=a;if(canvas.height!==b)canvas.height=b}
     const all=[],frames=[],T2=(w,h,kind)=>{const t=kind==='deep'?tex(w,h,gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null,gl.NEAREST):kind==='facts'?tex(w,h,gl.RGBA32UI,gl.RGBA_INTEGER,gl.UNSIGNED_INT,null,gl.NEAREST):kind==='bit'?tex(w,h,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,null,gl.NEAREST):tex(w,h,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT);all.push(t);return t},F=(a,b)=>{const f=frameOf(a,b);frames.push(f);return f}
     const set_=(w,h)=>{const side=T2(w,h,'bit'),start=T2(w,h,'deep'),deep=T2(w,h,'deep'),facts=T2(w,h,'facts'),flat=T2(w,h);return {w,h,side,start,deep,facts,flat,sideF:F(side,start),factsF:F(facts,deep),flatF:F(flat,deep),lightF:F(flat)}}
     const main=set_(a,b),mir=set_(max(1,a>>1),max(1,b>>1)),sky=T2(a,b),hist=[T2(a,b),T2(a,b)],bloom=[];for(let i=0,p=a>>1,q=b>>1;i<(phone?5:6);i++,p>>=1,q>>=1){const t=T2(max(1,p),max(1,q));bloom.push({t,f:F(t),w:max(1,p),h:max(1,q)})}
@@ -171,7 +171,7 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
   const view={gl,look,old,rungs:w,get smooth(){return old.smooth},set smooth(v){old.smooth=v},paint:old.paint,outdoors:out,passing:old.passing,lens:old.lens,
     // The flesh law's bodies are handed over here, once a look, to both pictures: either may be the one on the screen. ready() is false until the first of them has grown.
     // ease: the simpler skin, which only the first picture ever needs.
-    flesh:{get aside(){return aside},set aside(v){if(old.flesh)old.flesh.aside=v;aside=v},set form(v){if(old.flesh)old.flesh.form=v;meshes.form=v},ease(on){old.flesh?.ease(on)},put(p){old.flesh?.put(p);meshes.put(p)},ready:kind=>w[5]>=.5&&(meshes.ready(kind)||(meshes.ask(kind,2),false))},
+    flesh:{get aside(){return aside},set aside(v){if(old.flesh)old.flesh.aside=v;aside=v},set form(v){if(old.flesh)old.flesh.form=v;meshes.form=v},get tier(){return old.flesh?.tier},begin(){old.flesh?.begin()},ease(on){old.flesh?.ease(on)},put(p){old.flesh?.put(p);meshes.put(p)},ready:kind=>w[5]>=.5&&(meshes.ready(kind)||(meshes.ask(kind,2),false))},
     // Where the fight can be read (never written), so that what breaks can break the way its stuff breaks.
     watch(f){fight=f},
     cube(x,y,z,s,a,b,c,d,id,heat=0,hash=128,flag=0,piece=false){piece=piece===true||s===2;if(old.cube(x,y,z,s,a,b,c,d,id,heat,hash,flag)===true)return;const far=flag&AFAR;if(!far&&!(flag&12)&&breaking()&&(piece?falling(x,y,z,s,a,b,c,d,id,hash):s!==.23))return;thing(x,y,z,s,s,s,a,b,c,d,1,1,0,id,heat,hash,flag,far||piece&&!(flag&12)?1:0)},
@@ -195,7 +195,7 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
     // The same wall at another hour, for a still. The game's own star never moves, and null gives it back.
     setSun(way,at=0){if(way&&!(way.length===3&&way.every(Number.isFinite)&&hypot(...way)>1e-6))throw new RangeError('which way the sun is');star=way?worlds[at].top.map((v,k)=>v+unit(way)[k]*hypot(...sub(heart.at,worlds[at].top))):heart.at;first=true},
     get rain(){return rain},setRain(mm,already=0){if(!(mm>=0&&mm<=400&&already>=0&&already<=3600))throw new RangeError('rain in millimetres an hour, 0 to 400');rain=mm;soak=already;first=true},
-    setScale(s){wide=s;old.setScale(s)},picture,share,dropBroadcast(){lose(2);old.dropBroadcast?.()},get scale(){return wide},get size(){return first_()?old.size:[W,H]},get faces(){return old.faces},
+    setScale(s){wide=s;old.setScale(s)},picture,share,dropBroadcast(){lose(2);old.dropBroadcast?.()},dropSide(){lose(3);old.dropSide?.()},get scale(){return wide},get size(){return first_()?old.size:[W,H]},get faces(){return old.faces},
     get project(){return first_()?old.project:project},get light(){return first_()?old.light:light},get stats(){return first_()?old.stats:stats},
     get peek(){return {K,T,S,maps,light:out.light,wait,shown,glow:glows.get(shown)?.g,W,H,last,meshes,rubble}}, // for the still camera and the tests
     // closer: is everything there for the place we look at? busy: is anything still being made? moving: is one picture turning into the other?

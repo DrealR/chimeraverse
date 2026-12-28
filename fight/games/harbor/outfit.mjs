@@ -1,5 +1,6 @@
 // The Games Keeper. A Switchyard skin owns transforms and colour. It cannot
 // create a hit, change a collision shape, or advance the fight clock.
+import {bytes as read} from '../../join-field/bytes.mjs'
 export const names=Object.freeze(['keel','manta','gantry','caldera','surge-drake','wren','porter','tender','derrick'])
 export function outfit(key,data){
   const v=new DataView(data)
@@ -16,7 +17,7 @@ export function outfit(key,data){
 export async function suit(key){
   if(!names.includes(key))throw Error('Unknown suit')
   const {default:text}=await import('./'+key+'.mjs')
-  const bytes=Uint8Array.fromBase64?.(text)??Uint8Array.from(atob(text),c=>c.charCodeAt(0))
+  const bytes=read(text)
   const b=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   return outfit(key,await new Response(b).arrayBuffer())
 }

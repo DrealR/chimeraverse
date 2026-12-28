@@ -16,6 +16,7 @@ const extra=['eyeA','eyeB','lidUA','lidUB','lidLA','lidLB','knuckleA','tipsA','t
 export const SLOTS=Object.freeze({...Object.fromEntries(BONES.map((b,i)=>[b,i])),...Object.fromEntries(extra.map((b,i)=>[b,RIG+i])),plates:RIG+extra.length,threads:RIG+extra.length+plates.length})
 // Loose things hang on threads: the first knot is held by a bone, the rest are left to the air.
 const kept=new Map(),once=f=>{const m=new Map();return k=>{if(!m.has(k))m.set(k,f(k));return m.get(k)}}
+export function keepBody(b){const key=b.kind+b.level;if(!kept.has(key))kept.set(key,b)}
 export const threads=once(kind=>{
   const J=joints(kind),H=J.head,P=J.pelvis,B=build[kind],[hx,,hz]=B.hip,out=[];let slot=SLOTS.threads
   const t=(name,bone,at,n,seg,o={})=>{out.push({name,bone,at,n,seg,slot,hair:false,r:.05,...o});slot+=n}

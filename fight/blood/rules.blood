@@ -1,0 +1,343 @@
+namespace rules
+
+// Pure helpers shared across drift, rest, and hang.
+// Zero extern service imports: sin, cos, exp, hypot and rare cold-path callbacks
+// are supplied by JavaScript via precomputed buffers or yield opcodes.
+
+priv fn abs_f64(x: f64) -> f64 {
+    if x < 0.0 { -x } else if x == 0.0 { 0.0 } else { x }
+}
+
+priv fn min_f64(a: f64, b: f64) -> f64 {
+    if a < b { a } else { b }
+}
+
+priv fn max_f64(a: f64, b: f64) -> f64 {
+    if a > b { a } else { b }
+}
+
+priv fn min_i32(a: i32, b: i32) -> i32 {
+    if a < b { a } else { b }
+}
+
+priv fn max_i32(a: i32, b: i32) -> i32 {
+    if a > b { a } else { b }
+}
+
+@overflow(wrap)
+priv fn floor_i32(x: f64) -> i32 {
+    if x < -1000000.0 { return -1000000 }
+    if x > 1000000.0 { return 1000000 }
+    let t: i32 = x.to_i32()
+    if x < t.to_f64() { t - 1 } else { t }
+}
+
+priv fn cx_of(v: f64, cell: f64, half_x: f64) -> i32 {
+    let q: f64 = if cell == 2.0 { v * 0.5 } else { v / cell }
+    floor_i32(q + half_x)
+}
+
+priv fn cy_of(v: f64, cell: f64) -> i32 {
+    let q: f64 = if cell == 2.0 { v * 0.5 } else { v / cell }
+    floor_i32(q)
+}
+
+priv fn cz_of(v: f64, cell: f64, half_z: f64) -> i32 {
+    let q: f64 = if cell == 2.0 { v * 0.5 } else { v / cell }
+    floor_i32(q + half_z)
+}
+
+priv fn mid_x(x: i32, cell: f64, half_x: f64) -> f64 {
+    (x.to_f64() + 0.5 - half_x) * cell
+}
+
+priv fn mid_y(y: i32, cell: f64) -> f64 {
+    (y.to_f64() + 0.5) * cell
+}
+
+priv fn mid_z(z: i32, cell: f64, half_z: f64) -> f64 {
+    (z.to_f64() + 0.5 - half_z) * cell
+}
+
+// Mulberry32 matching build.mjs dice(seed) bit for bit.
+@overflow(wrap)
+priv fn dice_next(mut a: u32) -> f64 {
+    let add_c: u32 = 0x6D2B79F5
+    a = a + add_c
+    let one: u32 = 1
+    let s15: u32 = 15
+    let t0: u32 = (a ^ (a >> s15)) * (one | a)
+    let c61: u32 = 61
+    let s7: u32 = 7
+    let t1: u32 = (t0 + ((t0 ^ (t0 >> s7)) * (c61 | t0))) ^ t0
+    let s14: u32 = 14
+    (t1 ^ (t1 >> s14)).to_f64() / 4294967296.0
+}
+
+// Material bounce matching law.mjs materials table.
+priv fn bounce_of(mat: u8) -> f64 {
+    let m: u32 = mat.to_u32()
+    if m == 1 { 0.62 }
+    else if m == 2 { 0.30 }
+    else if m == 3 { 0.12 }
+    else if m == 4 { 0.52 }
+    else if m == 5 { 0.58 }
+    else if m == 6 { 0.22 }
+    else if m == 7 { 0.35 }
+    else { 0.22 }
+}
+
+@overflow(wrap)
+priv fn grid_at(x: i32, y: i32, z: i32, x_dim: i32, z_dim: i32) -> i32 {
+    x + x_dim * (z + z_dim * y)
+}
+
+@overflow(wrap)
+priv fn grid_get(cells: [u8], x: i32, y: i32, z: i32, x_dim: i32, y_dim: i32, z_dim: i32) -> u8 {
+    if x >= 0 && y >= 0 && z >= 0 && x < x_dim && y < y_dim && z < z_dim {
+        cells[grid_at(x, y, z, x_dim, z_dim).to_u32()]
+    } else {
+        0
+    }
+}
+
+// Exported Wasm entry points.
+@export("rest_one")
+pub fn rest_one(
+    n: i32,
+    cell: f64,
+    mut lx: [f64],
+    mut lv: [f64],
+    mut lid: [u8],
+    mut lhome: [i32],
+    mut lage: [f32],
+    mut lmode: [u8],
+    mut lby: [u8],
+    mut cells: [u8],
+    origin0: [u8],
+    mut rest_out: [i32],
+    mut state: [i32],
+    held: [i32]
+) -> i32 {
+    let ln: i32 = state[0]
+    let dice_a: u32 = state[1].to_u32()
+    let rc: i32 = state[2]
+    let x_dim: i32 = state[7]
+    let y_dim: i32 = state[8]
+    let z_dim: i32 = state[9]
+    let flags: i32 = state[10]
+    let has_sea: i32 = flags & 2
+    let settled: bool = rest_core(
+        n, cell, x_dim, y_dim, z_dim, has_sea,
+        mut ln, mut dice_a, mut rc,
+        mut lx, mut lv, mut lid, mut lhome, mut lage, mut lmode, mut lby,
+        mut cells, origin0, mut rest_out, held, state[22]
+    )
+    state[0] = ln
+    state[1] = dice_a.to_i32()
+    state[2] = rc
+    if settled { 1 } else { 0 }
+}
+
+@export("drift")
+pub fn drift(
+    dt_in: f64,
+    cell: f64,
+    mut lx: [f64],
+    mut lv: [f64],
+    mut lid: [u8],
+    mut lhome: [i32],
+    mut lage: [f32],
+    mut lmode: [u8],
+    mut lby: [u8],
+    mut cells: [u8],
+    origin0: [u8],
+    wells: [f64],
+    well_dist: [f64],
+    mut rest_out: [i32],
+    mut state: [i32],
+    mut yield_f64: [f64],
+    held: [i32]
+) -> i32 {
+    drift_core(
+        dt_in, cell,
+        mut lx, mut lv, mut lid, mut lhome, mut lage, mut lmode, mut lby,
+        mut cells, origin0, wells, well_dist, mut rest_out, mut state, mut yield_f64, held
+    )
+}
+
+@export("hang")
+pub fn hang(
+    mut cells: [u8],
+    mut seen: [u32],
+    mut tower: [u32],
+    mut flood: [i32],
+    cracks: [i32],
+    mut cuts: [i32],
+    mut cuts_tmp: [i32],
+    mut rows: [u32],
+    mut cut_y: [u8],
+    mut give_out: [i32],
+    mut groan_f64: [f64],
+    mut groan_i32: [i32],
+    mut state: [i32]
+) -> i32 {
+    hang_core(
+        mut cells, mut seen, mut tower, mut flood, cracks,
+        mut cuts, mut cuts_tmp, mut rows, mut cut_y, mut give_out,
+        mut groan_f64, mut groan_i32, mut state
+    )
+}
+
+pub fn main() -> u8 { 0 }
+
+// Native unit tests executed by `blood test`.
+test "mulberry32 dice matches JS build.mjs" {
+    let a: u32 = 23504
+    let r0: f64 = dice_next(mut a)
+    let r1: f64 = dice_next(mut a)
+    assert r0 >= 0.0 && r0 < 1.0
+    assert r1 >= 0.0 && r1 < 1.0
+    assert r0 != r1
+    let b: u32 = 0xFFFFFFFF
+    let r2: f64 = dice_next(mut b)
+    assert r2 >= 0.0 && r2 < 1.0
+    assert b == 0x6D2B79F4
+}
+
+test "rest settles a loose block onto empty ground" {
+    let held: [i32; 2] = [0i32; 2]
+    let lx: [f64; 3] = [1.0, 0.5, 1.0]
+    let lv: [f64; 3] = [0.0, -1.0, 0.0]
+    let lid: [u8; 1] = [6u8]
+    let lhome: [i32; 1] = [0i32]
+    let lage: [f32; 1] = [1.0]
+    let lmode: [u8; 1] = [0u8]
+    let lby: [u8; 1] = [255u8]
+    let cells: [u8; 64] = [0u8; 64]
+    let origin0: [u8; 16] = [1u8; 16]
+    let rest_out: [i32; 4] = [0i32; 4]
+    let state: [i32; 32] = [0i32; 32]
+    state[0] = 1
+    state[1] = 12345
+    state[7] = 4
+    state[8] = 4
+    state[9] = 4
+    state[11] = 99
+    state[14] = 1
+    let ok = rest_one(0, 2.0, mut lx, mut lv, mut lid, mut lhome, mut lage, mut lmode, mut lby, mut cells, origin0, mut rest_out, mut state, held)
+    assert ok == 1
+    assert state[0] == 0
+    assert state[2] == 1
+    let idx: u32 = rest_out[0].to_u32()
+    assert cells[idx] == 6
+}
+
+test "rest never puts a block where somebody stands" {
+    let held: [i32; 2] = [10, 0]
+    let lx: [f64; 3] = [1.0, 0.5, 1.0]
+    let lv: [f64; 3] = [0.0, -1.0, 0.0]
+    let lid: [u8; 1] = [6u8]
+    let lhome: [i32; 1] = [0i32]
+    let lage: [f32; 1] = [1.0]
+    let lmode: [u8; 1] = [0u8]
+    let lby: [u8; 1] = [255u8]
+    let cells: [u8; 64] = [0u8; 64]
+    let origin0: [u8; 16] = [1u8; 16]
+    let rest_out: [i32; 4] = [0i32; 4]
+    let state: [i32; 32] = [0i32; 32]
+    state[0] = 1
+    state[1] = 12345
+    state[7] = 4
+    state[8] = 4
+    state[9] = 4
+    state[11] = 99
+    state[14] = 1
+    state[22] = 1
+    let ok = rest_one(0, 2.0, mut lx, mut lv, mut lid, mut lhome, mut lage, mut lmode, mut lby, mut cells, origin0, mut rest_out, mut state, held)
+    assert ok == 0
+    assert state[0] == 1
+    assert state[2] == 0
+    assert lv[1] == 3.0
+    assert cells[10] == 0
+}
+
+test "drift flies under gravity, bounces, and yields on mode 1 and fast stone" {
+    let held: [i32; 2] = [0i32; 2]
+    let lx: [f64; 6] = [1.0, 5.0, 1.0, 1.0, 5.0, 1.0]
+    let lv: [f64; 6] = [0.0, 0.0, 0.0, 120.0, 0.0, 0.0]
+    let lid: [u8; 2] = [6u8, 1u8]
+    let lhome: [i32; 2] = [0i32, 1i32]
+    let lage: [f32; 2] = [0.5, 0.5]
+    let lmode: [u8; 2] = [1u8, 0u8]
+    let lby: [u8; 2] = [255u8, 0u8]
+    let cells: [u8; 64] = [0u8; 64]
+    let origin0: [u8; 16] = [1u8; 16]
+    let wells: [f64; 3] = [0.0; 3]
+    let well_dist: [f64; 2] = [0.0; 2]
+    let rest_out: [i32; 8] = [0i32; 8]
+    let yield_f64: [f64; 10] = [0.0; 10]
+    yield_f64[9] = 9.8 * 1.7
+    let state: [i32; 32] = [0i32; 32]
+    state[0] = 2
+    state[1] = 99
+    state[7] = 4
+    state[8] = 4
+    state[9] = 4
+    state[11] = 99
+    state[12] = 2
+    state[14] = 2
+    state[16] = 2
+    state[17] = 0
+
+    // Block 1 is fast (vx=120 > 90) so drift yields op 3 (pelt check).
+    let op1 = drift(0.01, 2.0, mut lx, mut lv, mut lid, mut lhome, mut lage, mut lmode, mut lby, mut cells, origin0, wells, well_dist, mut rest_out, mut state, mut yield_f64, held)
+    assert op1 == 3
+    assert state[16] == 1
+    assert state[17] == 1
+    yield_f64[8] = 120.0
+
+    // Resuming finishes block 1 (clamped at world edge or flies) then hits block 0 (mode == 1) and yields op 1.
+    let op2 = drift(0.01, 2.0, mut lx, mut lv, mut lid, mut lhome, mut lage, mut lmode, mut lby, mut cells, origin0, wells, well_dist, mut rest_out, mut state, mut yield_f64, held)
+    assert op2 == 1
+    assert state[16] == 0
+    assert state[17] == 0
+
+    // Next resume completes the loop.
+    let op3 = drift(0.01, 2.0, mut lx, mut lv, mut lid, mut lhome, mut lage, mut lmode, mut lby, mut cells, origin0, wells, well_dist, mut rest_out, mut state, mut yield_f64, held)
+    assert op3 == 0
+}
+
+test "hang finds a floating component, marks seen, and yields fall" {
+    let cells: [u8; 64] = [0u8; 64]
+    let i: u32 = grid_at(2, 2, 2, 4, 4).to_u32()
+    cells[i] = 6
+    let seen: [u32; 64] = [0u32; 64]
+    let tower: [u32; 64] = [0u32; 64]
+    let flood: [i32; 64] = [0i32; 64]
+    let cracks: [i32; 3] = [2, 1, 2]
+    let cuts: [i32; 3] = [0i32; 3]
+    let cuts_tmp: [i32; 3] = [0i32; 3]
+    let rows: [u32; 4] = [0u32; 4]
+    let cut_y: [u8; 4] = [0u8; 4]
+    let give_out: [i32; 12] = [0i32; 12]
+    let groan_f64: [f64; 8] = [0.0; 8]
+    let groan_i32: [i32; 6] = [0i32; 6]
+    let state: [i32; 32] = [0i32; 32]
+    state[7] = 4
+    state[8] = 4
+    state[9] = 4
+    state[15] = 3
+    state[18] = 1
+
+    let op1 = hang(mut cells, mut seen, mut tower, mut flood, cracks, mut cuts, mut cuts_tmp, mut rows, mut cut_y, mut give_out, mut groan_f64, mut groan_i32, mut state)
+    assert op1 == 2
+    assert state[3] == 1
+    assert state[19] == 1
+    assert state[20] == 2
+    assert seen[i] == 1
+    assert flood[0] == i.to_i32()
+
+    let op2 = hang(mut cells, mut seen, mut tower, mut flood, cracks, mut cuts, mut cuts_tmp, mut rows, mut cut_y, mut give_out, mut groan_f64, mut groan_i32, mut state)
+    assert op2 == 0
+}

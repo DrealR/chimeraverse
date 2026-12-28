@@ -8,6 +8,7 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const rules=[
+  ['fight/games/books/moon-rule',()=>import('../fight/games/books/moon-rule/laws.mjs'),()=>import('../fight/games/books/moon-rule/cases.mjs'),new URL('../fight/games/books/moon-rule/src/lib.rt',import.meta.url)],
   ['fight/black-hole-rattle',()=>import('../fight/black-hole-rattle/laws.mjs'),()=>import('../fight/black-hole-rattle/cases.mjs'),new URL('../fight/black-hole-rattle/src/lib.rt',import.meta.url)],
   ['fight/clearview-rattle',()=>import('../fight/clearview-rattle/laws.mjs'),()=>import('../fight/clearview-rattle/cases.mjs'),new URL('../fight/clearview-rattle/src/lib.rt',import.meta.url)],
   ['fight/hold-rattle',()=>import('../fight/hold-rattle/laws.mjs'),()=>import('../fight/hold-rattle/cases.mjs'),new URL('../fight/hold-rattle/src/lib.rt',import.meta.url)],
@@ -28,6 +29,9 @@ const rules=[
   ['fight/games/moving/flight-check',()=>import('../fight/games/moving/flight-check/laws.mjs'),()=>import('../fight/games/moving/flight-check/cases.mjs'),new URL('../fight/games/moving/flight-check/src/lib.rt',import.meta.url)],
   ['fight/games/moving/flight-rattle',()=>import('../fight/games/moving/flight-rattle/laws.mjs'),()=>import('../fight/games/moving/flight-rattle/cases.mjs'),new URL('../fight/games/moving/flight-rattle/src/lib.rt',import.meta.url)],
   ['fight/games/moving/gait-check',()=>import('../fight/games/moving/gait-check/laws.mjs'),()=>import('../fight/games/moving/gait-check/cases.mjs'),new URL('../fight/games/moving/gait-check/src/lib.rt',import.meta.url)],
+  ['fight/games/moving/rig-check',()=>import('../fight/games/moving/rig-check/laws.mjs'),()=>import('../fight/games/moving/rig-check/cases.mjs'),new URL('../fight/games/moving/rig-check/src/lib.rt',import.meta.url)],
+  ['fight/answer-rattle',()=>import('../fight/answer-rattle/laws.mjs'),()=>import('../fight/answer-rattle/cases.mjs'),new URL('../fight/answer-rattle/src/lib.rt',import.meta.url)],
+  ['fight/join-field/pad-rattle',()=>import('../fight/join-field/pad-rattle/laws.mjs'),()=>import('../fight/join-field/pad-rattle/cases.mjs'),new URL('../fight/join-field/pad-rattle/src/lib.rt',import.meta.url)],
   ['city/join/rattle',()=>import('../city/join/rattle/laws.mjs'),()=>import('../city/join/rattle/cases.mjs'),new URL('../city/join/rattle/src/lib.rt',import.meta.url)],
   ['fight/air-rattle',()=>import('../fight/air-rattle/laws.mjs'),()=>import('../fight/air-rattle/cases.mjs'),new URL('../fight/air-rattle/src/lib.rt',import.meta.url)],
   ['fight/awaken-rattle',()=>import('../fight/awaken-rattle/laws.mjs'),()=>import('../fight/awaken-rattle/cases.mjs'),new URL('../fight/awaken-rattle/src/lib.rt',import.meta.url)],

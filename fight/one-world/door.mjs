@@ -31,16 +31,17 @@ export function differ(mine,theirs){
 }
 
 // The two seals of one connection. side: 'host' or 'page'. ours and theirs: the random parts of the host and the page.
-export async function makeSeal(key,fromHost,fromPage,side){
+const serial=()=>{let last=Promise.resolve();return (work,read)=>last=last.then(work).then(read)}
+export async function makeSeal(key,fromHost,fromPage,side,order=serial){
   const raw=bytes(key);if(raw.length!==KEY||fromHost.length!==NONCE||fromPage.length!==NONCE)throw new Error('Not a key')
   const salt=new Uint8Array(NONCE*2);salt.set(fromHost);salt.set(fromPage,NONCE);const base=await S().importKey('raw',raw,'HKDF',false,['deriveKey'])
   const one=(way,use)=>S().deriveKey({name:'HKDF',hash:'SHA-256',salt,info:new TextEncoder().encode('chimera one-world 1 '+way)},base,{name:'AES-GCM',length:256},false,[use])
   const out=await one(side==='host'?'to page':'to host','encrypt'),into=await one(side==='host'?'to host':'to page','decrypt'),iv=n=>{const b=new Uint8Array(12);new DataView(b.buffer).setBigUint64(4,BigInt(n));return b}
-  let sent=0,heard=0,going=Promise.resolve(),coming=Promise.resolve()
+  let sent=0,heard=0;const going=order(),coming=order()
   return {
     // Everything stays in the order it was said in, although each one takes its own time.
-    seal(kind,body){const plain=typeof body==='string'?new TextEncoder().encode(body):body,b=new Uint8Array(plain.length+1);b[0]=kind;b.set(plain,1);const n=sent++;return going=going.then(()=>S().encrypt({name:'AES-GCM',iv:iv(n)},out,b)).then(v=>new Uint8Array(v))},
-    open(b){const n=heard++;return coming=coming.then(()=>S().decrypt({name:'AES-GCM',iv:iv(n)},into,b)).then(v=>{const a=new Uint8Array(v);if(!a.length||a[0]>PIECE)throw new Error('Not a message');return {kind:a[0],body:a.subarray(1)}})}
+    seal(kind,body){const plain=typeof body==='string'?new TextEncoder().encode(body):body,b=new Uint8Array(plain.length+1);b[0]=kind;b.set(plain,1);const n=sent++;return going(()=>S().encrypt({name:'AES-GCM',iv:iv(n)},out,b),v=>new Uint8Array(v))},
+    open(b){const n=heard++;return coming(()=>S().decrypt({name:'AES-GCM',iv:iv(n)},into,b),v=>{const a=new Uint8Array(v);if(!a.length||a[0]>PIECE)throw new Error('Not a message');return {kind:a[0],body:a.subarray(1)}})}
   }
 }
 export const textOf=b=>new TextDecoder('utf-8',{fatal:true}).decode(b)

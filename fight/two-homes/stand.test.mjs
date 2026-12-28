@@ -104,3 +104,26 @@ test('a short yard can fit only six full shares and eight more MJ',()=>{
  assert.equal(g.inJ,80*MJ);assert.equal(p.stockpile.stoneKg+p.stockpile.metalKg,0)
  assert.equal(s.fighters[7].charge,26*MJ)
 })
+
+test('a full visiting crew can share the last few MJ without exceeding the 180 MJ frame',()=>{
+ const {s,g,p,f,give,close}=scene()
+ const ids=[0,1,2,3,4,5,6,7,8,9,20,21,22,23,24,10,11,12]
+ s.fighters=Array.from({length:30},(_,i)=>({...structuredClone(f),i,side:ids.includes(i)?0:1,charge:18*MJ}))
+ s.stats.day.welcome={visits:ids.slice(-3).map(i=>({i,host:0,at:457}))}
+ p.stockpile={stoneKg:1800,metalKg:3600}
+ const all=ids.map(i=>s.fighters[i])
+ all[0].charge+=2*MJ
+ assert.deepEqual(all.map(h=>give(h)),[12,...Array(16).fill(10),8])
+ assert.equal(g.inJ,180*MJ)
+ assert.equal(g.by.length,18)
+ assert.ok(validStand(s,g,0))
+ assert.equal(give(all[17]),0)
+ assert.equal(all[17].charge,10*MJ)
+ assert.doesNotThrow(()=>limits(g))
+ const bad=structuredClone(g)
+ bad.by[17].mj++;bad.inJ+=MJ;bad.charge+=MJ;bad.stoneKg+=6;bad.metalKg+=12
+ assert.equal(validStand(s,bad,0),false)
+ s.time=END;close()
+ assert.ok(validStand(s,g,0))
+ assert.deepEqual(p.stockpile,{stoneKg:1800,metalKg:3600})
+})

@@ -1,5 +1,6 @@
 // Ask for a controllable path. Nothing here can move a body, award contact,
 // add energy or read a future press. The arena still pays for every turn.
+import {remember,guided} from '../../join-field/hands.mjs'
 import {may_pursue} from './pursuit-rule/laws.mjs'
 const {min,max,hypot,sin,cos}=Math
 const len=a=>hypot(a[0],a[1],a[2]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
@@ -28,7 +29,7 @@ export function leg(f,o,u,wing){
 }
 export function footwork(people,step){
  const rows=people.map((p,i)=>({when:-1,to:-1,wing:(i%3-1)*(i%2?1:-1),previous:null}))
- return function run(s,i,o,u){
+ function run(s,i,o,u){
    const f=s.f[i],h=people[i]?.chassis,m=rows[i]
    const conflict=Number(!o||o.out||f.out||f.down>0||f.hold||f.heldBy.length||f.within>=0||o.within>=0||o.side===f.side?1:0)|
      (f.step||f.draw||f.act?.live||f.seam||(f.meet&&s.time-f.meet.at<1.15)||u?.stays?2:0)|
@@ -61,16 +62,17 @@ export function footwork(people,step){
    m.previous=move.slice()
    return {...u,move}
  }
+ return remember(run,rows)
 }
 // A chase and the edge of the ring can both override a swimmer's
 // wish to surface. Let the dive play out, then use the ordinary stick.
 // Never teleport a fighter, grant charge, or break a player's hold.
 export function riseTogether(){
  const since=new Float64Array(30).fill(-1)
- return function recover(s,input,player){
+ function recover(s,input,player){
    for(let i=3;i<30;i++){
      const f=s.f[i],u=input[i]
-     if(i===player||f.out||f.x[1]>=-1||s.phase!=='fight'){
+     if(guided(player,i)||f.out||f.x[1]>=-1||s.phase!=='fight'){
        since[i]=-1;continue
      }
      if(since[i]<0)since[i]=s.time
@@ -82,4 +84,5 @@ export function riseTogether(){
      input[i]={...u,move:[x*drift,.88,z*drift],boost:true,stays:false,stroke:null,guard:false,power:null,grab:false,gather:false}
    }
  }
+ return remember(recover,since)
 }

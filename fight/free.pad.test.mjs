@@ -37,6 +37,7 @@ test('fight up there and stay up there',{skip},()=>{
   if(W().mood==='fight')hold([RIGHT],40);frames(60);assert.equal(W().mood,'calm')
 })
 test('fly any way you lean, faster with cross, and stop where you let go',{skip},()=>{
+  C.arena.s.minds[1-C.me]=false // flying alone: a rival who holds you slows you down, as it should, and this is not about that
   for(let i=0;i<60&&W().high<450;i++)hold([X],20);const x=[...me().x];hold([X],120,[0,-1]);const v=len(me().v);assert.ok(v>80,`${v} m/s`);assert.ok(len(sub(me().x,x))>90);frames(900);assert.ok(W().high<415);assert.ok(len(me().v)<3,`still ${len(me().v)} m/s`);assert.equal(C.trip,null)
 })
 test('hold circle and you come back down, all the way to your feet',{skip},()=>{

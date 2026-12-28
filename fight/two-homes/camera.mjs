@@ -1,3 +1,4 @@
+import {homeSide,pending} from './accord.mjs'
 import {minutes,point} from './square.mjs'
 import {report} from './forum.mjs'
 import {limits,END} from './stand.mjs'
@@ -36,7 +37,7 @@ export function overviewFrame(s,time=0,calm=false,aspect=16/9){
   const eye=add(add(mid,dirSide,dist),[0,dist*0.22,0])
   const f=unit(sub(mid,eye))
   const r=rightOf(f)
-  return {eye,f,r,fov,yaw:atan2(f[0],-f[2]),base:mid,city:-1,planetIndex:-1,inSpace:true,overview:true,subject:'Both worlds'}
+  return {eye,f,r,fov,yaw:atan2(f[0],-f[2]),base:mid,city:-1,planetIndex:-1,inSpace:true,overview:true,subject:s.planets.length>3?'All worlds':'Both worlds'}
 }
 
 // Pick the most compelling moment for the match director.
@@ -99,6 +100,15 @@ export function squareLens(s,i,yaw,zoom,aspect,calm){
    subject:p.name+'  ·  '+report(s,i)+(a.closed?'':'  ·  Open Crew')}
 }
 
+function invitationShot(s,current){
+  const calls=s.stats?.day?.welcome?.calls
+  if(!calls)return null
+  const c=calls.find(c=>c&&current?.id===c.i)||calls.find(Boolean)
+  if(!c)return null
+  const who=s.fighters[c.i].name,host=s.planets[c.host].name
+  return {kind:'fighter',id:c.i,priority:9.25,invitation:true,
+    label:c.yes?who+' riding to '+host:host+' offers '+who+' a place'}
+}
 export function directMatch(s,currentSubject){
   // 1. Active 20-second planet break warning!
   for(let k=0;k<s.planets.length;k++){
@@ -109,7 +119,12 @@ export function directMatch(s,currentSubject){
   const last=lastLight(s,currentSubject)
   if(last)return last
   const town=meeting(s)
-  if(town)return town  // 2. Mid-air clash halfway between the planets!
+  if(town)return town
+  // The choice belongs to the person lying there. Keep the entire ride
+  // in view without displacing a selected camera or a planet warning.
+  const guest=invitationShot(s,currentSubject)
+  if(guest)return guest
+  // 2. Mid-air clash halfway between the planets!
   for(let i=0;i<s.fighters.length;i++){
     const a=s.fighters[i]
     if(a.state!=='up'||a.zone!=='space')continue
@@ -262,8 +277,8 @@ function orbitLens(){
 
 // A view can follow anyone. Only a pilot from the player's home can take
 // the controls. A wide shot or a rival must not steal the saved seat.
-export function boardPilot(crew,home,first,focus){
-  const free=f=>f&&(home<0||f.side===home)&&(f.state==='up'||f.state==='aboard')
+export function boardPilot(crew,home,first,focus,s){
+  const free=f=>f&&(home<0||(f.i===undefined?f.side:homeSide(f.i))===home)&&(f.state==='up'||f.state==='aboard'||s&&pending(s,f.i))
   if(free(crew[focus]))return crew[focus]
   if(free(crew[first]))return crew[first]
   return crew.find(free)??null
@@ -327,11 +342,11 @@ export function makeCamera({calm=false}={}){
     }else{
       heldFor+=dt
       const cand=directMatch(s,held)
-      if(!held||heldFor>=HOLD_MIN||(cand.priority>=9&&cand.priority>held.priority)){
+      if(held?.invitation||!held||heldFor>=HOLD_MIN||(cand.priority>=9&&cand.priority>held.priority)){
         if(!held||cand.kind!==held.kind||cand.id!==held.id){
           held=cand;heldFor=0
         }else{
-          held.label=cand.label
+          held=cand
         }
       }
       pick=held
@@ -374,7 +389,7 @@ export function makeCamera({calm=false}={}){
       curEye=shot.eye;curLook=shot.aim
       return {eye:curEye,f:shot.forward,r:shot.right,fov:.94,yaw:az,base:free?who.worldPos:p.top,
         city:free?-1:p.worldIndex,planetIndex:free?-1:who.planet,inSpace:free,overview:false,
-        followId:ship?-1:pick.id,subject:pick.label}
+        followId:ship?-1:pick.id,subject:pick.label,invitation:!!pick.invitation}
     }
     let focus,inSpace,city,planetIndex,base,dist
     if(pick.kind==='planet'){

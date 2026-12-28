@@ -4,6 +4,8 @@ import {callBack} from './returning/home.mjs'
 // The arena is the only physics. This file deals the cast, keeps the closing circle, reads what happened and says how it ended.
 //
 // Rule: the same seed and the same presses give the same match, on a page and without one.
+import {keep} from '../kept.mjs'
+import {borrow,beginnings} from '../join-field/hands.mjs'
 import {trades} from './contact/law.mjs'
 import {stay} from './contact/stay.mjs'
 import {riseTogether} from './harbor/footwork.mjs'
@@ -60,8 +62,8 @@ export function games({seed=1,many=MOST,seat=-1,town=TOWN,place=seed,looks=false
   const news=[],told=[],say=e=>{const x={...e,at:s.time};news.push(x);told.push(x)}
   const grow=growth({s,first:people.map(p=>p.first),news:say})
   if(large&&show&&many===30)equip(people,grow)
-  let who=seat
-  const bond=bonds({s,temper:people.map(p=>p.temper),ways:grow.ways,left,news:say,seat:()=>who})
+  let who=seat,crew=null,record=null
+  const bond=bonds({s,temper:people.map(p=>p.temper),ways:grow.ways,left,news:say,seat:i=>crew?.has(i)?i:who})
   const training=large&&show&&many===30?familiar(s,people,grow):grow
   const swift=swiftOf(s),minds=people.map((p,i)=>mind(i,{s,grow:training,bond,left,temper:p.temper,seed,ring:()=>rim(s.time),roofAt:()=>roof(s.time),swift}))
   const tour=show?flight({s,seed,people,coat,known,still}):null,dive=large&&show&&many===30?riseTogether():null
@@ -123,7 +125,7 @@ export function games({seed=1,many=MOST,seat=-1,town=TOWN,place=seed,looks=false
     u[w]={...p,gather:true}
   }
   function known(i,u){const out={...u};let no=null
-    if(every&&i===who)return out // a person's hands have every power, whoever they sit in
+    if(every&&(i===who||crew?.has(i)))return out // a person's hands have every power, whoever they sit in
     if(out.power&&!grow.can(i,NEEDS[out.power])){no=NEEDS[out.power];out.power=null}
     if(out.push&&!grow.knows(i,'push')){no='push';out.push=false}
     if(no&&!(s.time-(refused[no]??-9)<2.5)){refused[no]=s.time;say({type:'notyet',by:i,way:no,seen:grow.who[i].seen[no]??0})}
@@ -143,26 +145,30 @@ export function games({seed=1,many=MOST,seat=-1,town=TOWN,place=seed,looks=false
   const peel=plans&&routing===1?wallTurns(solid,CELL):null
   const readHands=large?readDraw(people,solid,CELL,price.beam,known):null
   const play=tape?tapes(tape):null,refused={}
-  function step(input=null){
+  function step(input=null,shared=null){
     if(result)return result
+    if(!s.tick)beginnings.get(step)?.()
     told.length=0;grow.gave.fill(0)
     let u0=null
-    if(play){const p=play(s.tick);who=p.seat;u0=p.input}
+    crew=shared
+    if(crew)who=-1
+    else if(play){const p=play(s.tick);who=p.seat;u0=p.input}
     else if(who>=0||input?.seat!==undefined){if(input?.seat!==undefined)who=input.seat
       const text=JSON.stringify([who,who>=0?press(input):null]);if(text!==held){held=text;mine.push([s.tick,...JSON.parse(text)])}u0=mine.length?mine.at(-1)[2]:null}
-    const u=minds.map((m,i)=>i===who?{...still,...known(i,u0??{})}:tour?tour.play(i,m):m())
-    if(who>=0&&u0?.join!==undefined&&u0.join!==null){const j=u0.join;if(u0.join!==read){if(j>=0)bond.ask(who,j);else if(j===-2)bond.leave(who,'your word')}}
+    const u=minds.map((m,i)=>crew?.has(i)?{...still,...known(i,crew.get(i))}:i===who?{...still,...known(i,u0??{})}:tour?tour.play(i,m):m())
+    if(crew)borrow(crew,u,bond,mine,s.tick,record??=new Map())
+    else if(who>=0&&u0?.join!==undefined&&u0.join!==null){const j=u0.join;if(u0.join!==read){if(j>=0)bond.ask(who,j);else if(j===-2)bond.leave(who,'your word')}}
     read=u0?.join??null
     // Whoever lost their blade calls it home as soon as nobody stands too close, as a person does with the same button.
-    if(every&&powers===2){const D=a.arms();for(const f of s.f){const call=callBack(D,f,who);if(call!==false)u[f.i]={...u[f.i],call}}}
-    else if(every){const D=a.arms();for(const f of s.f)if(f.i!==who&&!f.out&&(f.arms.calls>=0||D.wants(f)&&!D.armed(f)))u[f.i]={...u[f.i],call:true}}
-    if(large)for(const f of s.f)if(f.i!==who)u[f.i]=steer(s,f,s.f[u[f.i]?.target??f.target],u[f.i])
-    if(many>2)stay(s,u,who,{girth})
-    if(plans)plans.act(s,u,who)
-    if(dive)dive(s,u,who)
-    if(readHands)readHands(s,u,who)
-    if(peel)peel(s,u,who,tour.stats)
-    if(clash&&s.seams.length)for(const f of s.f)if(f.i!==who&&!f.out&&f.seam)u[f.i]=a.clashInput(f.i,u[f.i])
+    if(every&&powers===2){const D=a.arms();for(const f of s.f){if(crew?.has(f.i))continue;const call=callBack(D,f,who);if(call!==false)u[f.i]={...u[f.i],call}}}
+    else if(every){const D=a.arms();for(const f of s.f)if(f.i!==who&&!crew?.has(f.i)&&!f.out&&(f.arms.calls>=0||D.wants(f)&&!D.armed(f)))u[f.i]={...u[f.i],call:true}}
+    if(large)for(const f of s.f)if(f.i!==who&&!crew?.has(f.i))u[f.i]=steer(s,f,s.f[u[f.i]?.target??f.target],u[f.i])
+    if(many>2)stay(s,u,crew??who,{girth})
+    if(plans)plans.act(s,u,crew??who)
+    if(dive)dive(s,u,crew??who)
+    if(readHands)readHands(s,u,crew??who)
+    if(peel)peel(s,u,crew??who,tour.stats)
+    if(clash&&s.seams.length)for(const f of s.f)if(f.i!==who&&!crew?.has(f.i)&&!f.out&&f.seam)u[f.i]=a.clashInput(f.i,u[f.i])
     if(large)for(const f of s.f){const q=lastFree[f.i];q[0]=f.x[0];q[1]=f.x[1];q[2]=f.x[2]}
     if(every)arrive(u,who)
     hands=u;a.step(u);if(plans)plans.note(s);if(large&&!s.aloft)for(const f of s.f)footing(grid,f,lastFree[f.i]);hear();grow.step(STEP,u);bond.step();circle()
@@ -172,9 +178,10 @@ export function games({seed=1,many=MOST,seat=-1,town=TOWN,place=seed,looks=false
     return result
   }
   const press=u=>{const {seat:_,...x}=u??{};return x}
-  return {a,s,seed,many,people,place,show,swap,every,powers:every?powers:0,routing:peel?1:0,contest:clash?contest:0,walls:walls===1||walls===2?walls:0,medium,stats:tour?.stats,own:own?(show?2:0):-1,grow,bond,step,rest,gave:i=>grow.gave[i],get hands(){return hands},news,falls,tally,ring:()=>rim(s.time),roof:()=>roof(s.time),left:i=>coat[i],tape:mine,pairs,get told(){return told},get seat(){return who},
+  keep(step,()=>({set:[hands,result,leaked,record,sat,fill,read],held:[coat,news,told,grow,bond.step,minds,tour,memo,last,falls,tally,pairs,refused,plans,dive,readHands,peel,lastFree,swift]}),v=>{[hands,result,leaked,record,sat,fill,read]=v})
+  return {a,s,seed,many,people,place,show,swap,town,mediumRevision:medium?1:0,every,powers:every?powers:0,routing:peel?1:0,contest:clash?contest:0,walls:walls===1||walls===2?walls:0,medium,stats:tour?.stats,own:own?(show?2:0):-1,grow,bond,step,rest,gave:i=>grow.gave[i],get hands(){return hands},news,falls,tally,ring:()=>rim(s.time),roof:()=>roof(s.time),left:i=>coat[i],tape:mine,pairs,get told(){return told},get seat(){return crew?.here??who},
     // step() is sealed at the verdict. Release the hand without inventing another tick or a tape input.
-    releaseAfterBell(){if(result)who=-1},get result(){return result},get leaked(){return leaked}}
+    releaseAfterBell(){if(result){who=-1;crew=null}},get result(){return result},get leaked(){return leaked}}
 }
 // The presses of a person, kept only where they change.
 export const tapes=list=>{let k=0,now={seat:-1,input:null};return tick=>{while(k<list.length&&list[k][0]<=tick){now={seat:list[k][1],input:list[k][2]};k++}return now}}

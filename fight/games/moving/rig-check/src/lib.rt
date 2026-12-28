@@ -1,0 +1,13 @@
+/* Never use the distant stand-in at a featured lens. The first byte is
+ * the ordinary detail tier. The second is one for a living subject. */
+#[total]
+pub fn need_rig(detail: u8, featured: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures complete { detail < 2 → result ≡ 0 }
+    ensures offscreen { featured ≠ 1 → result ≡ 0 }
+    ensures repair { detail ≥ 2 ∧ featured ≡ 1 → result ≡ 1 }
+{
+    if detail < 2 { 0 } else {
+       if featured == 1 { 1 } else { 0 }
+    }
+}

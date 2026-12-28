@@ -1,3 +1,4 @@
+import {signed,pending,MAX_CREW,homeSide} from './accord.mjs'
 import {makeForum} from './forum.mjs'
 // The view of an actual person, in this sky, at this tick.
 import {JOBS} from './pilots.mjs'
@@ -14,12 +15,13 @@ export function makeCrew({nav,root,add,button,say,attr,press,show,open,command})
  const tabs=[0,1].map(i=>button(worlds,'',()=>choose(i)))
  const forum=makeForum({sheet,add,say,attr,press,show,button,command})
  const circle=add(sheet,'div','stars')
- const pilots=Array.from({length:15},(_,j)=>button(circle,'',()=>{
+ const pilots=Array.from({length:MAX_CREW},(_,j)=>button(circle,'',()=>{
    target=model.sides[side].roster[j]?.id??-1;sync()
  }))
  const hero=add(sheet,'div','folio')
  const person=add(hero,'div','who'),title=add(person,'b','title small'),badge=add(person,'span','signal')
  const status=add(hero,'div','dim')
+ const origin=add(hero,'div','tip')
  const role=add(hero,'div','oath')
  const cost=add(hero,'strong'),act=add(hero,'div','tip'),debt=add(hero,'div','dim')
  const rail=add(hero,'div','rail')
@@ -39,21 +41,22 @@ export function makeCrew({nav,root,add,button,say,attr,press,show,open,command})
    if(sheet.hidden||!model)return
    const s=model,at=s.fighters[s.seat]||s.fighters[picked]
    if(side<0)side=at?.side??(viewing>=0?viewing:home<0?0:home)
-   if(target<0)target=at?.side===side&&at.hero?at.i:s.fighters.find(f=>f.side===side&&f.hero)?.i??side*10
-   for(let i=0;i<2;i++){say(tabs[i],s.sides[i].name);press(tabs[i],i===side)}
+   if(target>=0&&s.fighters[target]?.side!==side)side=s.fighters[target].side
+   if(target<0)target=at?.side===side?at.i:s.fighters.find(f=>f.side===side&&f.hero)?.i??s.sides[side].roster[0].id
+   for(let i=0;i<2;i++){say(tabs[i],s.sides[i].name+(s.stats.day?.welcome?.visits.length?' · '+s.sides[i].roster.length:''));press(tabs[i],i===side)}
    forum(s,side)
    for(let j=0;j<pilots.length;j++){
      const f=s.fighters[s.sides[side].roster[j]?.id],b=pilots[j]
       show(b,!!f)
       if(!f)continue
-     say(b,(f.hero?'✦  ':'')+f.name)
+     say(b,(signed(s,f.i)?'⇄  ':f.hero?'✦  ':'')+f.name)
      press(b,f.i===target);attr(b,'data-up',f.state)
      if(b.style)b.style.borderLeftColor=f.hero?.tint??'#82929e88'
    }
    const f=s.fighters[target],h=f.hero,r=s.sides[side].roster[f.slot]
-   const mine=home<0||home===f.side,up=f.state==='up'||f.state==='aboard'
+   const birth=homeSide(f.i),mine=home<0||home===birth,up=f.state==='up'||f.state==='aboard'
    const p=s.lessons?.person(target)
-   say(stamp,home<0?'Two Homes':mine?'Born here':'Across the water')
+   say(stamp,home<0?'Two Homes':mine?'Born on '+s.planets[birth].name:'Across the water')
    say(title,f.name);say(badge,p?'Level '+p.level:'')
    say(status,(f.state==='up'?f.zone==='space'?'Crossing':s.planets[f.planet].name:f.state==='down'?'Waiting for rescue':f.state==='carried'?'Being carried':'Aboard')+'  ·  '+
      (target===s.seat?'In your hands':r.job)+'  ·  '+(f.charge/1e6).toFixed(1)+' MJ')
@@ -65,10 +68,19 @@ export function makeCrew({nav,root,add,button,say,attr,press,show,open,command})
      say(act,h.use);say(debt,h.debt)
      say(where,h.book+'  /  '+h.year+'  ·  '+h.land+'. Teacher — '+h.teacher+'. A bond with '+h.bond+'.')
    }
-   show(play,mine&&up&&f.i!==s.seat)
-   say(play,'Play as '+f.name)
+   const call=pending(s,f.i),stay=signed(s,f.i)
+   show(origin,!!call||!!stay)
+   if(call||stay){
+     const now=s.planets[(call||stay).host].name
+     say(origin,'Born on '+s.planets[birth].name+'  ·  '+(call?
+       (call.yes?'On board for ':'A place offered by ')+now:
+       'Serving '+now+' after '+stay.wait+' s down. '+(stay.lit?'You brought the light back. ':'')+
+       'Return to your first heart in the evening with empty hands.'+(stay.lit?'':' If it goes dark, bring 16 MJ.')))
+   }
+   show(play,mine&&(up||!!call)&&f.i!==s.seat)
+   say(play,(call&&!call.yes?'Answer as ':'Play as ')+f.name)
    say(follow,f.i===s.seat?'Watch me':'Follow')
-   const send=mine&&s.seat>=0&&target!==s.seat&&f.state==='up'&&f.zone==='planet'&&f.planet===side
+   const send=s.fighters[s.seat]?.side===f.side&&s.seat>=0&&target!==s.seat&&f.state==='up'&&f.zone==='planet'&&f.planet===side
    show(jobs,send)
    if(send){
      const what=r.wish?r.accepted?'Agreed to '+r.wish.job+'.':'Declined — '+r.refusedWhy+'.':'Ask for a job. They can say no.'

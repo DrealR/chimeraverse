@@ -1,3 +1,5 @@
+import {goods,inHand} from './parcels.mjs'
+import {berth,route} from './atlas.mjs'
 import {scatter} from './cargo.mjs'
 import {lantern} from './lantern.mjs'
 // Deji's shared sky. Times and distances refer to the same running match.
@@ -5,7 +7,7 @@ import {lantern} from './lantern.mjs'
 import {battleWorld} from './cinder.mjs'
 import {gain,START_SPEED,MAX_SPEED,GAIN} from './growth.mjs'
 export const DAY=600,COUNT=30
-export const homeSide=i=>i<10||i>=20&&i<25?0:1
+export {homeSide} from './accord.mjs'
 export const homeSlot=i=>i<20?i%10:10+i%5
 export function bell(time){
  const seconds=time%DAY
@@ -17,22 +19,31 @@ export function middle(arch){
  const {R}=battleWorld
  return {...battleWorld,role:'contested',top,at:[top[0],top[1]-R,top[2]],yardAt:[0,2,-32],deposits:{metalBlocks:144,stoneBlocks:180,lightVeins:80}}
 }
-export const foot=(p,margin=.005)=>p===2?.5:p===0?margin:1-margin
-export const bearing=f=>f.destPlanet===2?(f.u<.5?1:-1):f.destPlanet===1?1:-1
+export const foot=(p,margin=.005)=>p>=2?berth(p):p===0?margin:1-margin
+export const bearing=f=>f.destPlanet>=2?(f.u<berth(f.destPlanet)?1:-1):f.destPlanet===1?1:-1
 export function progress(f){
+  if(f.destPlanet>=3||f.planet>=3){
+    const end=berth(f.destPlanet),start=berth(f.planet),span=Math.abs(end-start)
+    if(span)return Math.max(0,1-Math.abs(f.u-end)/span)
+  }
   if(f.destPlanet===2)return 1-2*Math.abs(f.u-.5)
   const u=f.destPlanet===1?f.u:1-f.u
   return f.planet===2||f.fromMiddle?Math.max(0,2*u-1):u
 }
-export const reached=f=>f.destPlanet===2?f.u===.5:f.destPlanet===1?f.u>=.999:f.u<=.001
+export const reached=f=>f.destPlanet>=2?f.u===berth(f.destPlanet):f.destPlanet===1?f.u>=.999:f.u<=.001
 export function sail(f,dir,step){
  const u=f.u+dir*step
- return f.destPlanet===2?(dir>0?Math.min(.5,u):Math.max(.5,u)):Math.max(0,Math.min(1,u))
+ const end=berth(f.destPlanet)
+ return f.destPlanet>=2?(dir>0?Math.min(end,u):Math.max(end,u)):Math.max(0,Math.min(1,u))
 }
 export function where(s,f,otherwise){
  if(!s.stats.day)return otherwise
  const home=f.side,cargo=f.carry??f.cargo
  if(f.planet!==home&&(f.carryingBody>=0||cargo?.metalKg>0||cargo?.stoneKg>0))return home
+ if(f.planet!==home&&Number.isInteger(f.i)&&inHand(goods(s),f.i))return home
+ const aimed=route(s,f)
+ if(aimed>=0&&!cargo?.stoneKg&&!cargo?.metalKg&&!(f.carryingBody>=0))return aimed
+ if(f.planet>=3)return home
  if(f.planet===2)return bell(s.time).name==='Evening'&&!s.planets[1-home].broken?1-home:home
  if(f.planet!==home||s.planets[2].broken||s.planets[home].broken)return otherwise
  // Every third scout breaks for the rival heart during the evening.

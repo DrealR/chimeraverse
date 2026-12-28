@@ -1,3 +1,5 @@
+import {ports,goodRoutes} from './atlas.mjs'
+import {account} from './accord.mjs'
 import {checkSquare} from './square.mjs'
 import {nightCount} from './watch.mjs'
 // One day can be folded at any tick. The old grid is rebuilt from its seed.
@@ -73,11 +75,12 @@ function verifyDay(s){
  need(d&&d.number===clock.n&&d.phase===clock.name&&count(d.arks,2)&&count(d.pace,COUNT)&&count(d.source,COUNT),'the calendar')
  need(d.pace.every(n=>Number.isFinite(n)&&n>=START_SPEED&&n<=MAX_SPEED+.000001),'the earned speed')
  need(s.atom.tail===undefined||Number.isFinite(s.atom.tail)&&Math.abs(s.atom.tail)<.00001,'reserve rounding')
+ need(goodRoutes(s),'the new routes')
  need(nightCount(s),'the guardian ledger')
  need(checkSquare(s),'the morning ledger')
  need([d.claim,d.held,d.hauls,d.shipped,d.roots].every(a=>count(a,2)&&a.every(positive))&&d.claim.every(n=>n<=8),'the crossing')
  const id=k=>safe(k,COUNT-1)&&k>=-1
- const land=q=>['planet','space'].includes(q.zone)&&safe(q.planet,2)&&q.planet>=0&&vector(q.localPos)
+ const land=q=>['planet','space'].includes(q.zone)&&safe(q.planet,s.planets.length-1)&&q.planet>=0&&vector(q.localPos)
  need(Array.isArray(d.trails)&&d.trails.length<=16&&d.trails.every(t=>(t.to===0||t.to===1)&&positive(t.kg)&&positive(t.at)&&t.at<=s.time&&id(t.by)),'the lights')
  need(Array.isArray(d.fall)&&d.fall.length<=36,'the lost freight')
  let metal=0,stone=0
@@ -100,7 +103,7 @@ function verifyDay(s){
    need([a.lightIn,a.charge,a.outJ].every(positive)&&a.charge<=60e6+.001&&Math.abs(a.lightIn-a.charge-a.outJ)<.1,'a lantern charge')
    if(a.carryingBody>=0){
      const f=s.fighters[a.carryingBody]
-     need(a.built&&f.side===i&&f.state==='carried'&&f.carriedBy===-2-i&&a.target===f.i,'a lantern passenger')
+     need(a.built&&(f.side===i||d.welcome?.calls[i]?.yes&&d.welcome.calls[i].i===f.i)&&f.state==='carried'&&f.carriedBy===-2-i&&a.target===f.i,'a lantern passenger')
    }
  }
 }
@@ -150,6 +153,7 @@ export function makeBook({s,lot,pilots,stateHash,audit,last,recallLast}){
      refill(pilots.summaries[i],join(reports[i],s))
    }
    recall(lot,dice[0]);recall(pilots.lot,dice[1]);recallLast(data.last)
+   need(account(s,true),'the two crews')
    verifyDay(s)
    const a=audit()
    need(a.minPoolJ>=-1e-6&&a.metalErrKg<1e-5&&a.stoneErrKg<1e-5&&a.lightErrJ<1,'the balance')
@@ -162,7 +166,7 @@ export function continueDay(make,text,sky){
  const {check,...raw}=JSON.parse(text,ink)
  need(check===pageCheck(raw),'a damaged page')
  need(raw.edition===2&&raw.sky===sky&&Number.isSafeInteger(raw.seed)&&Number.isSafeInteger(raw.sky),'this edition')
- need(Array.isArray(raw.planets)&&[2,3].includes(raw.planets.length)&&raw.journal?.sky===sky,'the home pair')
+ need(Array.isArray(raw.planets)&&(raw.planets.length===2||raw.planets.length===3||raw.planets.length>=5&&raw.planets.length<=ports.length)&&raw.journal?.sky===sky,'the home pair')
  need(raw.planets.every((p,i)=>p?.spec?.role===(i<2?'home':'contested')),'the map')
   // A saved flight can predate the clearer coordinate name. First check its
   // original bytes, then read only the known kinds of moving objects.

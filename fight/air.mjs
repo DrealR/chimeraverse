@@ -85,18 +85,18 @@ export function* growShade(grid,sun,ready=null){
     if(t0>=t1)return NONE
     const c=[0,1,2].map(k=>clamp(floor(o[k]+d[k]*(t0+1e-7)),0,far[k]-1)),s=d.map(v=>v>0?1:-1),each=d.map(v=>abs(v)<1e-9?1e9:1/abs(v)),next=[0,1,2].map(k=>abs(d[k])<1e-9?1e9:(c[k]+(d[k]>0?1:0)-o[k])/d[k])
     for(let t=t0;;){
-      if(cells[c[0]+X*(c[2]+Z*c[1])])return -t // the line runs against L, so this is the place's own height toward the sun
+      if((live?grid.cells:cells)[c[0]+X*(c[2]+Z*c[1])])return -t // the line runs against L, so this is the place's own height toward the sun
       const k=next[0]<=next[1]&&next[0]<=next[2]?0:next[1]<=next[2]?1:2;t=next[k];next[k]+=each[k];c[k]+=s[k];if(c[k]<0||c[k]>=far[k])return NONE
     }
   }
-  if(!ready)for(let j=0;j<h;j++){if(j%4===3)yield;for(let i=0;i<w;i++)map[i+w*j]=ask(i,j)}cells=grid.cells
+  let live=false;if(!ready)for(let j=0;j<h;j++){if(j%4===3)yield;for(let i=0;i<w;i++)map[i+w*j]=ask(i,j)}live=true;cells=null
   const wide=[A,B].map(u=>(abs(u[0])+abs(u[1])+abs(u[2]))*TEXEL)
   return {map,w,h,A,B,L,lo,pitch:TEXEL,
     lit(p){const i=floor((dot(p,A)-lo[0])/TEXEL),j=floor((dot(p,B)-lo[1])/TEXEL);return i<0||j<0||i>=w||j>=h||dot(p,L)>map[i+w*j]-.05},
     // Blocks that broke or came back. Only the lines through them are asked again. rows: what the picture has to send up.
     touch(dirty){
       const todo=new Uint8Array(w*h),rows=[h,-1];let asked=0
-      for(const n of dirty){if(!Number.isInteger(n)||n<0||n>=cells.length)throw new RangeError('block')
+      for(const n of dirty){if(!Number.isInteger(n)||n<0||n>=grid.cells.length)throw new RangeError('block')
         const p=[(n%X-71.5)*bay,(floor(n/(X*Z))+.5)*bay,(floor(n/X)%Z-71.5)*bay],[a,b]=[A,B].map((u,k)=>dot(p,u)-lo[k])
         for(let j=max(0,floor((b-wide[1])/TEXEL));j<=min(h-1,floor((b+wide[1])/TEXEL));j++)for(let i=max(0,floor((a-wide[0])/TEXEL));i<=min(w-1,floor((a+wide[0])/TEXEL));i++){
           if(todo[i+w*j])continue;todo[i+w*j]=1;asked++;rows[0]=min(rows[0],j);rows[1]=max(rows[1],j);map[i+w*j]=ask(i,j)}}

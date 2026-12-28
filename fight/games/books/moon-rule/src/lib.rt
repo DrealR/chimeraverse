@@ -1,0 +1,19 @@
+// Eight different encounters make a moon. A signed card from the last
+// round can carry it through the Veil. Bad counters cannot mint one.
+#[total]
+pub fn moon_phase(kinds: u8, kept: u8) -> u8
+    ensures cap { result ≤ 8 }
+    ensures many { 14 < kinds → result ≡ 0 }
+    ensures unknown { 1 < kept → result ≡ 0 }
+    ensures carried { kept ≡ 1 → kinds ≤ 14 → result ≡ 8 }
+    ensures new { kept ≡ 0 → kinds ≤ 7 → result ≡ kinds }
+    ensures full { kept ≡ 0 → 7 < kinds → kinds ≤ 14 → result ≡ 8 }
+{
+    if kinds > 14 { 0 } else {
+        if kept > 1 { 0 } else {
+            if kept == 1 { 8 } else {
+                if kinds > 7 { 8 } else { kinds }
+            }
+        }
+    }
+}

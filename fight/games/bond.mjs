@@ -1,3 +1,4 @@
+import {keep} from '../kept.mjs'
 // Who stands with whom. Nobody is told: each one keeps a small account of what the others did to it and for it, and asks for company
 // when that account, its wounds and what their ways could do together say so. It takes a yes from both, and either can go.
 //
@@ -42,7 +43,7 @@ export function bonds({s,temper,ways,left,news=()=>{},seat=()=>-1}){
   const ask=(i,j)=>{if(!may(i,j))return false;const back=hands.get(j*n+i);if(back){join(j,i);return true}if(!hands.has(i*n+j)){hands.set(i*n+j,{from:i,to:j,until:s.time+WAIT});news({type:'hand',by:i,to:j})}return true}
   // Four times a second, a few at a time: open a hand, take one, or go.
   function look(i){
-    const f=s.f[i];if(f.out||i===seat())return
+    const f=s.f[i];if(f.out||i===seat(i))return
     for(const [k,h] of hands)if(h.to===i&&may(i,h.from)&&far(i,h.from)<reach(i,h.from)*1.6&&wish(i,h.from)>WANT-.08){hands.delete(k);join(h.from,i);return}
     const old=mates(i)
     if(old.length){
@@ -58,6 +59,7 @@ export function bonds({s,temper,ways,left,news=()=>{},seat=()=>-1}){
   function step(){for(const [k,h] of hands)if(s.time>h.until||s.f[h.from].out||s.f[h.to].out)hands.delete(k)
     if(s.phase!=='fight')return;for(const f of s.f)if((s.tick+f.i*7)%30===0)look(f.i)
     if(s.tick%120===0)for(let k=0;k<trust.length;k++)trust[k]*=.985}
+  keep(step,()=>({set:[],held:[trust,hands,apart,alone,truce]}),()=>{})
   return {trust:(i,j)=>trust[at(i,j)],struck,fell,wish,may,ask,join,leave,calm,step,team,mates,
     get open(){return [...hands.values()]},offers:i=>[...hands.values()].filter(h=>h.to===i&&may(i,h.from)).map(h=>h.from),teams(){const m=new Map();for(const f of s.f)if(!f.out)m.set(f.side,[...m.get(f.side)??[],f.i]);return [...m.values()]}}
 }

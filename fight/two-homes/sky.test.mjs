@@ -197,3 +197,25 @@ test('a saved trip from the first platform keeps its coordinates and cannot clai
   old.people[0].localPos=[0,0,0]
   assert.throws(()=>continueDay(createMatch,pack(),405),/two positions/)
 })
+
+test('a guest follows the rescuing lantern both ways before the crew transfer',()=>{
+  for(const i of [0,10]){
+    const s=start(i).s,f=s.fighters[i],side=1-f.side,a=s.stats.day.arks[side],dock=s.planets[side],own=s.planets[f.side]
+    Object.assign(f,{zone:'planet',planet:2,state:'carried',carriedBy:-2-side})
+    Object.assign(a,{built:true,zone:'planet',carryingBody:i,planet:2,u:.5})
+    assert.equal(course(s,f).tip,'Leaving '+s.planets[2].name+' for '+dock.name+'.')
+    Object.assign(a,{zone:'space',u:side?.75:.25})
+    const h=course(s,f)
+    assert.ok(h.tip.endsWith('km to '+dock.name))
+    assert.equal(h.home,own.name)
+    assert.equal(h.progress,.5)
+    assert.equal(h.act,null)
+    Object.assign(a,{zone:'planet',planet:side,u:side})
+    own.heartAlive=false
+    assert.match(course(s,f).tip,/bringing you/)
+    dock.heartAlive=false
+    own.heartAlive=true
+    assert.match(course(s,f).tip,/relight/)
+    assert.equal(f.side,1-side)
+  }
+})

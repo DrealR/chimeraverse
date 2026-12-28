@@ -1,0 +1,27 @@
+// Whose controller is it, when one fight stands in two windows on one computer.
+// held: 0 nobody has it, 1 this window has it, 2 another window has it.
+// hand: 0 nothing, 1 this window was the last one in front, 2 a button is down, 3 both.
+#[total]
+pub fn holds(held: u8, hand: u8) -> u8
+    ensures stays { 0 < held → result ≡ held }
+    ensures first { held ≡ 0 → hand ≡ 3 → result ≡ 1 }
+    ensures waits { held ≡ 0 → hand ≠ 3 → result ≡ 0 }
+{
+    if held > 0 { held } else {
+        if hand == 3 { 1 } else { 0 }
+    }
+}
+
+// Whether this window listens to it: its own always, another window's never,
+// and one that nobody has yet only in front.
+#[total]
+pub fn hears(held: u8, front: u8) -> u8
+    ensures own { held ≡ 1 → result ≡ 1 }
+    ensures other { 1 < held → result ≡ 0 }
+    ensures open { held ≡ 0 → front ≡ 1 → result ≡ 1 }
+    ensures shut { held ≡ 0 → front ≠ 1 → result ≡ 0 }
+{
+    if held > 1 { 0 } else {
+        if held == 1 || front == 1 { 1 } else { 0 }
+    }
+}

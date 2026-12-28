@@ -1,3 +1,9 @@
+import {armour,exposure,spring} from './weather.mjs'
+import {inHand,goods,align} from './parcels.mjs'
+import {weightError} from './keeps.mjs'
+import {cargoKey,assembleLoads,planFor,finishLoads} from './expedition.mjs'
+import {ports,arriveAt,checkMap,fairway,clearPass,makeRoutes,countRoutes,choose,route as chosenRoute,requestLift,clearSignals} from './atlas.mjs'
+import {countVisits,keepVoice,reply} from './accord.mjs'
 import {assemble,answer,works,serve,spent,ruins,workMass,countSquare} from './square.mjs'
 import {NAMES} from '../wishes/law.mjs'
 import {night,lend,fingerprint} from './watch.mjs'
@@ -128,7 +134,22 @@ function buildArchTable(pA,pB,samples=256){
   }
   const dx=to[0]-from[0],dz=to[2]-from[2],fl=hypot(dx,dz)||1
   const right=[-dz/fl,0,dx/fl]
+  const high=pts.slice()
+  let surveyed=null
   return {
+    station(u){const k=3*round(u*samples);return [high[k],high[k+1],high[k+2]]},
+    fit(planets){
+      surveyed=planets
+      pts.set(high)
+      for(let i=3;i<planets.length;i++)fairway(pts,planets[i])
+      let span=0
+      for(let k=0;k<=samples;k++){
+        const p=pts.subarray(k*3,k*3+3)
+        hA[k]=max(0,height(pA,p));hB[k]=max(0,height(pB,p))
+        if(k)span+=dist3(p,pts.subarray(k*3-3,k*3))
+      }
+      this.totalM=span
+    },
     totalM:arc.total,
     heading:arc.heading,
     right,
@@ -138,7 +159,7 @@ function buildArchTable(pA,pB,samples=256){
       out[0]=pts[i0]+(pts[i1]-pts[i0])*f+right[0]*lat
       out[1]=pts[i0+1]+(pts[i1+1]-pts[i0+1])*f+alt
       out[2]=pts[i0+2]+(pts[i1+2]-pts[i0+2])*f+right[2]*lat
-      return out
+      return surveyed?clearPass(surveyed,out):out
     },
     heights(u,out=[0,0]){
       const uc=clamp(u,0,1)*samples
@@ -151,9 +172,12 @@ function buildArchTable(pA,pB,samples=256){
 }
 
 // Tape helper for bit-for-bit replay of player presses (zero per-tick JSON serialization!).
-function checkInput(seat,raw,total){
+function checkInput(seat,raw,total,crew=homeSide){
+  if(raw?.cargo!==undefined&&(seat<0||total!==COUNT||!['take','throw'].includes(raw.cargo)))throw RangeError('invalid cargo action')
+  if(raw?.course!==undefined&&(seat<0||total!==COUNT||!Number.isInteger(raw.course)||raw.course< -1||raw.course>=ports.length))throw RangeError('invalid course')
+  if(raw?.welcome!==undefined&&(total!==COUNT||seat<0||!['join','stay','return','kindle'].includes(raw.welcome)))throw RangeError('invalid invitation')
   if(raw?.vote!==undefined&&(![0,1].includes(raw.vote?.side)||!NAMES.includes(raw.vote?.kind)||
-     (seat>=0&&homeSide(seat)!==raw.vote.side)||total!==COUNT))throw RangeError('invalid morning vote')
+     (seat>=0&&crew&&crew(seat)!==raw.vote.side)||total!==COUNT))throw RangeError('invalid morning vote')
   if(raw?.lean!==undefined&&(![0,1,-1].includes(raw.lean)||(raw.lean&&raw.raise!==true)))throw RangeError('invalid brace')
   if(raw?.raise!==undefined&&(typeof raw.raise!=='boolean'||(seat<0&&raw.raise)))throw RangeError('invalid share')
   if(!Number.isInteger(seat)||seat<-1||seat>=total)throw new RangeError('invalid seat')
@@ -161,7 +185,7 @@ function checkInput(seat,raw,total){
   if(raw?.wish!==undefined){
     const id=raw.wish?.id,job=raw.wish?.job
     if(seat<0||!Number.isInteger(id)||id<0||id>=total||id===seat||
-       homeSide(id)!==homeSide(seat)||!(job==='auto'||JOBS.includes(job)))throw RangeError('invalid crew wish')
+       crew&&crew(id)!==crew(seat)||!(job==='auto'||JOBS.includes(job)))throw RangeError('invalid crew wish')
   }
   if(raw?.seat!==undefined&&raw.seat!==seat)throw new RangeError('seat mismatch')
   if(raw?.move!==undefined&&(!Array.isArray(raw.move)||raw.move.length!==3||!raw.move.every(Number.isFinite)))throw new RangeError('invalid move')
@@ -171,7 +195,7 @@ function makeTapeReader(tape,total){
   let prev=0
   for(const [t,seat,input] of tape){
     if(!Number.isSafeInteger(t)||t<=prev)throw new RangeError('tape ticks must increase')
-    checkInput(seat,input,total)
+    checkInput(seat,input,total,total===COUNT&&t>108000?null:homeSide)
     prev=t
   }
   let k=0,now={seat:-1,input:null}
@@ -187,6 +211,8 @@ function makeTapeReader(tape,total){
 function sameRawInput(a,b){
   if(a===b)return true
   if(!a||!b)return false
+  if(a.course!==b.course||a.cargo!==b.cargo)return false
+  if(a.welcome!==b.welcome)return false
   if(a.vote?.side!==b.vote?.side||a.vote?.kind!==b.vote?.kind)return false
   if(a.plan!==b.plan||a.wish?.id!==b.wish?.id||a.wish?.job!==b.wish?.job)return false
   const am=a.move,bm=b.move
@@ -204,6 +230,8 @@ function copyRawInput(raw){
   const out={}
   if(Array.isArray(raw.move))out.move=[+raw.move[0]||0,+raw.move[1]||0,+raw.move[2]||0]
   if(raw.plan!==undefined)out.plan=raw.plan
+  if(raw.course!==undefined)out.course=raw.course
+  if(raw.cargo!==undefined)out.cargo=raw.cargo
   if(raw.vote)out.vote={side:raw.vote.side,kind:raw.vote.kind}
   if(raw.wish)out.wish={id:raw.wish.id,job:raw.wish.job}
   if(raw.boost)out.boost=true
@@ -217,6 +245,7 @@ function copyRawInput(raw){
   if(raw.siphon)out.siphon=true
   if(raw.breakPlanet)out.breakPlanet=true
   if(raw.launch)out.launch=true
+  if(raw.welcome)out.welcome=raw.welcome
   if(raw.raise)out.raise=true
   if(raw.lean)out.lean=raw.lean
   if(raw.poolLight)out.poolLight=true
@@ -229,7 +258,7 @@ function copyRawInput(raw){
 
 export function createMatch({
   seed=1,
-  sky=null,lessons=null,forever=false,
+  sky=null,lessons=null,forever=false,atlas=false,
   planets=null,
   doctrines=['balanced','balanced'],
   kin=null,
@@ -239,7 +268,7 @@ export function createMatch({
   if(!Number.isInteger(seed))throw new RangeError('seed must be an integer')
 
 
-  const paths=forever||planets?.[2]?.key==='cinder'&&planets?.[2]?.role==='contested'
+  const paths=forever||atlas||planets?.[2]?.key==='cinder'&&planets?.[2]?.role==='contested'
   if(paths&&sky===null)sky=seed
   const total=paths?COUNT:TOTAL_FIGHTERS
   if(!Number.isInteger(seat)||seat<-1||seat>=total)throw new RangeError('seat out of range')
@@ -255,6 +284,15 @@ export function createMatch({
   if(paths&&planetStates.length===2)planetStates.push(buildPlanetState(middle(arch),2,seed))
   if(paths&&planetStates[2].key!=='cinder')throw RangeError('Choose the Cinder route')
   if(paths)planetStates[2].worldIndex=2
+  if(atlas)while(planetStates.length<ports.length){
+    const index=planetStates.length
+    planetStates.push(buildPlanetState(arriveAt(arch,index),index,seed))
+  }
+  if(paths&&planetStates.length>3){
+    checkMap(arch,planetStates)
+    arch.fit(planetStates)
+    for(const p of planetStates)if(p.index>=3)p.worldIndex=3
+  }
   if(sky!==null)for(const p of planetStates)compass(p)
   const kinProfiles=[
     defaultKin(kin?.[0]??null),
@@ -287,7 +325,10 @@ export function createMatch({
   for(let i=0;i<total;i++){
     const side=homeSide(i)
     const slot=homeSlot(i)
-    const outpost=i>=TOTAL_FIGHTERS,p=planetStates[outpost?2:side]
+    const outpost=i>=TOTAL_FIGHTERS
+    // Two members of each exploring party are already at the wells.
+    const site=paths&&planetStates.length>3&&slot>=13?3+side:2
+    const p=planetStates[outpost?site:side]
     const angle=(slot/SIDE_SIZE)*2*PI+side*0.4
     const lx=p.heartAt[0]+cos(angle)*14+(outpost?(side?32:-32):0)
     const lz=p.heartAt[2]+sin(angle)*14
@@ -413,9 +454,36 @@ export function createMatch({
   }
 
   if(paths)s.stats.day=newDay(planetStates)
+  if(paths&&planetStates.length>3)s.stats.day.routes=makeRoutes(planetStates,total)
+  function discover(){
+    if(!paths||planetStates.length>=ports.length)return false
+    const extra=[]
+    const initial={...s.initial}
+    for(let i=planetStates.length;i<ports.length;i++){
+      const p=buildPlanetState(arriveAt(arch,i),i,seed)
+      p.worldIndex=3;compass(p)
+      initial.stoneKg+=p.groundStoneKg
+      initial.metalKg+=p.groundMetalKg
+      initial.lightJ+=p.groundLightJ
+      extra.push(p)
+    }
+    checkMap(arch,[...planetStates,...extra])
+    const day=s.stats.day
+    planetStates.push(...extra)
+    arch.fit(planetStates)
+    for(const f of s.fighters)if(f.zone==='space')syncWorldPos(f)
+    for(const a of s.ships)if(a.zone==='space')syncShipWorldPos(a)
+    for(const a of day.arks)if(a.zone==='space')arch.sample(a.u,0,0,a.worldPos)
+    s.initial=Object.freeze(initial)
+    if(!day.routes)day.routes=makeRoutes(planetStates,total)
+    else day.routes.keys=planetStates.map(p=>p.key)
+    day.dispatch=extra.map(p=>p.name).join(' and ')+(extra.length===1?' is':' are')+' in sight'
+    day.since=s.time
+    return true
+  }
   if(stories)s.lessons=makeLessons(s,lessons)
   const gifts=stories?makeGifts(s,{step:STEP,terrain:groundHeightAt,returnToAtom,giveLight,damage:damageFighter,emit}):null
-  const pilots=makePilots(s,{doctrines,seed,consts:{...CONSTS,CORRIDOR_M:arch.totalM}})
+  const pilots=makePilots(s,{doctrines,seed,consts:{...CONSTS,get CORRIDOR_M(){return arch.totalM}}})
   const tapeLog=[]
   const tapeRead=tape?makeTapeReader(tape,total):null
   let lastRequest=null,lastTapeSeat=-99,lastTapeInput=null,lastMidAirAt=-99
@@ -467,6 +535,11 @@ export function createMatch({
   function effectiveMass(f){
     let m=f.mass+f.carry.stoneKg+f.carry.metalKg
     if(f.carryingBody>=0)m+=fighters[f.carryingBody].mass
+    const w=paths&&inHand(goods(s),f.i)
+    if(w){
+      m+=ports[w.origin].mass
+      for(const i of w.unit.ids)if(i!==f.i)m+=fighters[i].mass
+    }
     return m
   }
 
@@ -662,7 +735,7 @@ export function createMatch({
     const guardScale=(target.guarding?(target.guardAge<=0.12?0.22:0.44):1.0)*brace
     const tiredScale=target.charge<8e6?1.15:1.0
     const reachedJ=isBeam?bodyTakes(hitEnergyJ):hitEnergyJ
-    const dmg=armourDmg*guardScale*tiredScale
+    const dmg=armourDmg*guardScale*tiredScale*(paths&&goods(s)?armour(s,target):1)
     target.armour=max(0,target.armour-dmg)
 
     // Real momentum-conserving knockback via clash.mjs collide() on planet strikes!
@@ -806,7 +879,7 @@ export function createMatch({
         }
         f.zone='space'
         placeOnWay(f,foot(p.index,.02))
-        f.destPlanet=p.index===2?f.side:1-p.index
+        f.destPlanet=p.index>=2?f.side:1-p.index
         f.crossStartedAt=s.time
         f.legFromPlanet=false // thrown off, not a crossing anybody chose
         f.spaceAlt=clamp(f.spaceAlt+kickSpd*0.06,-30,40)
@@ -820,7 +893,7 @@ export function createMatch({
       if(sh.built){
         sh.zone='space'
         placeOnWay(sh,foot(p.index,.02))
-        sh.destPlanet=p.index===2?sh.side:1-p.index
+        sh.destPlanet=p.index>=2?sh.side:1-p.index
         sh.crossStartedAt=s.time
         sh.legFromPlanet=false
         sh.landing=false
@@ -901,7 +974,7 @@ export function createMatch({
       worldPos:[0,0,0],
       u:p.index===0?0:1,
       u0:p.index===0?0:1,
-      destPlanet:1-p.index,
+      destPlanet:p.index>=2?sideId:1-p.index,
       spaceLat:(s.ships.length%3-1)*12,
       spaceAlt:5+(s.ships.length%2)*6,
       crossStartedAt:-1,
@@ -920,7 +993,30 @@ export function createMatch({
   }
 
   // Step one fighter's intent in the law.
-  function applyFighter(f,it,dt){
+  function payFlight(f,load,bill){
+    if(!load||load.unit.ids.length===1){
+      const paid=min(f.charge,bill)
+      f.charge-=paid;returnToAtom(paid)
+      return
+    }
+    const hands=load.unit.ids,share=bill/hands.length
+    let rest=bill
+    for(const i of hands){
+      const mate=fighters[i],paid=min(mate.charge,share)
+      mate.charge-=paid;rest-=paid;returnToAtom(paid)
+    }
+    for(const i of hands){
+      if(rest<=0)break
+      const mate=fighters[i],paid=min(mate.charge,rest)
+      mate.charge-=paid;rest-=paid;returnToAtom(paid)
+    }
+  }
+  function applyFighter(f,it,dt,load){
+    // Hand holds, healing and guard are separate inputs. An empty attack
+    // cannot become a gift, a boarding edge or a second load later this tick.
+    if(load)it={...it,strike:false,beam:false,mine:false,build:false,grabBody:-1,
+      boardShip:-1,siphon:false,breakPlanet:false,raise:false,deposit:false}
+    const hands=load?load.unit.ids.length:1
     if(paths&&(f.carryingBody>=0||f.carry.metalKg>0||f.carry.stoneKg>0)&&(it.strike||it.beam)){
       it={...it,strike:false,beam:false}
     }
@@ -1043,7 +1139,7 @@ export function createMatch({
       // Your own push only sets the pace: push on (or boost, or reach for a body) to hurry, pull back to drift.
       const along=abs(it.move[0])>0.1?(it.move[0]*dir>0?1:-1):0
       const hurry=(along>0||it.boost||it.grabBody!==-1)&&canHurry(f)
-      const massFactor=sqrt(MASS/mEff)
+      const massFactor=sqrt(MASS*hands/mEff)
       const chargeFactor=0.88+0.24*min(1,f.charge/FULL)
       let rate=(1/SOLO_BASE_CROSS_S)*massFactor*chargeFactor
       if(hurry)rate*=1.3
@@ -1069,19 +1165,17 @@ export function createMatch({
 
       // The bill, the same way games/tour.law.mjs bills a crossing: climb out of the well we left and drag in either air
       // (stepWayCost, no discount), plus the drive that holds a lone body on the way, paid per stretch of way.
-      const source=f.fromMiddle?2:fromIdx,target=f.destPlanet
+      const source=f.planet>=3?f.planet:f.fromMiddle?2:fromIdx,target=f.destPlanet
       const fromP=s.planets[source],arrP=s.planets[target]
-      const a1=source===2?max(0,height(fromP,f.worldPos)):hDep1
-      const a0=source===2?max(0,height(fromP,[wasX,wasY,wasZ])):hDep0
-      const b1=target===2?max(0,height(arrP,f.worldPos)):hArr1
+      const a1=source>=2?max(0,height(fromP,f.worldPos)):hDep1
+      const a0=source>=2?max(0,height(fromP,[wasX,wasY,wasZ])):hDep0
+      const b1=target>=2?max(0,height(arrP,f.worldPos)):hArr1
       const bill=stepWayCost({
         mass:mEff,fromMedium:fromP.medium,toMedium:arrP.medium,
         heightA:a1,heightB:b1,vyA:max(0,(a1-a0)/dt),speed:wayMps,dt,
       })
       const driveJ=SOLO_CRUISE_BURN_W*(mEff/MASS)*(rate*SOLO_BASE_CROSS_S)*dt
-      const totalBurn=min(f.charge,bill.totalJ+driveJ)
-      f.charge-=totalBurn
-      returnToAtom(totalBurn)
+      payFlight(f,load,bill.totalJ+driveJ)
       f.fatigue=min(0.50,f.fatigue+dt*0.011)
 
       // Ready to fire at (or strike) whoever we pass this tick: the pass itself is read after everybody has moved.
@@ -1174,7 +1268,7 @@ export function createMatch({
           emit(real?'landed-solo':'came-down',{who:f.i,side:f.side,planet:dest.index,seconds:round(crossS*10)/10,chargeLeft:round(f.charge),at:[...f.worldPos]})
         }else{
           // Nothing left to land on: ride the way back. That is a new leg, not a crossing anybody began from a planet.
-          f.destPlanet=f.destPlanet===2?f.side:1-f.destPlanet
+          f.destPlanet=f.destPlanet>=2?f.side:1-f.destPlanet
           f.crossStartedAt=s.time
         }
       }
@@ -1187,7 +1281,8 @@ export function createMatch({
     const mEff=effectiveMass(f)
     const giftsOn=!!(gifts&&f.hero&&f.stagger<=0&&!f.launching)
     if(giftsOn&&it.guard&&f.hero.id==='scheherazade'&&s.tick%15===0&&gifts.share(f))didSomething=true
-    const speedScale=pace(s,f)*sqrt(f.mass/mEff)*(giftsOn?gifts.movement(f,it.move,it.boost):1)
+    const cover=paths&&goods(s)?exposure(s,f,groundHeightAt,dt,cost=>payFlight(f,load,cost)):1
+    const speedScale=cover*pace(s,f)*sqrt(f.mass*hands/mEff)*(giftsOn?gifts.movement(f,it.move,it.boost):1)
     const moveLen=hypot(it.move[0],it.move[1],it.move[2])
     const floorY=groundHeightAt(p,f.localPos[0],f.localPos[2])
     const airborne=f.localPos[1]>floorY+0.45
@@ -1207,8 +1302,7 @@ export function createMatch({
       const k=min(1,dt*6) // speeds up smoothly, never snaps
       f.v[0]+=(dx/d*spd-f.v[0])*k;f.v[1]+=(dy/d*spd-f.v[1])*k;f.v[2]+=(dz/d*spd-f.v[2])*k
       const climb=stepWayCost({mass:mEff,fromMedium:p.medium,toMedium:p.medium,heightA:max(0,f.localPos[1]),vyA:max(0,f.v[1]),speed:spd,dt})
-      const paid=min(f.charge,climb.totalJ+1.4e5*dt)
-      f.charge-=paid;returnToAtom(paid)
+      payFlight(f,load,climb.totalJ+1.4e5*dt)
       f.localPos[0]+=f.v[0]*dt;f.localPos[1]+=f.v[1]*dt;f.localPos[2]+=f.v[2]*dt
       const fl=groundHeightAt(p,f.localPos[0],f.localPos[2])
       if(f.localPos[1]<fl)f.localPos[1]=fl
@@ -1298,7 +1392,7 @@ export function createMatch({
     if(it.gather&&f.charge<f.cap&&s.atom.reserveJ>0){
       const wide=1-(1-CHARGE_MOVING)*min(1,moveLen)
       f.door=f.door>wide?max(wide,f.door-dt/CHARGE_SHUT):min(wide,f.door+dt/CHARGE_WAKE)
-      const want=min(f.cap-f.charge,INTAKE*PLANET_GATHER_SCALE*f.door*dt)
+      const want=min(f.cap-f.charge,INTAKE*PLANET_GATHER_SCALE*f.door*dt*(paths&&goods(s)?spring(s,f):1))
       const got=drawFromAtom(want)
       if(got>0){
         f.charge+=got
@@ -1672,6 +1766,7 @@ export function createMatch({
     placeOnWay(f,foot(from))
     if(paths)f.fromMiddle=from===2
     f.destPlanet=destIdx
+    if(s.stats.day?.routes)s.stats.day.routes.aim[f.i]=-1
     f.crossStartedAt=s.time
     f.legFromPlanet=true
     f.launching=false
@@ -1809,7 +1904,7 @@ export function createMatch({
           syncShipWorldPos(sh)
         }else{
           // Destination broken: ride the way back (a new leg) as a nomad ship.
-          sh.destPlanet=sh.destPlanet===2?sh.side:1-sh.destPlanet
+          sh.destPlanet=sh.destPlanet>=2?sh.side:1-sh.destPlanet
           sh.crossStartedAt=s.time
         }
       }
@@ -2105,6 +2200,7 @@ export function createMatch({
       if(mt.joules<minPoolJ)minPoolJ=mt.joules
     }
     return {
+      ...(goods(s)?{treasureErrKg:weightError(goods(s))}:{}),
       stoneErrKg:abs(stoneKg-s.initial.stoneKg),
       metalErrKg:abs(metalKg-s.initial.metalKg),
       lightErrJ:abs(lightJ-s.initial.lightJ),
@@ -2137,7 +2233,7 @@ export function createMatch({
       for(const f of fighters)if(f.hero){mix(f.uses);mix(f.until);mix(f.nextGift);mix(f.aim)}
       for(const a of s.arrows){mix(a.by);mix(a.to);mix(a.t);for(const x of [...a.at,...a.v])mix(round(x*1000))}
     }
-    if(paths){fingerprint(s,mix);countSquare(s,mix)}
+    if(paths){fingerprint(s,mix);countSquare(s,mix);countVisits(s,mix);countRoutes(s,mix)}
     mix(round(s.atom.reserveJ/100))
     return h>>>0
   }
@@ -2214,6 +2310,7 @@ export function createMatch({
           if(q.side===f.side&&!q.destroyed&&q.built&&!q.lifting&&!q.landing&&q.zone==='planet'&&q.planet===f.planet&&q.crew.length<SHIP_SEATS&&dist3(f.localPos,q.localPos)<=12){shipId=q.id;break}
         }
         if(f.state==='aboard')it.launchShip=f.shipId
+        else if(chosenRoute(s,f)>=0&&f.kin.canFly)it.launchSolo=true
         else if(shipId>=0)it.boardShip=shipId
         else it.launchSolo=true
       }
@@ -2251,9 +2348,10 @@ export function createMatch({
     return it
   }
 
+  const crewOf=i=>fighters[i]?.side
   function step(playerInput=null){
     if(s.result)return s.result
-    if(!tapeRead&&playerInput)checkInput(playerInput.seat??s.seat,playerInput,total)
+    if(!tapeRead&&playerInput)checkInput(playerInput.seat??s.seat,playerInput,total,crewOf)
     s.stepEvents.length=0
     s.tick++
     s.time=s.tick*STEP
@@ -2265,6 +2363,7 @@ export function createMatch({
       const rec=tapeRead(s.tick)
       s.seat=rec.seat
       activeInput=rec.input
+      if(paths&&activeInput!==lastRequest)checkInput(s.seat,activeInput,total,crewOf)
     }else if(s.seat>=0||lastTapeSeat>=0||playerInput?.seat!==undefined||lastTapeInput?.vote||playerInput?.vote){
       if(playerInput?.seat!==undefined)s.seat=playerInput.seat
       const curIn=s.seat>=0||playerInput?.vote?playerInput:null
@@ -2297,17 +2396,28 @@ export function createMatch({
         emit('crew-wish',{by:f.i,to:id,job,accepted:reply.accepted,why:reply.why})
       }
     }
+    if(paths&&s.seat>=0)keepVoice(s)
     if(paths&&activeInput?.vote&&activeInput!==lastRequest)answer(s,s.seat,activeInput.vote,emit)
+    if(paths&&activeInput?.grab&&activeInput!==lastRequest)requestLift(s,fighters[s.seat],emit)
+    if(paths&&activeInput?.cargo&&activeInput!==lastRequest)cargoKey(s,fighters[s.seat],activeInput.cargo,groundHeightAt,emit)
+    if(paths&&activeInput?.course!==undefined&&activeInput!==lastRequest)choose(s,fighters[s.seat],activeInput.course,emit)
+    if(paths&&activeInput?.welcome&&activeInput!==lastRequest)reply(s,s.seat,activeInput.welcome,emit,returnToAtom)
     lastRequest=activeInput
     const mem=pilots.step(s.seat)
+    const hauls=paths&&goods(s)
+    if(hauls)assembleLoads(s,groundHeightAt,emit)
     // Where everybody was along the way when this tick began (passes and catches are read between u0 and u).
     for(let i=0;i<fighters.length;i++)fighters[i].u0=fighters[i].u
     for(let k=0;k<s.ships.length;k++)s.ships[k].u0=s.ships[k].u
     for(let i=0;i<fighters.length;i++){
       const f=fighters[i]
-      const it=i===s.seat?normalizePlayerInput(f,activeInput):mem[i].intent
-      if(paths&&it.raise)lend(s,f,it,emit)
-      applyFighter(f,it,STEP)
+      const load=hauls&&inHand(hauls,i)
+      if(load&&load.unit.ids[0]!==i)continue
+      const it=i===s.seat?normalizePlayerInput(f,activeInput):
+        (hauls&&planFor(s,f,groundHeightAt,SOLO_LAUNCH_MIN))||mem[i].intent
+      if(paths&&!load&&it.raise)lend(s,f,it,emit)
+      applyFighter(f,it,STEP,load)
+      if(load&&load.unit?.ids)align(s,load,groundHeightAt,syncWorldPos)
     }
     if(s.arrows.length)gifts.fly()
     stepShips(STEP)
@@ -2321,8 +2431,15 @@ export function createMatch({
       const day=s.stats.day
       if(day.fall.length)settle(day,s.planets,STEP,groundHeightAt,DOWNED_FALL)
       flyLanterns(s,STEP,emit,returnToAtom,(i,a)=>reviveHere(i,-1,a),drawFromAtom)
+      clearSignals(s)
+      if(hauls)finishLoads(s,STEP,groundHeightAt,syncWorldPos,emit)
     }
     else checkEnd()
+    if(paths&&s.stats.day.welcome)for(const e of s.stepEvents){
+      if(e.type!=='guest-joined'&&e.type!=='guest-returned')continue
+      pilots.mem[e.who].nextDecide=s.tick+1
+      pilots.assignSideJobs(0);pilots.assignSideJobs(1)
+    }
     if(stories)s.lessons.observe()
     return s.result
   }
@@ -2352,6 +2469,7 @@ export function createMatch({
     audit,
     stateHash,
     regrowBroken,
+    discover,
     summaryLine:()=>s.summary,
     book:stories?makeBook({s,lot,pilots,stateHash,audit,
       last:()=>({lastMidAirAt,lastTapeSeat,lastTapeInput}),

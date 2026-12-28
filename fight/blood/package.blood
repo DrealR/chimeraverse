@@ -1,0 +1,12 @@
+Package {
+    name: "rules"
+    version: "0.1.0"
+    entry: "rules.main"
+    ffi: Ffi {
+        symbols: [
+            "rest_one",
+            "drift",
+            "hang"
+        ]
+    }
+}

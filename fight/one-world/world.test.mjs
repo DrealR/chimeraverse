@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {real,W} from './world.rig.mjs'
 import {copy,back} from '../kept.mjs'
+import {hands} from '../past.rig.mjs'
 const two=v=>v.toFixed(1)
 test('two windows begin the same, and a newcomer in the middle of a fight has the same world at once and half a minute later',()=>{
   const x=real(),y=real();assert.equal(x.sum(),y.sum(),'a world begins the same way everywhere');console.log('names of the beginning:',x.B.by.size,'taken in',two(x.took),two(y.took),'ms, and every mind of the rival made in',two(x.minds),'ms');let k=0
@@ -14,8 +15,11 @@ test('two windows begin the same, and a newcomer in the middle of a fight has th
   }
 })
 test('whatever a rule keeps a hold of has a name: a table from the top of a file belongs into tables.mjs',()=>{
-  const x=real(),y=real(),odd=new Set;for(let i=0;i<120*12;i++){x.play(0);y.play(4321);if(i%80)continue;const p=W.births(x.roots).names,q=W.births(y.roots).names;for(const [v,w] of p)if(typeof v!=='function'&&q.has(v)&&!x.B.names.has(v))odd.add(w)}
-  assert.deepEqual([...odd],[]) // the very same thing in two worlds, and no name for it: a copy would bring a look-alike
+  const x=real(),y=real(),odd=new Set;let poured=0
+  // twelve seconds of a fight, then hands that gather light and pour it: whoever poured keeps a hold of the kind of beam it was
+  const pour=(w,k)=>{const t=w.s.tick,at=(t+k)%240,u=hands(t+k,2)[0];w.live([at<200?{...u,act:null,gather:at<60,pouring:at>20&&at<120}:u,hands(t+k+777,2)[0]])}
+  for(let i=0;i<120*70;i++){if(i<120*12){x.play(0);y.play(4321)}else{pour(x,0);pour(y,120)}const beam=x.s.beams.some(b=>b.how&&!b.done);poured+=beam;if(i%80&&!(beam&&i%8===0))continue;const p=W.births(x.roots).names,q=W.births(y.roots).names;for(const [v,w] of p)if(typeof v!=='function'&&q.has(v)&&!x.B.names.has(v))odd.add(w)}
+  assert.ok(poured>10,'a beam was seen as well');assert.deepEqual([...odd],[]) // the very same thing in two worlds, and no name for it: a copy would bring a look-alike
 })
 test('a hostile copy never gets in, and our own world is as it was',()=>{
   const x=real({towns:1}),y=real({towns:1});for(let i=0;i<900;i++){x.play(0);y.play(9)}let p;while(!(p=W.pack(x.roots,x.B)))x.play(0);const was=y.sum()

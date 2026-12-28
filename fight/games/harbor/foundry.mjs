@@ -2,6 +2,7 @@
 // Foundry blueprint supplies art at regulation size, never a second driver.
 import {kits} from './kits.mjs'
 import {mountFrame} from './rush-mounts.mjs'
+import {bytes as read} from '../../join-field/bytes.mjs'
 export function uniformFor(p){
  if(p?.chassis)return p.chassis
  if(!p||p.pilot!=='Breakwater'||p.own||!Object.hasOwn(kits,p.name))return null
@@ -26,7 +27,7 @@ export function uniforms(a,t,scratch){
 }
 export async function unpack(k){
  const {default:content}=await k.load()
- const bin=Uint8Array.from(atob(content),v=>v.charCodeAt(0))
+ const bin=read(content)
  const stream=new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))
  const a=new Uint8Array(await new Response(stream).arrayBuffer())
  const n=k.n,bytes=n*16

@@ -4,6 +4,9 @@ const gatherKey = ({touch, pad}) => pad ? pad.gather : touch ? 'Gather' : 'G'
 const grabKey = ({touch, pad}) => pad ? pad.grab : touch ? 'Grab' : 'J'
 
 import {lostLine} from './lost.mjs'
+import {missing} from './answer-rattle/laws.mjs'
+// Whole units of light still missing. What it takes is rounded up, what you hold is rounded down. Nothing known, nothing said.
+export const shortOf=(takes,holds)=>Number.isFinite(takes)&&Number.isFinite(holds)?missing(Math.min(255,Math.max(0,Math.ceil(takes/1e6))),Math.min(255,Math.max(0,Math.floor(holds/1e6)))):0
 const MOVE_NAME = Object.freeze({pull: 'Pull', push: 'Push', grab: 'Grab', bear: 'Bear', mend: 'Mend', hurl: 'Hurl'})
 
 // Translate compiled Rattle refusal code (1..12) into one plain sentence with true distance and reason.
@@ -12,7 +15,7 @@ export function reasonText(code, opts = {}) {
     case 1: return 'Wait for the next round.'
     case 2: return 'You are down. Press a button to get up.'
     case 3: return `Your hand is gone. Hold ${grabKey(opts)} to call it back.`
-    case 4: return `Too little light. Stand still and hold ${gatherKey(opts)}.`
+    case 4: return `Too little light${opts.short>0?`, ${opts.short} short`:''}. Stand still and hold ${gatherKey(opts)}.`
     case 5: return opts.move === 'grab' ? 'Your hand is busy.' : 'Finish this move first.'
     case 6: {
       if (Number.isFinite(opts.far) && Number.isFinite(opts.reach)) {
@@ -40,7 +43,7 @@ export function forceWords(e, me, opts = {}) {
     if (e.code === 5 && e.move === 'grab-full') return ['Your grabbing hand is full.', 2.2]
     const rawWho = Number.isInteger(e.to) && e.to >= 0 ? opts.name?.(e.to) : null
     const who = (typeof rawWho === 'string' && rawWho.length > 0 ? rawWho : null) ?? e.who
-    const t = reasonText(e.code, {...opts, move: e.move, who, far: e.far, reach: e.reach})
+    const t = reasonText(e.code, {...opts, short: typeof opts.short === 'function' ? opts.short(e.move) : opts.short, move: e.move, who, far: e.far, reach: e.reach})
     return t ? [t, 2.2] : null
   }
   if (e.type === 'size-lost') return lostLine(e) ? [lostLine(e), 2.2] : null
@@ -52,7 +55,7 @@ export function forceWords(e, me, opts = {}) {
 
 // Page-side refusal check when play.mjs drops a press before it reaches arena.mjs.
 // why bitmask from play.mjs: 1 down, 2 busy, 4 round over, 8 low light.
-export function forceFail(kind, move, why, s, {touch = false, pad = null, say} = {}) {
+export function forceFail(kind, move, why, s, {touch = false, pad = null, say, short} = {}) {
   if (!say || !s) return false
   let code = 0
   if ((why & 4) || s.phase !== 'fight') {
@@ -69,7 +72,7 @@ export function forceFail(kind, move, why, s, {touch = false, pad = null, say} =
   } else if (kind === 'grab') {
     code = 5
   }
-  const text = reasonText(code, {touch, pad, move: kind === 'grab' ? 'grab' : move})
+  const text = reasonText(code, {touch, pad, short: typeof short === 'function' ? short(move) : short, move: kind === 'grab' ? 'grab' : move})
   if (!text) return false
   say(text, 2.0)
   return true

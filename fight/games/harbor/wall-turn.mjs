@@ -1,5 +1,6 @@
 // On a sustained slide, spend a little of the existing stick on clearing
 // the face. No impulses, targeting, reads of a rival's input or free power.
+import {remember,guided} from '../../join-field/hands.mjs'
 import {wide} from '../../size.mjs'
 import {radius,ceiling} from './coast.mjs'
 import {can_peel} from './turn-rule/laws.mjs'
@@ -59,13 +60,13 @@ export function tangent(f,o,w,face,solid,cell,top,edge){
 }
 export function wallTurns(solid,cell){
  const seen=new Array(30)
- return function turn(s,inputs,player,stats){
+ function turn(s,inputs,player,stats){
    if(s.phase!=='fight'||s.aloft||s.f.length!==30||!s.grid?.district){seen.fill(null);return}
    for(let i=0;i<30;i++){
      const f=s.f[i],a=inputs[i],old=seen[i]
      if(!old&&!(s.tick-f.rub<=5))continue
      const o=s.f[a?.target??f.target],machine=stats?.[i]?.morph,v=a?.move
-     if(i===player||!v||!o||o===f||o.out||f.out||f.side===o.side||a.liftout||f.swim||f.onFoot||
+     if(guided(player,i)||!v||!o||o===f||o.out||f.out||f.side===o.side||a.liftout||f.swim||f.onFoot||
          f.x[1]<3||f.heldBy?.length||f.hold||f.down>0||f.knock||f.within>=0||o.within>=0||
          f.upFrozen||f.draw||f.seam||f.grip||f.guard>=0||f.act||f.fist?.move||f.fist?.dodge||f.fist?.rush||
          machine&&(machine.form!=='Walker'||s.tick<machine.until)||
@@ -100,4 +101,5 @@ export function wallTurns(solid,cell){
      inputs[i]={...a,move:h.route.map(v=>v*strength),choice:'peel'}
    }
  }
+ return remember(turn,seen)
 }

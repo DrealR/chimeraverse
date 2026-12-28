@@ -4,9 +4,9 @@ import {silhouette,compass,horizon} from './horizon.mjs'
 import {PLANET_PLAY_RADIUS,buildPlanetState} from './spec.mjs'
 import {away} from './silk.mjs'
 
-test('three distant skylines leave every playable metre open and the small picture uses fewer triangles',()=>{
+test('five distant skylines leave every playable metre open and the small picture uses fewer triangles',()=>{
  const costs=[]
- for(let k=0;k<3;k++){
+ for(let k=0;k<5;k++){
    const rich=silhouette(k),low=silhouette(k,true)
    costs.push(rich.indices.length)
    assert.ok(low.indices.length<.8*rich.indices.length)
@@ -24,7 +24,7 @@ test('three distant skylines leave every playable metre open and the small pictu
      }
    }
  }
- assert.equal(new Set(costs).size,3)
+ assert.equal(new Set(costs).size,5)
 })
 test('the compass is a different stone finish all the way to the shipyard. It cannot mint copper or raise a step.',()=>{
  for(let k=0;k<2;k++){

@@ -10,6 +10,8 @@ export const IDLE=.35,DRAWS=16,SAFE=2.5 // s nobody pushes until it goes off by 
 export const SHOVE={lead:22,power:14,most:16,follow:.75,room:9} // m/s a braced body gives ground when the light stands all the way over to it, and when the other push is all there is; the most; the share of it the winner comes after them with; m the winner keeps from the light
 export const WIDE=2.4,HAND=3.5,PASS=.8,DUE=3e4,THROWS=2e6,LIGHT=1200,BODY=.9,MOST=2.4e6 // m from the middle of the light a body is in it; m in front of a hand that belong to it; s that count as one blow; J of wound at a time; J that take somebody off their feet; m/s, the speed of light here
 const WATT=13e6                          // W of light that was on its way (pour.law.mjs, TAIL)
+// A local choice of rounding for this arena, never an incoming rule.
+export const together=new WeakSet()
 export function makeFight(w){
   const {s,CELL,grid,free,mid,solid,tough,weight,room,velocity,chip,shock,say,BITE,wound}=w,{X,Y,Z}=grid,L=s.loose
   s.blasts=[];s.blown={shock:0,light:0,bodies:0,stone:0,air:0,loose:0} // J, and how many blocks: every clash of this fight together
@@ -48,7 +50,7 @@ export function makeFight(w){
       const k=[0,1].filter(k=>!held.some(l=>l.side===k))
       if(k.length===1){F.lead=k[0]?law.REACH:-law.REACH;q.it.close('reached',k[0]);return}
     }
-    const hands=on(q),news=law.struggle(F,hands.map(l=>{const f=s.f[l.id];return {id:l.id,side:l.side,push:f.push,lost:F.lost?.[l.id]??0,pour:f.pours===true,cue:l.cue,charge:f.charge}}),z.energy,dt)
+    const hands=on(q),news=law.struggle(F,hands.map(l=>{const f=s.f[l.id];return {id:l.id,side:l.side,push:f.push,lost:F.lost?.[l.id]??0,pour:f.pours===true,cue:l.cue,charge:f.charge}}),z.energy,dt,together.has(s))
     // Where it stands: on the line between them, and a little to where they lean.
     const a=middle(q,0),b=middle(q,1),d=sub(b,a),n=unit(d);let lean=[0,0,0];for(const l of hands)if(l.tilt>0)lean=add(lean,l.to,4*l.tilt)
     lean=add(lean,n,-dot(lean,n));const e=exp(-dt/.18),o=exp(-dt/.25);F.tip=F.tip.map((v,k)=>lean[k]+(v-lean[k])*e);F.off=F.off.map(v=>v*o);q.it.hold(add(add(add(a,d,.5+.5*F.lead),F.off),F.tip),dt)

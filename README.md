@@ -8,7 +8,7 @@ A sky fight over a city that really breaks: walls crack where they are hit, and 
 
     node serve.mjs
 
-Open the address it prints (http://localhost:8080) and press *Enter Chimeraverse*. You need Node 22 or newer and a browser with WebGL2. This copy was tried with Node 25 and Chrome on a Mac.
+Open the address it prints (normally http://127.0.0.1:8080) and press *Enter Chimeraverse*. You need Node 22 or newer and a browser with WebGL2. This copy was tried with Node 25 and Chrome on a Mac.
 
 You stand in the city, and nobody is fighting. Walk, run, look around, talk to people. You start small: collect the golden Super Atoms, and they open your powers one after another. Four give you the light blade, five the beam, and with six you can hold Shift, run and lift off. The slash key gives you everything at once. For everything else press Esc (Options on a controller) and pick *Places*.
 
@@ -16,21 +16,33 @@ You stand in the city, and nobody is fighting. Walk, run, look around, talk to p
 - **Side by side.** Reemy and Deji against the Wizard, over one city. Be any of them, or only watch. More people can take a body, each with a controller.
 - **Choose who you are.** Five fighters, and most have a move of their own. Pick yours, then pick who you meet.
 - **Two players.** Team up or face each other on one screen. If the second seat stays empty for five seconds, the computer steps in. A second player can take over with one button press.
-- **Settle It.** A question with two sides. Everybody who types a word fights for theirs. A pretend crowd plays too. It has a page of its own: http://localhost:8080/settle/.
+- **Settle It.** A question with two sides. Everybody who types a word fights for theirs. A pretend crowd plays too. It has a page of its own: http://127.0.0.1:8080/settle/.
 
 The front door can also be played with one button: any key, a tap, or any button on a controller.
 
 ## Things to try
 
-**Two Homes.** From City, choose Two Homes on the train. Pick Spark City or Lantern Reach to fly for a home. Watch lets you see both crews and the scouts in Cinder Field. Every ten minutes a new day starts. What you carry matters until it reaches home. A lantern can bring someone back.
+**Choose a legend.** Open [World Circuit](fight/index.html) with ?open&field&games=4&watch&legends or choose Legends while watching. Pick a portrait, then Follow or Play. Each of the eight pilots wears a tournament suit. The four skills on the page are the ones in the fight. For the character’s special gift and its cost, use the link to Two Homes.
+
+When a book hero lands or takes a blow, a tiny winged Chimera can turn the moment into a joke. Pull the wings to lift the Veil. Eight different kinds of encounters make a moon. Give it to a pilot and follow it into the fight. Keep card opens a local album for the eight most recent cards in this browser. Choose Save PNG to take a copy.
+
+**Two Homes.** From City, choose Two Homes on the train. Pick Spark City or Lantern Reach to fly for a home. Watch lets you see both crews crossing five worlds. Every ten minutes a new day starts. What you carry matters until it reaches home. A lantern can bring someone back.
 
 Try W to move and hold G to gather light. Follow the prompt to fly out. Crew lets you switch to a friend from home. Watch keeps the day running. Train takes you to the platform. Saves live in this browser on this device. This journey runs here, with computer pilots. Shared building projects are on the train.
+
+Open Worlds (T) and choose a destination. At Saffron Wells, warm water needs one carrier. On Mothwake, the sleeping heart needs four. Press Z to call a crew, hold G for at least 32 MJ and press O to launch. Use Approach to fly to a find. Steer by hand at any time. Press Z within 8 m to lift it. On a planet press 2 to pass it to a nearby friend or throw it. A carrier cannot attack. The load counts when it reaches the home yard. Every delivery lights a route that a rival can follow.
+
+Down on Saffron Wells or Mothwake? After four seconds, open Worlds (T). If your crew has built a lantern, its heart is lit and the line is free, choose Call lantern. You can also press J. The lantern needs 16 MJ to leave. Reopen Worlds and choose Fronts to follow the gold star out and back.
+
+On the other crew’s home world, a rival lantern can offer you a ride from the second evening on. Press Y to go with them or N to wait. If they bring you back to life, you fly with their crew. Your birthplace stays with you.
 
 At night, head for your own heart. Press U or tap Raise to lend light. Hold G to gather more. The last 8 MJ stay with you. After the first share, hold left or right as you brace to lean. Line up the hands with the falling ember.
 
 At dawn, open Crew in the first 36 seconds to vote for something your home needs. You can change your vote. Spectators can tip a tie in this local sky. The crew builds with stone and metal you brought back from Cinder. If there is too little, finish the delivery. See how many pilots a Day lantern brings home or how much light a Sunwell gives. Your saved sky from the previous edition can continue on the same site.
 
 The eight visitors have original moves and dialogue inspired by the old books. See the source field in each file in [fight/heroes](fight/heroes) for the text behind the visitor. No book download is needed to play.
+
+If you played at http://localhost:8080 before, keep using that address to see the same saves. Open both windows at the same address to share a fight.
 
 - **Break the world.** Gather light until you are full, then hold the beam until it says that all of you is in it, and let go. It takes every bit of light you have and does not stop at the first thing it meets. Aim it at the ground and it goes through the planet. The world holds for ten more seconds. Miss, and you hang there with nothing left, and anybody can hit you.
 - **Become three.** Two more of you, out of the same light, so each has a third of it.

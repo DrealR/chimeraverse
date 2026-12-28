@@ -77,7 +77,7 @@ export function makeFolk({town,seed=1,count=COUNT}){
     const c=r(3)<.6?stand(mine+(floor(r(4)*3)-1)+X*(floor(r(5)*3)-1),4):door,at=c<0?door:c
     const small=i%9===5,old=!small&&r(52)<.18,quay=!small&&!old&&r(53)<.20?water_(mine):-1,trade=small?0:old?STICK:quay>=0?FISHES:r(54)<.30?BASKET:r(54)<.52?BAG:0
     people.push({i,name:names[i%names.length],old,trade,small:i%9===5,tall:i%9===5?.66+.08*r(6):.92+.17*r(6),kind:i%9===5?FREEZES:kind,house,corner:quay>=0?quay:mine,x:midX(at)+(r(7)-.5)*1.1,z:midZ(at)+(r(8)-.5)*1.1,y:street(at)*CELL,ox:0,oy:0,oz:0,face:r(9)*2*PI-PI,gait:0,speed:0,
-      act:'stand',since:0,mood:0,fear:0,wonder:0,brave:0,path:[],lx:0,ly:0,lz:0,look:0,shy:0,inside:false,out:0,wait:r(10)*7,errands:reach.map(c=>[hypot(midX(c)-midX(door),midZ(c)-midZ(door)),c]).filter(q=>q[0]>9).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,small?3:7).map(q=>q[1]),trust:[0,0,0,0],broke:-1,saved:-1,held:-1,prev:-1,hush:0})
+      act:'stand',since:0,crowd:false,goal:-1,best:0,jam:0,mood:0,fear:0,wonder:0,brave:0,path:[],lx:0,ly:0,lz:0,look:0,shy:0,inside:false,out:0,wait:r(10)*7,errands:reach.map(c=>[hypot(midX(c)-midX(door),midZ(c)-midZ(door)),c]).filter(q=>q[0]>9).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,small?3:7).map(q=>q[1]),trust:[0,0,0,0],broke:-1,saved:-1,held:-1,prev:-1,hush:0})
     const p=people[i];p.ox=p.x;p.oy=p.y;p.oz=p.z
   }
   const S={n:0,time:0,then:0,people,signs:[],said:[],used:[],count:0,quiet:0,lost:houses.map(()=>0),due:[],by:-1,bad:null,after:-1e9,rescue:-1,sisters:[],at:[],lit:-1e9,words:0,inks:-1,full:[0,0,0,0],round:[],glad:null}
@@ -104,7 +104,11 @@ export function makeFolk({town,seed=1,count=COUNT}){
     for(const n of near(c)){const d=bad?hypot(midX(n)-bad.at[0],midZ(n)-bad.at[2]):0,k=d+hash(n,p.i,seed)*.8-(n===p.prev?3:0);if(k>most){most=k;best=n}}
     if(best<0){p.speed=0;return}const [x,z]=at_(p,best);if(go(p,x,z,RUN))p.prev=c
   }
-  function follow(p,speed){const n=p.path[0],c=cell(p.x,p.z);if(n===undefined)return true;const h=street(n);if(!h||abs(h-(street(c)||h))>1){p.path=[];return true}const [x,z]=at_(p,n);if(go(p,x,z,speed))p.path.shift();return !p.path.length}
+  const strolls=p=>p.act==='walk'||p.act==='carry' // an ordinary walk: whoever runs, spars or comes along with you has rules of their own
+  function follow(p,speed){const n=p.path[0],c=cell(p.x,p.z);if(n===undefined)return true;const h=street(n);if(!h||abs(h-(street(c)||h))>1){p.path=[];return true}const [x,z]=at_(p,n);if(go(p,x,z,speed)||p.crowd&&cell(p.x,p.z)===n)p.path.shift()
+    // Full is full: three seconds without coming closer, and this is where they stay.
+    const d=hypot(x-p.x,z-p.z);if(!strolls(p)||p.goal!==n||d<p.best-.05){p.goal=n;p.best=d;p.jam=0}else if(++p.jam>30){p.path=[];p.jam=0;p.goal=-1}
+    return !p.path.length}
   let budget=0
   // Words that are nobody's line but this person's own: what they are building, or an answer they bring. It stands as long as it takes to read it.
   const tell=(p,text,to=-1)=>{const k=S.said.findIndex(q=>q.who===p.i);if(k>=0)S.said.splice(k,1);else if(S.said.length>=6)S.said.shift();S.count++;S.said.push({who:p.i,k:1000+S.count,text,to,t:S.time,long:1,lasts:min(14,3.2+text.length/15)});S.quiet=S.time;p.hush=S.time+4;S.words++;return true}
@@ -213,10 +217,15 @@ export function makeFolk({town,seed=1,count=COUNT}){
     if(!S.glad.said&&(S.at.some(x=>hypot(x[0]-p.x,x[1]-p.y,x[2]-p.z)<90)))S.glad.said=say(p,S.glad.n>1?'again':'round',f.x);else if(hash(p.i,S.n,seed)<.02)say(p,'round',f.x);return true
   }
   // Nobody stands inside somebody else. Both step aside a little, as long as there is street to step on.
+  // Whoever walks keeps right: what would push them straight back turns them aside too, so they go round. Where there is no street on the right they take the left.
   function room(p){
+    p.crowd=false
     let x=0,z=0;for(const o of people){if(o===p||o.inside||p.held===o.i&&S.rescue===p.i||o.held===p.i&&S.rescue===o.i)continue;const dx=p.x-o.x,dz=p.z-o.z,need=p.act==='hold'||o.act==='hold'?.62:1.05;if(abs(dx)>=need||abs(dz)>=need)continue;const d=hypot(dx,dz);if(d>=need)continue
       const a=d>1e-3?0:hash(min(p.i,o.i),max(p.i,o.i),seed)*2*PI+(p.i<o.i?0:PI),k=(need-d)*.5;x+=(d>1e-3?dx/d:cos(a))*k;z+=(d>1e-3?dz/d:sin(a))*k}
-    const l=hypot(x,z);if(l<.02)return;const k=min(1,.17/l),nx=p.x+x*k,nz=p.z+z*k,c=cell(p.x,p.z),n=cell(nx,nz),h=street(n);if(!h||abs(h-street(c))>1||p.act==='fish'&&!wet(n))return;p.x=nx;p.z=nz;p.gait+=l*k;p.speed=max(p.speed,l*k/DT*.6)
+    if(hypot(x,z)<.02)return
+    const step=(x,z)=>{const l=hypot(x,z),k=min(1,.17/l),nx=p.x+x*k,nz=p.z+z*k,n=cell(nx,nz),h=street(n);if(!h||abs(h-street(cell(p.x,p.z)))>1||p.act==='fish'&&!wet(n))return false;p.x=nx;p.z=nz;p.gait+=l*k;p.speed=max(p.speed,l*k/DT*.6);return true}
+    if(p.path.length&&strolls(p)){p.crowd=true;const hx=sin(p.face),hz=cos(p.face),back=-(x*hx+z*hz);if(back>0&&(step(x-hz*back,z+hx*back)||step(x+hz*back,z-hx*back)))return}
+    step(x,z)
   }
   // Somebody who cannot move, small ones first. The one who goes back runs there, takes their hand, and they leave together.
   const whom=p=>{let best=null,d=46;for(const o of people)if(o!==p&&!o.inside&&o.act==='freeze'){const e=hypot(o.x-p.x,o.z-p.z)*(o.small?.5:1);if(e<d){d=e;best=o}}if(best)p.held=best.i;return best}

@@ -107,7 +107,7 @@ function keeper(view,ink,s,g,pose,base,eye,tint,phone,calm,lamps){
  const turn=calm?0:since*.13*(1-fall)
  const rung=(a,dy=0,r=.107)=>plus(crown,[r*h*cos(a),dy*h,r*h*sin(a)])
  for(let i=0;i<g.by.length;i++){
-   const b=g.by[i],a=turn+i*tau/15,strut=rung(a,.004),end=rung(a,.008+.040*b.mj/12)
+   const b=g.by[i],a=turn+i*tau/Math.max(15,g.by.length),strut=rung(a,.004),end=rung(a,.008+.040*b.mj/12)
    const tipped=b.aim!==dir
    stroke(strut,end,.008,tipped?rust:hot,.91)
    stroke(strut,rung(a+.28,.004),.004)

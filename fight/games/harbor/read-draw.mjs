@@ -1,6 +1,7 @@
 // The Games Keeper. The Breakwater locals read a raised hand. The target
 // of the attack is private. Look at the body, wait and risk guessing wrong.
 // All we return are ordinary controls. Only the arena can create a connection.
+import {remember,guided} from '../../join-field/hands.mjs'
 import {answer_beam} from './counter-rule/laws.mjs'
 const loose=f=>f&&!f.out&&!(f.within>=0)&&!(f.down>0)&&!f.step&&!f.hold&&!f.heldBy.length&&!f.upFrozen
 const dot=(a,x,y,z)=>a[0]*x+a[1]*y+a[2]*z
@@ -35,10 +36,10 @@ function lane(s,f,o,solid,cell){
 }
 export function readDraw(people,solid,cell,price,known){
   const locals=people.flatMap((p,i)=>p.pilot==='Breakwater'&&!p.own?[{i,style:(p.model??0)%3,seen:null,count:0,reply:null}]:[])
-  return (s,u,who)=>{
+  return remember((s,u,who)=>{
     for(const m of locals){
       const {i,style}=m,f=s.f[i],button=u[i]
-      if(i===who||s.phase!=='fight'||!loose(f)||!button||f.act||f.grip||f.guard>=0){
+      if(guided(who,i)||s.phase!=='fight'||!loose(f)||!button||f.act||f.grip||f.guard>=0){
         m.reply=m.seen=null;m.count=0;continue
       }
       if(f.seam){
@@ -66,5 +67,5 @@ export function readDraw(people,solid,cell,price,known){
       const answer=known(i,{...button,target:o.i,move:[0,0,0],boost:false,stroke:null,power:'beam',guard:false,grab:false,gather:false,answer:true})
       if(answer.power==='beam'){u[i]=answer;m.reply=o.i}
     }
-  }
+  },locals)
 }

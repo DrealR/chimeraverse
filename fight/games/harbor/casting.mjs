@@ -14,7 +14,7 @@ export function unpack(key,hull,poses){
 }
 import {limberAll} from '../limbs/poses.mjs'
 import {wardrobe} from './outfit.mjs'
-const bytes=b=>Uint8Array.fromBase64?.(b)??Uint8Array.from(atob(b),v=>v.charCodeAt(0))
+import {bytes} from '../../join-field/bytes.mjs'
 export async function cast(){
  const [{hulls},{poses}]=await Promise.all([import('./hulls.mjs'),import('./poses.mjs')])
  const all={}

@@ -8,9 +8,9 @@
 // of this one session it says nothing at all. From the two who have it, it takes only what words.mjs knows, only so much and only so fast,
 // and hands it to the other one. It opens on the network of the house only when somebody presses Enter in front of it. Started by a program
 // it stays inside this computer.
+import {networkInterfaces} from 'node:os'
 import {createServer} from 'node:http'
 import {createHash,randomBytes} from 'node:crypto'
-import {networkInterfaces} from 'node:os'
 import {fileURLToPath} from 'node:url'
 import {realpathSync} from 'node:fs'
 import {heard} from './words.mjs'
@@ -43,32 +43,36 @@ function pipe(socket,{hear,gone}){
   return {send:b=>write(2,Buffer.from(b.buffer,b.byteOffset,b.length)),end,waits:()=>socket.writableLength}
 }
 
-export async function openHost({at='127.0.0.1',port=PORT,key=newKey(),game,say=()=>{},now=()=>performance.now(),every=BEAT}={}){
-  if(!atHome(at))throw new Error('Only inside this house')
+export async function openHost({at='127.0.0.1',port=PORT,key=newKey(),game,say=()=>{},now=()=>performance.now(),every=BEAT,room=null}={}){
+  if(!Number.isInteger(port)||port<0||port>65535)throw new Error('Choose a local port')
+  const page=game?new URL(game):null
+  if(!atHome(at)||room&&at!=='127.0.0.1'||page&&(page.username||page.password||!LOCAL.test(page.origin)))throw new Error('Only inside this house')
   const seats=[],knocks=new Set;let wrong=0,open=true
+  const visitors=(room?.size??SEATS)-1,copies=Math.max(COPIES,visitors),arrivals=Math.max(KNOCKS,visitors)
   const other=s=>seats.find(q=>q!==s)??null,tell=(s,m)=>s.c?.send(CONTROL,JSON.stringify(m))
-  function drop(s,why){const i=seats.indexOf(s);if(i<0)return;seats.splice(i,1);s.c?.p.end();s.c=null;const o=other(s);if(o){o.first=true;tell(o,{k:'left',who:s.who})}say(why==='much'?'One of the two said too much, too fast. Their seat is free again.':'One of you has left. The seat is free again.')}
+  function drop(s,why){const i=seats.indexOf(s);if(i<0)return;seats.splice(i,1);s.c?.p.end();s.c=null;if(room&&s.first){room.end();return}const o=other(s);if(o){o.first=true;tell(o,{k:'left',who:s.who})}say(why==='much'?'One of the two said too much, too fast. Their seat is free again.':'One of you has left. The seat is free again.')}
   // The right key. Same version, a free seat, or the seat they had before the Wi-Fi broke.
   function sit(c,m){
     const who=name(m.who),birth=cert(m.birth),made=version(m.game);if(m.k!=='knock'||m.v!==1||!who||!birth){c.p.end();return}
     const mine={game:made,birth},refuse=x=>{c.send(CONTROL,JSON.stringify(x));setTimeout(()=>c.p.end(),200).unref?.()}
-    let s=seats.find(q=>q.who===who);if(s){s.c?.p.end();s.c=c;s.since=0;c.seat=s;tell(s,{k:'seat',first:s.first,back:true,other:other(s)?.who??null});return}
+    let s=seats.find(q=>q.who===who);if(room&&!room.admits(s,m))return refuse({k:'sorry',why:'full'});if(s){s.c?.p.end();s.c=c;s.since=0;c.seat=s;tell(s,{k:'seat',first:s.first,back:true,other:other(s)?.who??null});if(room&&!s.first)tell(seats[0],{k:'came',who});return}
     const o=seats[0];if(o&&(o.birth!==birth||o.game!==made)){refuse({k:'sorry',why:'other',theirs:{game:o.game,birth:o.birth}});tell(o,{k:'other',theirs:mine});say('Somebody with the key has another version of the game. Both screens say which one is newer.');return}
-    if(seats.length>=SEATS){refuse({k:'sorry',why:'full'});return}
-    s={who,birth,game:made,c,first:!o,since:0,left:BURST,t:now(),drops:0,copy:null,copies:COPIES,ct:now()};seats.push(s);c.seat=s;tell(s,{k:'seat',first:s.first,back:false,other:o?.who??null});if(o)tell(o,{k:'came',who});say(o?'Both of you are in.':'One of you is in. The other one can open the link now.')
+    if(seats.length>=(room?.size??SEATS)){refuse({k:'sorry',why:'full'});return}
+    s={who,birth,game:made,c,ticket:room?m.ticket:null,first:!o,since:0,left:BURST,t:now(),drops:0,copy:null,copies,ct:now()};seats.push(s);c.seat=s;tell(s,{k:'seat',first:s.first,back:false,other:o?.who??null});if(o)tell(o,{k:'came',who});say(o?'Both of you are in.':'One of you is in. The other one can open the link now.')
   }
   function fast(s){const t=now();s.left=Math.min(BURST,s.left+(t-s.t)*RATE/1000);s.t=t;if(s.left<1){if(++s.drops>DROPS)drop(s,'much');return false}s.left--;s.drops=Math.max(0,s.drops-.5);return true}
   // From one player to the other. A text has to be something words.mjs knows, said by the one who sits there. A piece belongs to one copy.
   function pass(s,{kind,body}){
     if(kind===CONTROL){let m;try{m=JSON.parse(textOf(body))}catch{return}if(m?.k==='bye')drop(s,'');return}
-    if(kind===TEXT){if(!fast(s))return;let m;try{m=heard(readText(textOf(body)))}catch{return}if(!m||m.id!==s.who||m.k==='copy')return}
-    else{const p=pieceOf(body);if(!p)return;const t=now();s.copies=Math.min(COPIES,s.copies+(t-s.ct)/PACE);s.ct=t
-      if(p.i===0){if(s.copies<1)return;s.copies--;s.copy={id:p.id,count:p.count,next:0}}const q=s.copy;if(!q||q.id!==p.id||q.count!==p.count||p.i!==q.next)return;q.next++;if(q.next===q.count)s.copy=null}
-    const o=other(s);if(o?.c&&o.c.p.waits()<SENT*1.5)o.c.send(kind,body)
+    let m,to
+    if(kind===TEXT){if(!fast(s))return;try{m=heard(readText(textOf(body)),room?.size)}catch{return}if(!m||m.id!==s.who||m.k==='copy')return}
+    else{if(room){const q=room.piece(s,body);if(!q)return;body=q.body;to=q.to}const p=pieceOf(body);if(!p)return;const t=now();s.copies=Math.min(copies,s.copies+(t-s.ct)/PACE);s.ct=t
+      if(p.i===0){if(s.copies<1)return;s.copies--;s.copy={id:p.id,count:p.count,next:0,to}}const q=s.copy;if(!q||to!==q.to||q.id!==p.id||q.count!==p.count||p.i!==q.next)return;q.next++;if(q.next===q.count)s.copy=null}
+    for(const o of room?room.deliver(seats,s,m,to):[other(s)])if(o?.c&&o.c.p.waits()<SENT*1.5)o.c.send(kind,body)
   }
-  const server=createServer((q,r)=>q.socket.destroy());server.headersTimeout=PROVE;server.requestTimeout=PROVE;server.maxConnections=KNOCKS+SEATS*2+2
+  const server=createServer((q,r)=>q.socket.destroy());server.headersTimeout=PROVE;server.requestTimeout=PROVE;server.maxConnections=arrivals+(room?.size??SEATS)*2+2
   server.on('upgrade',(q,socket)=>{
-    const k=q.headers['sec-websocket-key'],o=q.headers.origin;if(!open||q.url!=='/'||!/^[A-Za-z0-9+/]{22}==$/.test(k??'')||q.headers['sec-websocket-version']!=='13'||String(q.headers.upgrade).toLowerCase()!=='websocket'||o!==undefined&&!LOCAL.test(o)||!hosts.has(q.headers.host)||knocks.size>=KNOCKS||wrong>=TRIES){socket.destroy();return}
+    const k=q.headers['sec-websocket-key'],o=q.headers.origin;if(!open||q.url!=='/'||!/^[A-Za-z0-9+/]{22}==$/.test(k??'')||q.headers['sec-websocket-version']!=='13'||String(q.headers.upgrade).toLowerCase()!=='websocket'||o!==undefined&&!LOCAL.test(o)||!hosts.has(q.headers.host)||knocks.size>=arrivals||wrong>=TRIES){socket.destroy();return}
     socket.setNoDelay(true);socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${createHash('sha1').update(k+MAGIC).digest('base64')}\r\n\r\n`)
     const mine=new Uint8Array(randomBytes(NONCE));let seal=null,making=false
     const c={seat:null,last:now(),send(kind,body){seal?.seal(kind,body).then(b=>c.p.send(b)).catch(()=>c.p.end())}},late=setTimeout(()=>{if(!c.seat){c.p.end()}},PROVE)
@@ -77,11 +81,12 @@ export async function openHost({at='127.0.0.1',port=PORT,key=newKey(),game,say=(
       hear(b){c.last=now()
         if(c.seat){if(b.length<17)return c.p.end();seal.open(b).then(m=>{if(c.seat.c===c||!c.seat.c&&m.kind===CONTROL)pass(c.seat,m)}).catch(()=>c.p.end());return}
         if(making||b.length<=NONCE+17||b.length>2000){c.p.end();return}making=true
-        makeSeal(key,mine,b.slice(0,NONCE),'host').then(s=>{seal=s;return s.open(b.slice(NONCE))}).then(m=>{if(m.kind!==CONTROL)throw new Error('Not a knock');knocks.delete(c);clearTimeout(late);sit(c,JSON.parse(textOf(m.body)))}).catch(bad)}})
+        makeSeal(key,mine,b.slice(0,NONCE),'host',room?.order).then(s=>{seal=s;return s.open(b.slice(NONCE))}).then(m=>{if(m.kind!==CONTROL)throw new Error('Not a knock');knocks.delete(c);clearTimeout(late);sit(c,JSON.parse(textOf(m.body)))}).catch(bad)}})
     knocks.add(c);c.p.send(mine)
   })
-  const beat=setInterval(()=>{const t=now();for(const s of [...seats]){if(s.c&&t-s.c.last>QUIET)s.c.p.end();if(!s.c&&t-s.since>LINGER){drop(s,'');continue}if(s.c)tell(s,{k:'beat'})}},every);beat.unref?.()
+  const beat=setInterval(()=>{const t=now();for(const s of [...seats]){if(s.c&&t-s.c.last>QUIET)s.c.p.end();if(!s.c&&t-s.since>(room?.linger??LINGER)){drop(s,'');continue}if(s.c)tell(s,{k:'beat'})}},every);beat.unref?.()
   // Bound to these addresses and no others: this computer, and the one address it has in the house.
+  // A room for a whole field has only the first one.
   const servers=[],hosts=new Set,listen=(s,a,p)=>new Promise((ok,no)=>{s.once('error',no);s.listen(p,a,()=>{s.off('error',no);ok(s.address().port)})})
   const real=await listen(server,'127.0.0.1',port);servers.push(server)
   if(at!=='127.0.0.1'){const out=createServer((q,r)=>q.socket.destroy());out.headersTimeout=out.requestTimeout=PROVE;out.maxConnections=KNOCKS+SEATS*2+2;out.on('upgrade',(q,s)=>server.emit('upgrade',q,s));try{await listen(out,at,real)}catch(e){server.close();clearInterval(beat);throw e}servers.push(out)}

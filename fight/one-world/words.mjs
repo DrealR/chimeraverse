@@ -21,6 +21,8 @@ const jobs=v=>{if(Array.isArray(v))return names(v);if(!v||typeof v!=='object')re
 const RULES=[['move',three],['boost',yes],['guard',yes],['pouring',yes],['gather',yes],['bear',yes],['own',yes],['holding',yes],['will',yes],['pull',yes],['push',yes],['small',yes],['big',yes],['myself',yes,1],
   ['wake',yes,1],['let',yes,1],['dare',yes,1],['quit',yes,1],['call',v=>v===true?true:whole(v,255)?v:null,1],['grab',flag,1],['full',flag,1],['auto',flag],
   ['throw',v=>v===true?true:three(v),1],['lean',v=>v===false?false:num(v)===null||!Number.isFinite(v)?null:Math.max(0,Math.min(2,num(v)))],['tilt',three],['along',three],['gaze',three],['placing',yes],['aim',v=>Array.isArray(v)?three(v):known(v)],
+  ['locks',who],['late',yes],['stays',yes],['say',v=>typeof v==='string'&&v.length<=400?v:null,1],
+  ['seat',v=>whole(v,29,-1)?v:null,1],['fieldRound',v=>whole(v,1e7,1)?v:null,1],['fieldSide',v=>whole(v,30,-30)&&v?v:null,1],['join',v=>v===-2||whole(v,29)?v:null,1],
   ['target',who],['mate',who],['give',who],['mend',who],['power',known,1],['act',known,1],['stroke',drawn,1],['jobs',jobs],['on',names]]
 export const FIELDS=Object.freeze(RULES.map(r=>r[0])),ONCE=Object.freeze(RULES.filter(r=>r[2]).map(r=>r[0]))
 
@@ -64,7 +66,7 @@ export function packPresses(list){const was=new Map;return list.map(e=>[e.hands.
 const LINE=(v,n)=>{if(!list(v,PEOPLE))return null;const o=v.map(q=>Array.isArray(q)&&q.length===2&&id(q[0])&&whole(q[1],n-1,-1)?[q[0],q[1]]:null);return o.includes(null)?null:o}
 const CHECK={
   hello:()=>({}),
-  here:(m,n)=>{const line=LINE(m.line,n);return line&&whole(m.r)&&whole(m.n)&&whole(m.b)&&cert(m.birth)?{r:m.r,n:m.n,b:m.b,birth:m.birth,line}:null},
+  here:(m,n)=>{const line=LINE(m.line,n);return line&&whole(m.r)&&whole(m.n)&&whole(m.b)&&cert(m.birth)&&(m.to===undefined||id(m.to))?{r:m.r,n:m.n,b:m.b,birth:m.birth,line,...(m.to?{to:m.to}:null)}:null},
   ask:m=>cert(m.birth)?{birth:m.birth,sit:m.sit===true}:null,
   no:m=>id(m.to)&&['other','full','later'].includes(m.why)?{to:m.to,why:m.why}:null,
   steps:(m,n)=>{const l=unpack(m.list,n),a=m.a===undefined?[]:list(m.a,PEOPLE)&&m.a.every(q=>Array.isArray(q)&&q.length===2&&id(q[0])&&whole(q[1]))?m.a.map(q=>[q[0],q[1]]):null,c=m.c===undefined?null:Array.isArray(m.c)&&m.c.length===3&&whole(m.c[0])&&['mark','whole'].includes(m.c[1])&&whole(m.c[2],4294967295)?[...m.c]:undefined

@@ -15,7 +15,7 @@ export function plan(f,m,high=0){
 export const RISE=46
 export function stay(s,u,who=-1,{CRUISE=58,BOOST=300,girth=()=>TRADE.gap}={}){
   let n=0
-  for(const f of s.f){const m=f.meet;if(f.i===who||f.out||!m||!u[f.i])continue;const o=s.f[m.to];if(!o||o.out||f.hold||f.heldBy.length||o.heldBy.length||f.within>=0||o.within>=0)continue
+  for(const f of s.f){const m=f.meet;if(f.i===who||who?.has?.(f.i)||f.out||!m||!u[f.i])continue;const o=s.f[m.to];if(!o||o.out||f.hold||f.heldBy.length||o.heldBy.length||f.within>=0||o.within>=0)continue
     const on=mates(f,o,s.time),after=!on&&chases(f,o,s.time),flees=!on&&!after&&chases(o,f,s.time)&&f.down<=0;if(!on&&!after&&!flees)continue
     const d=o.x.map((x,k)=>x-f.x[k]),l=hypot(...d),to=unit(d),ready=!f.act&&f.down<=0&&f.wait<=0
     if(flees){if(l<26&&lot(f.i,o.i,m.born)%5<2){const w=u[f.i],go=w.boost||hypot(...w.move)>.36?w.move:to.map(x=>-x*.5);u[f.i]={...w,move:go,guard:true,stroke:null,power:null,grab:undefined}}continue} // two in five turn round in time, and the chase ends on their guard

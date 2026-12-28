@@ -1,3 +1,6 @@
+import {bellSpeed} from './weather.mjs'
+import {berth,CALL_J} from './atlas.mjs'
+import {beginSweep,sweep,choice,offer,releaseGuest,seek,welcome} from './accord.mjs'
 import {works,serve} from './square.mjs'
 // The rescue lantern is small enough for the yard. Its first volunteers build
 // the frame from imported ore. It can fetch a fallen pilot, never stand them up
@@ -24,7 +27,7 @@ export function chargeLantern(a,donor,cap,joules='charge'){
   return give
 }
 const clamp=(x,l,h)=>Math.min(h,Math.max(l,x))
-const along=p=>p===2?.5:p
+const along=berth
 function step(v,to,speed){
   const gap=distance(v,to)
   if(!gap)return 0
@@ -38,7 +41,7 @@ function burn(a,n,returnLight){
 }
 function move(a,s,planet,point,dt,give){
   const weight=a.carryingBody<0?1:1+s.fighters[a.carryingBody].mass/(a.stoneKg+a.metalKg)
-  const speed=dt/Math.sqrt(weight)
+  const speed=dt/Math.sqrt(weight)*bellSpeed(s,a.side)
   if(a.zone==='planet'){
     const p=s.planets[a.planet],exit=s.arch.sample(along(a.planet))
     const target=planet===a.planet?point:exit.map((v,i)=>v-p.top[i])
@@ -66,7 +69,15 @@ export function flyLanterns(s,dt,emit,give,wake,draw){
   for(const a of d.arks){
     if(!a.built)continue
     const home=s.planets[a.side],dock=plus(home.heartAt,[0,4,0])
-    if(home.broken)continue
+    const guest=d.welcome?.calls[a.side]
+    if(guest&&(home.broken||!home.heartAlive||d.phase!=='Evening'||guest.yes&&
+       (a.carryingBody!==guest.i||a.charge<1e7))){
+      releaseGuest(s,a,emit)
+    }
+    if(home.broken){
+      delete a.headland
+      continue
+    }
     const here=a.zone==='planet'&&a.planet===a.side&&distance(a.localPos,dock)<1
     if(here){
       chargeLantern(a,home.stockpile,dt*1e6,'lightJ')
@@ -95,7 +106,7 @@ export function flyLanterns(s,dt,emit,give,wake,draw){
       f.zone='planet';f.planet=a.side;f.localPos=[...home.heartAt]
       f.worldPos=plus(home.top,f.localPos);f.v.fill(0);f.state='down';f.carriedBy=-1
       const before=a.charge
-      const res=wake(f.i,a)
+      const res=f.side===a.side?wake(f.i,a):welcome(s,a,f,wake,emit)
       if(res.ok){
         a.aid++;a.outJ+=before-a.charge
         const b=works(s,a.side,'beacon')
@@ -108,14 +119,18 @@ export function flyLanterns(s,dt,emit,give,wake,draw){
       a.carryingBody=-1;a.target=-1
       continue
     }
+    const fly=point=>move(a,s,a.side,point,dt,give)
+    if(a.headland!==undefined&&sweep(s,a,fly,emit))continue
     let target=s.fighters[a.target]
+    const wait=choice(s,a,target,emit)
+    if(wait==='stay'||wait==='wait')continue
     if(!target||target.zone!=='planet'||target.state!=='down'||s.planets[target.planet].broken){
       a.target=-1;target=null;a.called=0
       if(!here){
         move(a,s,a.side,dock,dt,give)
         continue
       }
-      if(s.tick%120||a.charge<16e6||!home.heartAlive)continue
+      if(s.tick%120||a.charge<CALL_J||!home.heartAlive)continue
       let active=0,best=Infinity
       for(const f of s.fighters){
         if(f.side!==a.side)continue
@@ -124,17 +139,30 @@ export function flyLanterns(s,dt,emit,give,wake,draw){
         const dist=distance(a.worldPos,f.worldPos)
         if(dist<best){best=dist;target=f}
       }
+      if(target&&active>4&&d.phase!=='Night'){
+        const signal=works(s,a.side,'beacon')
+        if(!signal||target.downTime<8)target=null
+        else{signal.calls=(signal.calls??0)+1;a.called=signal.day}
+      }
+      // A person can call from a new moon in daylight. No recalled flight,
+      // diverted passenger or free light. The 16 MJ launch gate still applies.
+      const signal=d.routes?.signals[a.side],away=s.fighters[signal]
+      if(away&&away.side===a.side&&away.state==='down'&&away.zone==='planet'&&away.planet>=3&&
+         !s.planets[away.planet].broken){
+        target=away;a.called=0
+      }
+      if(!target)target=seek(s,a)
+      if(!target&&beginSweep(s,a)){sweep(s,a,fly,emit);continue}
       if(!target)continue
-    if(active>4&&d.phase!=='Night'){
-      const signal=works(s,a.side,'beacon')
-      if(!signal||target.downTime<8)continue
-      signal.calls=(signal.calls??0)+1;a.called=signal.day
-    }
       a.target=target.i;a.departed=s.time
       emit('lantern-away',{side:a.side,who:a.target,at:[...a.worldPos]})
     }
     if(!move(a,s,target.planet,plus(target.localPos,[0,1,0]),dt,give))continue
     if(distance(a.worldPos,target.worldPos)>2)continue
+    if(target.side!==a.side&&wait!=='yes'){
+      if(wait!=='near'&&!offer(s,a,target,emit))a.target=-1
+      continue
+    }
     a.carryingBody=target.i;target.carriedBy=-2-a.side;target.state='carried';target.hidden=false
     d.dispatch=home.name+' sent a light for '+target.name;d.since=s.time
     emit('lantern-lift',{side:a.side,who:target.i,at:[...a.worldPos]})

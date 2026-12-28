@@ -81,6 +81,7 @@ export function loadPlanetSpec(spec,fallbackIndex=0){
     land:finite3(raw.land)?Object.freeze([...raw.land]):base.land,
     sky:finite3(raw.sky)?Object.freeze([...raw.sky]):base.sky,
     glow:finite3(raw.glow)?Object.freeze([...raw.glow]):base.glow,
+    ...(role==='contested'&&fallbackIndex>=3?{cloud:raw.cloud,ring:raw.ring}:{}),
     heartAt:Object.freeze(heartAt),
     yardAt:Object.freeze(yardAt),
     heartLightJ,

@@ -129,4 +129,47 @@ export const glass=`body.at-twohomes :is(#top,#top2,#util,#mark,#free,#mode,#low
   #keel .outcome{max-height:94dvh;overflow:auto}
 }
 @media(hover:none) and (pointer:coarse){#keel .touchbar{display:flex}#keel kbd{display:none}}
+#keel .map-key{display:block;min-height:30px;margin:6px 0 -3px;padding:5px 12px;border-radius:30px;background:#183c4f;color:var(--a);border-color:#9aebe84a;font-size:12px}
+#keel .flight-chart{pointer-events:auto;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;z-index:8;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(462px,95vw);max-height:calc(100dvh - 26px);padding:18px 21px 15px;background:radial-gradient(125% 68% at 5% 0,#153c4dfc 0,#0b1c2ffb 60%,#081528fb);border:1px solid #c8f9ff44;box-shadow:0 21px 68px #000a,inset 0 2px #eeffff0e;border-radius:22px;scrollbar-width:thin}
+#keel .map-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#keel .flight-chart h2{font-size:26px;letter-spacing:-.035em;line-height:1.1;margin:0}
+#keel .map-lead{font-size:13px;color:#d7dfec;margin:2px 0 7px}
+#keel .map-sky{height:86px;display:flex;align-items:center;justify-content:space-around;gap:4%;position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 47% 54%,#5285bc3b,transparent 70%),radial-gradient(1px 1px at 34% 29%,#ffe8aa95,transparent) 0 0/51px 40px,radial-gradient(1px 1px at 77% 69%,#adfffb75,transparent) 0 0/34px 27px}
+#keel .map-sky:before{content:"";position:absolute;inset:26% -6% -95%;border:1px dashed #f6e5bb70;border-radius:50%;z-index:-1}
+#keel [data-slot]{--mist:#8ef2ff;--sea:#1c6682;--sun:#b4f6ff}
+#keel [data-slot="1"]{--mist:#ffbc81;--sea:#9b4656;--sun:#ffcd87}
+#keel [data-slot="2"]{--mist:#a8b8ff;--sea:#4c467d;--sun:#ebb9ab}
+#keel [data-slot="3"]{--mist:#ffd284;--sea:#b25931;--sun:#ffdc8a}
+#keel [data-slot="4"]{--mist:#89fac6;--sea:#18615b;--sun:#b2e783}
+#keel :is(.map-coin,.map-orb){display:block;position:relative;width:29px;height:29px;border-radius:100%;flex:none;background:radial-gradient(ellipse at 26% 19%,#ffffffb0 0,transparent 25%),radial-gradient(ellipse at 22% 21%,transparent 30%,#05122535 48%,#071124ed 75%),repeating-linear-gradient(157deg,transparent 0 6px,#fff4 7px 8px,#2e1a3822 8px 10px),linear-gradient(36deg,var(--sea) 22%,var(--sun));box-shadow:inset 0 0 0 1px #ffffff32,0 0 12px color-mix(in srgb,var(--mist) 28%,transparent)}
+#keel .map-orb{margin-top:-22px;width:24px;height:24px}
+#keel .map-orb:is([data-slot="0"],[data-slot="1"]){margin-top:4px;width:31px;height:31px}
+#keel .map-orb[data-slot="2"]{margin-top:-33px}
+#keel .map-orb[data-lit="here"]{outline:2px solid var(--a);outline-offset:4px}
+#keel .map-orb[data-lit="set"]{outline:2px dashed var(--b);outline-offset:4px}
+#keel .map-orb em{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);font-size:11px;letter-spacing:.025em;color:var(--mist);font-style:normal}
+#keel :is([data-slot="4"],[data-slot="0"]) .map-coin:after,#keel .map-orb:is([data-slot="4"],[data-slot="0"]):after{content:"";position:absolute;inset:31% -29%;border:1.6px solid var(--mist);border-top-color:transparent;border-radius:50%;transform:rotate(-22deg)}
+#keel .map-deck{display:grid;gap:6px}
+#keel button.map-stop{display:flex;align-items:center;gap:14px;min-width:0;min-height:59px;text-align:left;padding:10px 12px 10px 16px;white-space:normal;touch-action:pan-y;background:linear-gradient(92deg,#37516e55,#1020379c);border:1px solid #aaddff22;box-shadow:none}
+#keel button.map-stop:disabled{opacity:.92;cursor:default}
+#keel .map-stop b{font-size:15px;font-weight:700}
+#keel .map-stop small{font-size:12px;display:block;font-weight:480;color:#cedbe6;margin-top:4px}
+#keel .map-read{margin-left:auto;text-align:right}
+#keel .map-read strong{font-weight:670;color:var(--mist)}
+#keel .map-stop:is(:hover:enabled,[aria-pressed="true"],:focus-visible){border-color:var(--mist);background:#1c3b4e;color:var(--paper)}
+#keel .flight-chart .map-bottom button.map-hail{flex:none;min-height:44px;background:#ffde92;color:#111d2c;border-color:#fff0cc;font-weight:750}
+#keel .map-bottom{min-height:39px;margin-top:9px;font-size:13px;color:var(--a)}
+#keel .flight-chart .map-row button{min-height:36px;border-radius:32px;font-size:12px}
+@media(max-width:480px){#keel .flight-chart{padding:12px}#keel button.map-stop{padding:8px 9px 8px 12px;gap:12px}#keel .map-stop small{font-size:11px}#keel .map-stop b{font-size:14px}#keel .map-row{gap:7px}#keel .map-lead{font-size:12px}#keel .map-key{min-height:27px}}
+@media(max-height:560px){#keel .map-sky{display:none}#keel .flight-chart{padding-block:9px}#keel button.map-stop{min-height:45px;padding-block:6px}#keel .map-key{margin-top:3px;min-height:25px;padding-block:3px}}
+#keel .flight-chart .map-row .map-view{margin-left:auto;border:1px solid #8cf4e353}
+#keel .flight-chart .map-view[aria-pressed=true]{border-color:var(--a);color:var(--ink);background:var(--a)}
+#keel .map-scene{position:relative;isolation:isolate;margin:3px 0 11px;padding:0 4px 8px;overflow:hidden;border-radius:13px;border:1px solid #92e9ed23;background:radial-gradient(100% 98% at 52% 0,#133351aa,transparent),linear-gradient(112deg,#081826,#071423)}
+#keel .map-canvas{display:block;position:static;inset:auto;width:100%;height:126px;pointer-events:none;background:none;transform:none;box-shadow:none;opacity:1}
+#keel .map-cue{color:#fbe4b6;font-size:13px;font-weight:580;line-height:18px;text-align:center;padding-inline:2px}
+#keel .map-counts{display:flex;gap:9px;justify-content:flex-end;align-items:center;font-size:12px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
+#keel .map-counts span:first-child{color:#91f5ec}
+#keel .map-counts span:last-child{color:#ffc48e}
+@media(max-width:400px){#keel .flight-chart h2{font-size:21px}#keel .map-counts{gap:6px;font-size:11px}#keel .flight-chart .map-row{gap:6px}#keel .flight-chart .map-row button{padding:6px 10px}#keel .map-cue{font-size:12px}#keel .map-canvas{height:112px}}
+@media(max-height:560px){#keel .map-canvas{height:99px}#keel .map-cue{font-size:12px}#keel .map-scene{margin-bottom:6px;padding-bottom:4px}}
 @media(prefers-reduced-motion:reduce){#keel button{transition:none}}`

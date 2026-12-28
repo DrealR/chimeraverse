@@ -19,6 +19,8 @@ const art=`<svg aria-hidden="true" viewBox="0 0 720 204" preserveAspectRatio="xM
   <defs>
    <radialGradient id="reef-day" cx="66%" cy="26%" r="75%"><stop stop-color="#cffaf2"/><stop offset=".35" stop-color="#5fc2bc"/><stop offset=".73" stop-color="#176981"/><stop offset="1" stop-color="#092042"/></radialGradient>
    <radialGradient id="reef-alba" cx="30%" cy="20%" r="78%"><stop stop-color="#fff5ce"/><stop offset=".32" stop-color="#ffca79"/><stop offset=".65" stop-color="#bf6548"/><stop offset="1" stop-color="#461e32"/></radialGradient>
+   <radialGradient id="reef-grove" cx="27%" cy="19%" r="80%"><stop stop-color="#e7ffbe"/><stop offset=".37" stop-color="#85d689"/><stop offset=".74" stop-color="#297969"/><stop offset="1" stop-color="#0a233b"/></radialGradient>
+   <radialGradient id="reef-well" cx="35%" cy="23%" r="69%"><stop stop-color="#fff2bc"/><stop offset=".4" stop-color="#efaa49"/><stop offset="1" stop-color="#813027"/></radialGradient>
    <radialGradient id="reef-seam" cx="45%" cy="8%" r="86%"><stop stop-color="#ffcc85"/><stop offset=".49" stop-color="#aa5847"/><stop offset="1" stop-color="#552946"/></radialGradient>
    <linearGradient id="reef-line"><stop stop-color="#67d9dc"/><stop offset="1" stop-color="#fec68d"/></linearGradient>
    <clipPath id="reef-west"><circle cx="123" cy="110" r="65"/></clipPath>
@@ -52,7 +54,22 @@ const art=`<svg aria-hidden="true" viewBox="0 0 720 204" preserveAspectRatio="xM
     <path d="M-60 0a60 12 0 0 0 120 0" fill="none" stroke-width="4.6" stroke-dasharray="12 5 53 3" stroke="#ffe1aa"/>
   </g>
   <path d="M222 63l17 9-21 4 6-6z" fill="#abf4f1"/><path d="M498 65l-17 9 21 4-6-6z" fill="#ffd3a8"/>
-  <text x="360" y="129" text-anchor="middle" fill="#fff0da" font-family="system-ui" font-size="16" font-weight="600" letter-spacing="2">CINDER FIELD</text>
+  <path d="M170 157Q225 183 263 139L334 88M550 157Q495 183 457 139L386 88" stroke="#c8fff4" stroke-opacity=".42" fill="none" stroke-width="1.5" stroke-dasharray="3 5"/>
+  <g transform="translate(260 137) rotate(-18)">
+    <circle r="24" fill="url(#reef-well)"/>
+    <path d="M-23 1q14-7 28 1t18-2M-21 9q14-7 24-2t17 4" stroke="#8e421c" stroke-width="4" opacity=".6" fill="none"/>
+    <path d="M-21 6q8-4 18-3l7 4 12 1" stroke="#8ff4d4" fill="none" stroke-width="2"/>
+  </g>
+  <g transform="translate(460 137) rotate(23)">
+    <circle r="23" fill="url(#reef-grove)"/>
+    <path d="M-18 8Q13 23 14-14Q5 0 0-7L-3 6Z" fill="#0f514e" opacity=".72"/>
+    <path d="M-23-5a36 8 0 1 0 46 0" stroke="#edffbe" stroke-width="2" fill="none" opacity=".74"/>
+  </g>
+  <g text-anchor="middle" font-family="system-ui" font-size="14" font-weight="650" letter-spacing="1.2">
+   <text x="258" y="188" fill="#ffcf96">SAFFRON WELLS</text>
+   <text x="462" y="188" fill="#c6ebb9">MOTHWAKE</text>
+  </g>
+  <text x="360" y="120" text-anchor="middle" fill="#fff0da" font-family="system-ui" font-size="16" font-weight="600" letter-spacing="2">CINDER FIELD</text>
 </svg>`
 
 const palette=`
@@ -120,7 +137,7 @@ export function interchange({go,doc,add,button,dlg,top,sight,floor,arena,open,le
     return b
   }
   const a=option('Spark City','1 g  ·  Pilot',0,'spark')
-  const watch=option('Watch','All three worlds',-1,'watch')
+  const watch=option('Watch','All five worlds',-1,'watch')
   const b=option('Lantern Reach','1.2 g  ·  Pilot',1,'lantern')
   const manage=add(body,'div','manage')
   const back=button(manage,'← Train',shut)
@@ -129,7 +146,7 @@ export function interchange({go,doc,add,button,dlg,top,sight,floor,arena,open,le
     if(!dlg.open||!pane.hidden||!reserve(arena(),inside()))return
     const t=readTicket(seed())
     title.textContent=t?'Day '+t.day+'  ·  '+(t.side<0?'Keep exploring':t.side?'Lantern Reach':'Spark City'):'Where are you born?'
-    desc.textContent=t?'Your pilots and the ground they changed are still here.':'Fly to Cinder Field. Bring ore back to your home and build a lantern to rescue your crew.'
+    desc.textContent=t?'Your pilots and the ground they changed are still here.':'Choose your home crew. Open Worlds to set a course, gather 32 MJ and launch.'
     a.disabled=t?.side===1;b.disabled=t?.side===0
     save.textContent='30 pilots  ·  10 min per day  ·  Saves in this browser'
     for(const el of [top,sight,floor])el.inert=true

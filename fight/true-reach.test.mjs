@@ -323,6 +323,7 @@ test('7. Adversarial regressions: boundary 135.0/135.4 m, dead-ahead stone beats
     A.s.minds[1 - g.me] = false
     A.arms()?.settle?.()
     const me = A.s.f[g.me], foe = A.s.f[1 - g.me]
+    for (let i = 0; i < 360 && (me.act || me.step); i++) run(1) // a swing still under way holds the next press back; let it end first
     me.x = [0, 155, 0]; me.p = [0, 0, 0]; me.v = [0, 0, 0]; me.charge = 3e7; me.down = 0; me.face = [1, 0, 0]
     foe.x = [300, 155, 0]; foe.p = [0, 0, 0]; foe.v = [0, 0, 0]; foe.charge = 3e7; foe.down = 0
     run(4)

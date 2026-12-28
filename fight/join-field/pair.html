@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../../title/icon.svg">
+<title>Two views of the field · Chimera Games</title>
+<style>
+  * {box-sizing:border-box}
+  :root {color-scheme:dark;--jade:#9eecd8;--sand:#f0dcc0;--muted:#adbbc1;--line:#34404a}
+  body {margin:0;background:#0d151d;color:#fff5e5;font:500 clamp(13px,.95vw,18px)/1.45 system-ui,sans-serif}
+  main {margin:auto;max-width:3000px;padding:clamp(16px,2.25vw,44px)}
+  header,footer,figcaption,nav {display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap}
+  h1,p,figure {margin:0}
+  h1 {font:normal clamp(25px,2.35vw,50px)/1.2 Georgia,serif;letter-spacing:-.03em}
+  .series,small,nav {font-size:.85em;font-weight:650}
+  .series {text-transform:uppercase;letter-spacing:.23em;color:var(--jade);margin-bottom:.42em}
+  main>section {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,1vw,26px);margin:1.6em 0}
+  figure {min-width:0;border-top:1px solid var(--line)}
+  figcaption {padding:.7em .1em;color:var(--muted)}
+  figcaption b {font-size:1.06em;color:var(--sand)}
+  figure+figure b {color:var(--jade)}
+  iframe {display:block;width:100%;height:clamp(340px,calc(100dvh - 225px),40vw);border:none;background:#101e27}
+  footer {border-top:1px solid var(--line);color:var(--muted);padding-top:1em}
+  a {color:inherit;text-decoration-color:var(--line);text-underline-offset:.32em}
+  a:hover {text-decoration-color:currentColor}
+  a:focus-visible {outline:2px solid var(--jade);outline-offset:5px}
+  #save {text-decoration:none;color:var(--jade);border:1px solid #568d82;border-radius:2em;padding:.62em 1.2em}
+  #report,#numbers {font-variant-numeric:tabular-nums}
+  #report[data-passed="true"] {color:var(--jade)}
+  #report[data-passed="false"] {color:#ffb293}
+  #names[hidden],a[hidden] {display:none}
+  @media(max-width:800px) {
+    main>section {grid-template-columns:1fr}
+    iframe {height:clamp(315px,62vw,480px)}
+    footer {align-items:flex-start}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <p class="series">Chimera Games</p>
+      <h1>Two views of the field</h1>
+    </div>
+    <nav>
+      <a href="../?open&amp;field=30&amp;watch">Go to the field</a>
+      <a id="save" hidden download="field-pair.png">Save both views</a>
+    </nav>
+  </header>
+  <section aria-label="One fight in two game pages">
+    <figure>
+      <figcaption>Keeper <b id="here">Spark City</b></figcaption>
+      <iframe id="keeper" title="The keeper watching the field" src="../?open&amp;field=30&amp;watch"></iframe>
+    </figure>
+    <figure>
+      <figcaption>Visitor <b id="there">Waiting for an invitation</b></figcaption>
+      <iframe id="visitor" title="The visitor flying a fighter"></iframe>
+    </figure>
+  </section>
+  <footer>
+    <p role="status" id="report">Opening the field</p>
+    <small id="numbers">The visitor will join a fight already forty seconds old.</small>
+  </footer>
+</main>
+<script type="module" src="./picture.mjs"></script>
+</body>
+</html>

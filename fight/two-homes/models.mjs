@@ -94,12 +94,37 @@ export function drawSquare(view,ink,s,cam,base,lamps,calm,phone,paints){
    if(!hot)continue
    const voters=a.voters.filter(v=>v[1]===kind)
    for(const [k,[id]] of voters.entries()){
-     const bead=hoop(.73,4.35,tau*k/15+spin*.15)
+     const bead=hoop(.73,4.35,tau*k/Math.max(15,a.voters.length)+spin*.15)
      ink.bead(bead,.22,dye,1.06)
      const f=s.fighters[id]
      if(!detail||f.zone!=='planet'||f.planet!==i||f.state!=='up')continue
      const origin=sub(f.worldPos,base)
-     if(hypot(...sub(origin,pos))<8&&(!b||turn<1&&b.hands.includes(id)))wire(origin,hoop(level,1.12,tau*k/15),.038,.64)
+     if(hypot(...sub(origin,pos))<8&&(!b||turn<1&&b.hands.includes(id)))wire(origin,hoop(level,1.12,tau*k/Math.max(15,a.voters.length)),.038,.64)
    }
+ }
+}
+
+// One gold bead per donated MJ. Always derive the light from the saved
+// payment, including in a still or after changing crews. No particle log.
+export function showGift(ink,s,p,base,hues,calm,phone){
+ const visits=s.stats.day?.welcome?.visits
+ if(!visits||!p.heartAlive||p.broken)return
+ let v
+ for(const g of visits)if(g.lit?.i===p.index&&g.lit.at<=s.time&&(!v||v.lit.at<g.lit.at))v=g
+ if(!v)return
+ const age=s.time-v.lit.at
+ if(age>=6)return
+ const brightness=Math.min(1,(6-age)/1.5)
+ const [x,y,z]=p.top.map((q,i)=>q+p.heartAt[i]-base[i])
+ const lift=calm?1:Math.min(1,.23+.77*age/2.4)
+ const spin=calm?0:age*1.23
+ const n=v.lit.price/1e6
+ for(let j=0;j<2;j++){
+   const path=u=>{
+     const a=spin+PI*j+tau*1.18*u*lift,r=3.6+1.5*sin(PI*u)
+     return [x+r*cos(a),y+1.1+11*lift*u,z+r*sin(a)]
+   }
+   ink.curve(path,phone?12:24,.127,hues[j?v.host:p.index],brightness*.92)
+   for(let k=j;k<n;k+=2)ink.bead(path((k+.5)/n),.32,dyes[0],1.64*brightness)
  }
 }

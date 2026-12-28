@@ -1,12 +1,13 @@
+import {label as bookName,meet,collect,latest} from '../books/company.mjs'
 // The Games Keeper. Score only the tick where the law declares the result.
 // Pause, spectating, refresh and replay cannot award a second title.
 import {see as seeExchange} from './exchange.mjs'
-export const EDITION='Harbor 51'
+export const EDITION='Harbor 53'
 export const changes='Play a round, reserve the next or watch the flight.'
 export const tour=['Spark City','Lantern Reach','Bell Deep','Breakwater City']
 const running='chimera.harbor.return.1',archive='chimera.harbor.cup.1'
 const range=(n,k)=>Number.isSafeInteger(n)&&n>=0&&n<=k
-const tag=p=>p.own?'Reemy':p.name
+const tag=p=>p.own?'Reemy':bookName(p)
 const round=(v,d=1)=>Number.isFinite(v)?Math.round(v*d)/d:0
 const v=f=>Math.hypot(...f.v)
 const peak=(g,i)=>Math.max(1,...Object.values(g.grow.who[i].level))
@@ -46,10 +47,12 @@ export function circuit({session=here('sessionStorage'),at=globalThis.location}=
     else write(session,running,null)
  }
  const clear=()=>{g=null;write(session,running,null)}
+ let lastMoon=null
  function begin(match,number,world){
    g=match;stage=world;no=number;finished=false;hot=headline=null
    runs=g.people.map(()=>({events:{},morphs:0,high:0,forms:{}}))
    g.highlights=[];g.eventCount={};g.bout=no;g.course=stage;g.title=EDITION;g.broadcast=()=>snapshot()
+   meet(g,book,lastMoon)
 
    standby()
  }
@@ -68,6 +71,7 @@ export function circuit({session=here('sessionStorage'),at=globalThis.location}=
  function step(){
    if(!g||finished)return
    seeExchange(g,g.s.events)
+   collect(g,g.s.events)
 
    for(const e of g.s.events){
       const name=e.type==='clash'&&e.fist?'Fist clash':marked.get(e.type)
@@ -90,13 +94,14 @@ export function circuit({session=here('sessionStorage'),at=globalThis.location}=
  function close(){
    if(!g||finished||!g.result)return
    finished=true
-   const r=g.result,winners=r.over==='long'?[]:[...r.team],clean=!g.tape.length
+   const r=g.result,winners=r.over==='long'?[]:[...r.team],clean=!g.tape.length&&!g.exhibition
    const fighters=g.people.map((p,i)=>({...who(g,i),levels:{...g.grow.who[i].level},model:p.meta?.model??null,harness:p.meta?.harness??null,
       first:p.first,knockouts:g.tally[i].downs,landed:{...g.tally[i].lands},joules:{...g.tally[i].J},observations:g.stats[i].reads,
       topKmh:round(runs[i].high*3.6),forms:runs[i].forms,folds:runs[i].morphs,events:runs[i].events}))
    const entry={build:edition,edition:EDITION,seed:g.seed,round:no,world:tour[stage],venue:stage,
      time:round(r.time,100),tick:r.tick,reason:r.over,clean,winners,fighters,highlights:g.highlights.slice(),at:Date.now()}
    g.final=entry
+   if(latest(g))lastMoon=latest(g)
    if(g.many===30){
       book=[...book.filter(q=>!(q.round===no&&q.seed===g.seed&&q.build===edition)),entry].slice(-48)
       write(session,archive,book.map(({build,seed,round,world,reason,winners,clean})=>({build,seed,round,world,reason,winners,clean})))
@@ -111,7 +116,7 @@ export function circuit({session=here('sessionStorage'),at=globalThis.location}=
    const label=g.final?(g.final.reason==='long'?'Time limit':!winners.length?'Draw':winners.length===1?'Winner':'Winning team'):''
    return {round:no,world:tour[stage],stage,build:edition,title:EDITION,active:g.result?g.result.team.length:g.s.f.filter(f=>!f.out).length,
     total:g.many,clock:round(g.result?.time??g.s.time),event:hot&&g.s.time-hot.t<2.6?{...hot,name:hot.name,who:tag(g.people[hot.i])}:null,
-    changes,updated:false,leader:g.many===30?leader:[],winners,label,exhibition:!!g.tape.length}
+    changes,updated:false,leader:g.many===30?leader:[],winners,label,exhibition:!!(g.tape.length||g.exhibition)}
  }
  return {begin,step,standby,clear,snapshot,resume,get book(){return book.slice()},get just(){return g?.final??null}}
 }

@@ -43,3 +43,9 @@ test('who gathers stands before their own well, and dust in the air is there in 
 test('without grown bodies of its own, as in the training room, the closer picture makes them beside the page and the plates wait',()=>{
   const {view}=set({flesh:false});assert.equal(view.flesh.ready('aster'),false);assert.equal(view.failed,'')
 })
+// A friend who was already watching joins over a line: the page calms the bodies and starts the list again, through the closer picture.
+test('the closer picture hands on every word the bodies know outside of a picture: tier, ease and begin',()=>{
+  const {view,old,show}=set();show();assert.equal(old.flesh.list.length,2)
+  assert.equal(view.flesh.tier,old.flesh.tier);view.flesh.ease(true);view.flesh.begin();assert.equal(old.flesh.list.length,0,'the list starts again');view.flesh.ease(false);show();assert.equal(old.flesh.list.length,2)
+  const bare=set({flesh:false}).view;assert.equal(bare.flesh.tier,undefined);bare.flesh.ease(true);bare.flesh.begin()
+})

@@ -64,26 +64,28 @@ export function pieceOf(p){
 }
 // put(piece): a text or bytes to the other side. room(): false while the way is full. hear(message): one that has arrived.
 // small: how many letters still go as one text.
-export function makeWire({put,hear,small=SMALL,room=()=>true,later=f=>setTimeout(f,8),fail=()=>{}}){
-  let out=[],going=false,shut=false,seq=0,coming=null
+export function makeWire({put,hear,address,split,pack=press,small=SMALL,room=()=>true,later=f=>setTimeout(f,8),fail=()=>{}}){
+  let out=[],going=false,shut=false,seq=0,coming=null,reading=0
   function drain(){going=false;while(out.length&&room()&&!shut)put(out.shift());if(out.length&&!shut){going=true;later(drain)}}
   async function big(m){
-    const b=await press(m);if(shut)return;const id=seq=(seq+1)&255,count=Math.ceil(b.length/PIECE)
-    for(let i=0;i<count;i++){const p=new Uint8Array(HEAD+Math.min(PIECE,b.length-i*PIECE)),d=new DataView(p.buffer);p[0]=id;d.setUint32(1,i);d.setUint32(5,count);p.set(b.subarray(i*PIECE,(i+1)*PIECE),HEAD);out.push(p)}
+    const b=await pack(m);if(shut)return;const id=seq=(seq+1)&255,count=Math.ceil(b.length/PIECE)
+    for(let i=0;i<count;i++){const p=new Uint8Array(HEAD+Math.min(PIECE,b.length-i*PIECE)),d=new DataView(p.buffer);p[0]=id;d.setUint32(1,i);d.setUint32(5,count);p.set(b.subarray(i*PIECE,(i+1)*PIECE),HEAD);out.push(address?address(p,m):p)}
     if(!going)drain()
   }
   function piece(p){
     const q=pieceOf(p);if(!q)return;const {b,id,i,count}=q
     if(!coming||coming.id!==id||coming.count!==count){if(i!==0)return;coming={id,count,list:[]}}
     if(i!==coming.list.length)return;coming.list.push(b.slice(HEAD)) // the way keeps them in order. A piece out of its turn belongs to nothing
-    if(coming.list.length<count)return;const all=joined(coming.list);coming=null;open(all).then(m=>{if(!shut)hear(m)}).catch(fail)
+    if(coming.list.length<count)return;const all=joined(coming.list);coming=null;reading++;open(all).then(m=>{if(!shut)hear(m)}).catch(fail).finally(()=>reading--)
   }
+  function send(m){if(shut)return;const s=m?.k==='copy'?null:say(m);if(s&&!s.long.length&&s.text.length<=small){put(s.text);return}
+    const rows=s&&split?.(m);if(rows)rows.forEach(send);else big(m).catch(fail)}
   return {
-    send(m){if(shut)return;const s=m?.k==='copy'?null:say(m);if(s&&!s.long.length&&s.text.length<=small)put(s.text);else big(m).catch(fail)},
+    send,
     take(p){
       if(shut)return;if(typeof p!=='string'){piece(p);return}
       let m;try{m=readText(p)}catch(e){fail(e);return}hear(m)
     },
-    waits:()=>out.length,close(){shut=true;out=[];coming=null}
+    get reading(){return reading>0},waits:()=>out.length,close(){shut=true;out=[];coming=null}
   }
 }

@@ -12,9 +12,9 @@ export function compass(p){
    const old=g.get(x,0,z)
    if(old!==paints.stone&&old!==paints.sand&&old!==paints.pier)continue
    const a=x+.5-GRID_X/2,b=z+.5-GRID_Z/2,r=hypot(a,b)
-   const ray=index===2?5:flame?6:8,angle=atan2(b,a)
+   const ray=index===3?7:index===4?9:index===2?5:flame?6:8,angle=atan2(b,a)
    const line=r*abs(sin(ray*.5*angle))<1.15
-   const path=index===2?b<0&&b>-20&&abs(a)<1:(flame?a<0:a>0)&&abs(b)<1&&abs(a)<23
+   const path=index>=3?b>0&&b<32&&abs(a)<1.4:index===2?b<0&&b>-20&&abs(a)<1:(flame?a<0:a>0)&&abs(b)<1&&abs(a)<23
    const border=r>10.3&&r<11.3||r>26.2&&r<26.9||r>32.2&&r<33.4
    const arc=r>15&&r<31&&abs(r-23-(flame?4:2.7)*cos(angle*ray))<.48
    const pane=path?paints.sand:arc||border?paints.slot:line&&r>5&&r<33?paints.pier:old
@@ -24,14 +24,14 @@ export function compass(p){
 // The west sees the ribs of a tidal power station. The east sees the steps
 // of a wind observatory. Both are built on the same low tide line.
 export function silhouette(kind,phone=false){
- if(kind!==0&&kind!==1&&kind!==2)throw RangeError('Choose a home')
- let roll=kind===2?24053:kind?5157:61057
+ if(!Number.isInteger(kind)||kind<0||kind>4)throw RangeError('Choose a home')
+ let roll=kind===4?419:kind===3?673:kind===2?24053:kind?5157:61057
  const rand=()=>((roll=Math.imul(1664525,roll)+1013904223>>>0)/4294967296)
- const dark=kind===2?[.086,.049,.099]:kind?[.28,.111,.063]:[.031,.089,.114]
- const mid=kind===2?[.45,.193,.118]:kind?[.66,.316,.13]:[.138,.283,.339]
- const light=kind===2?[1.04,.705,.406]:kind?[.94,.64,.309]:[.63,.78,.783]
- const gold=kind===2?[1.01,.373,.135]:kind?[1.07,.423,.093]:[.941,.505,.19]
- const lit=kind===2?[.39,1,.94]:kind?[1,.632,.28]:[.225,.868,.987]
+ const dark=kind===3?[.154,.064,.039]:kind===4?[.022,.082,.087]:kind===2?[.086,.049,.099]:kind?[.28,.111,.063]:[.031,.089,.114]
+ const mid=kind===3?[.695,.293,.107]:kind===4?[.074,.279,.232]:kind===2?[.45,.193,.118]:kind?[.66,.316,.13]:[.138,.283,.339]
+ const light=kind===3?[1.1,.699,.348]:kind===4?[.351,.779,.467]:kind===2?[1.04,.705,.406]:kind?[.94,.64,.309]:[.63,.78,.783]
+ const gold=kind===3?[1.19,.467,.095]:kind===4?[1.13,.645,.284]:kind===2?[1.01,.373,.135]:kind?[1.07,.423,.093]:[.941,.505,.19]
+ const lit=kind===3?[.128,1,.94]:kind===4?[.69,1.2,.52]:kind===2?[.39,1,.94]:kind?[1,.632,.28]:[.225,.868,.987]
  const tone=(a,f)=>a.map(k=>f*k)
  const data=[],indexes=[]
  let offset=0
@@ -83,11 +83,94 @@ export function silhouette(kind,phone=false){
    }
  }
  function rnd(x){return .5+.5*sin(x*14.234)}
- const repeats=kind===2?10:kind?9:12
+ const repeats=kind===4?10:kind===3?9:kind===2?10:kind?9:12
  for(let i=0;i<repeats;i++){
    const a=tau*(i+.33)/repeats,far=578+(i%3)*62
    const {at,stack,face,ring}=wall(a,far)
    const high=i%3===0,scale=high?1.18:.82+rand()*.26
+    if(kind===3){
+      // Saffron Wells. Split, wind-scoured bluffs support the remains of
+      // a grand aqueduct. Water escapes at the broken keystone.
+      for(const sign of [-1,1]){
+        const x=sign*(99+rand()*30),bands=phone?4:8,summit=(high?191:119)*scale+rand()*40
+        for(let j=0;j<bands;j++){
+          const f=j/bands,cut=19*sin(9*f+i)+8*sin(5*f+i*.9)
+          const t=-30+(summit+30)*f,dy=(summit+30)/bands
+          const col=tone(mid,.69+.31*rnd(j)+f*.24)
+          stack(x+cut*.5,t,28+4*sin(f*9),155-f*79+cut,dy+1,124-f*45,col,tone(light,.83),.11)
+          if(!phone&&j%2===0)stack(x+cut*.5,t+dy-3,30,164-f*79+cut,3,128-f*45,tone(mid,1.34),light)
+        }
+        if(high){
+          const tx=x+sign*9
+          stack(tx,summit,28,28,34,30,tone(mid,.95),gold,.12)
+          stack(tx,summit+33,28,15,46,15,light,gold,.71)
+          face(tx-2,summit+12,11,4,18,lit,1.18)
+        }
+      }
+      const spring=68*scale,r=64*scale,blocks=phone?15:29
+      for(const sign of [-1,1]){
+        stack(sign*(r+8),-18,-18,31,spring+19,28,dark,light,.21)
+        stack(sign*(r+8),spring-6,-18,38,9,34,light,gold)
+        face(sign*(r+8)-1.6,5,-33,3.2,spring-12,lit,.4)
+      }
+      for(let j=0;j<blocks;j++){
+        const lo=PI*j/blocks,hi=PI*(j+.965)/blocks,tip=Math.abs(2*j+1-blocks)
+        if(i%3===2&&tip<4)continue
+        const arc=(u,d,z)=>at(cos(u)*d,spring+sin(u)*d,z)
+        const a=r-(tip===0?6:0),b=r+(tip===0?29:17)
+        quad(arc(lo,a,-36),arc(lo,b,-36),arc(hi,b,-36),arc(hi,a,-36),tip===0?gold:tone(light,.74+rand()*.22))
+        quad(arc(lo,a,-36),arc(hi,a,-36),arc(hi,a,-5),arc(lo,a,-5),mid)
+        quad(arc(lo,b,-36),arc(lo,b,-5),arc(hi,b,-5),arc(hi,b,-36),light)
+        if(!phone)quad(arc(lo,a+4,-37),arc(lo,a+6,-37),arc(hi,a+6,-37),arc(hi,a+4,-37),lit,.6)
+      }
+      if(i%3!==2){
+        const top=spring+r-5
+        for(let k=-1;k<=1;k++)
+          quad(at(k*12-6,-38,2),at(k*3-2,top,-9),at(k*3+1.5,top,-9),at(k*12+4,-38,2),tone(lit,1-.17*abs(k)),.4)
+      }
+      continue
+    }
+    if(kind===4){
+      // Mothwake. Buttress roots arch away from the trunks like wings.
+      // Long drops hanging by one thread are sleeping bells.
+      const peak=(high?181:133)*scale+31*rand(),turn=i%2?1:-1
+      const trunk=(t,r,z)=>at(turn*(t*t*34+sin(t*7+i)*12)+r,peak*t,z)
+      const branches=phone?5:9
+      for(let j=0;j<branches;j++){
+        const l=j/branches,h=(j+1)/branches
+        const a=38-31*l,b=38-31*h
+        quad(trunk(l,-a,4),trunk(h,-b,4),trunk(h,b,-12),trunk(l,a,-12),tone(mid,.62+.19*rnd(j)))
+        quad(trunk(l,a,-12),trunk(h,b,-12),trunk(h,b+12,31),trunk(l,a+12,31),dark)
+        quad(trunk(l,a*.54,-14),trunk(h,b*.54,-14),trunk(h,b*.54+2,-14),trunk(l,a*.54+2,-14),gold,.34)
+      }
+      for(const d of [-1,1]){
+        const steps=phone?5:10
+        const root=(t,y,z)=>at(d*(14+124*t),peak*.55*(1-t*t)+y,z+17*sin(t*4))
+        for(let j=0;j<steps;j++){
+          const a=j/steps,b=(j+1)/steps
+          quad(root(a,-18,-13),root(a,2,-13),root(b,2,-13),root(b,-18,-13),mid)
+          quad(root(a,2,-13),root(a,3,8),root(b,3,8),root(b,2,-13),light)
+        }
+        const layers=phone?2:4
+        for(let k=0;k<layers;k++){
+          const x0=turn*(32-k*7),y0=peak*(1-k*.125),z=-6+k*4,w=82+rand()*89
+          const y=y0+31+rand()*24,x=x0+d*w,pale=tone(light,.62+rand()*.37)
+          const leaf=(t,h,z0)=>at(x0+d*w*t,y0+(y-y0)*t+sin(t*PI)*(28+h),z+z0*sin(t*PI))
+          for(let j=0;j<steps;j++){
+            const a=j/steps,b=(j+1)/steps
+            quad(leaf(a,0,-27),leaf(a,13,2),leaf(b,13,2),leaf(b,0,-27),pale)
+            quad(leaf(a,-13,6),leaf(a,0,-27),leaf(b,0,-27),leaf(b,-13,6),tone(mid,.91))
+            if(!phone)quad(leaf(a,-2,-28),leaf(a,.3,-28),leaf(b,.3,-28),leaf(b,-2,-28),lit,.34)
+          }
+          const span=25+rand()*57,h=y-span
+          face(x-.7,h,z,1.4,span,gold,.36)
+          stack(x,h-12,z,15,12,15,gold,light,.67)
+          face(x-2.2,h-18,z-2,4.4,6,lit,.95)
+          if(!k&&high)ring(x,h-9,z,21,1.65,lit)
+        }
+      }
+      continue
+    }
     if(kind===2){
       // Glass desert. Each narrow cleft fractures into leaning basalt sheaves.
       // The long, broken dial is copper set into the ridge. Its lower teeth
@@ -249,16 +332,16 @@ function upload(gl,p,kind,phone){
    gl.vertexAttribPointer(i,i===2?4:3,gl.FLOAT,false,40,12*i)
  }
  const piece={vao,size:indices.length}
- p.pieces.set(kind+(phone?3:0),piece)
+ p.pieces.set(kind+(phone?8:0),piece)
  return piece
 }
 export function horizon(gl,planet,phone){
- if(!gl?.createVertexArray||!planet||planet.broken||planet.index>2)return null
- const kind=planet.index
+ if(!gl?.createVertexArray||!planet||planet.broken||planet.index>7)return null
+ const kind=planet.index>4?(planet.spec?.ring?4:3):planet.index
  return ({off,VP,jit,sky})=>{
    if(!sky||gl.isContextLost())return
    const p=cache.get(gl)??landscape(gl),u=p.uniforms,culled=gl.isEnabled(gl.CULL_FACE)
-   const piece=p.pieces.get(kind+(phone?3:0))??upload(gl,p,kind,phone)
+   const piece=p.pieces.get(kind+(phone?8:0))??upload(gl,p,kind,phone)
    gl.useProgram(p.program);gl.bindVertexArray(piece.vao)
    gl.uniformMatrix4fv(u.vp,false,VP);gl.uniform3fv(u.shift,off)
    gl.uniform2fv(u.jitter,jit??zero)

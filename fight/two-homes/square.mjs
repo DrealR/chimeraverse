@@ -1,3 +1,4 @@
+import {homeAt,rollAt} from './accord.mjs'
 // Chai · meet at dawn, choose by walking, build with the ore that made it home.
 // Keep the previous day and the present one. A tiny scar outlives each vote.
 import {OFFERS,NAMES,ledger,propose,ballot,favor,decide,wants} from '../wishes/law.mjs'
@@ -45,9 +46,19 @@ export function ruins(s,p){
  }
  q.projects=[];q.town=null;q.yesterday=null
 }
+// Each muster belongs to one dawn. An evening rescue cannot rewrite a vote.
+function dawn(s,i,day){
+ const when=(day-1)*600
+ if(!s.stats.day.welcome?.visits.some(v=>v.at<=when))return undefined
+ return rollAt(s,i,when)
+}
 function record(s,i,q,day){
  const p=s.planets[i]
- if(q.sample?.day!==day)q.sample={day,side:i,seconds:0,rows:s.fighters.filter(f=>f.side===i).map(f=>[f.i,0,0,0])}
+ if(q.sample?.day!==day){
+   const roll=dawn(s,i,day)
+   const ids=roll??s.fighters.filter(f=>f.side===i).map(f=>f.i)
+   q.sample={day,side:i,seconds:0,...(roll?{roll}:{}),rows:ids.map(j=>[j,0,0,0])}
+ }
  const x=q.sample
  const risk=p.heartAlive&&s.fighters.some(t=>t.side!==i&&t.state==='up'&&t.zone==='planet'&&t.planet===i&&
   hypot(t.localPos[0]-p.heartAt[0],t.localPos[1]-p.heartAt[1],t.localPos[2]-p.heartAt[2])<=22)
@@ -162,7 +173,7 @@ export function assemble(s,emit,draw){
      pension(s,i,q,emit)
      q.yesterday=q.sample;q.sample=null
      q.skipped=q.projects.map(b=>b.kind)
-     q.town=ledger(q.yesterday,q.skipped)
+     q.town=ledger(q.yesterday,q.skipped,dawn(s,i,d.number))
      if(q.town.cards.length){
        emit('wish-day',{side:i,number:d.number,at:s.planets[i].top.slice()})
        d.dispatch='Morning  ·  Meet at the heart to choose what comes next';d.since=s.time
@@ -204,7 +215,9 @@ export function checkSquare(s){
    if(!Array.isArray(qs)||qs.length!==2)return false
    for(const [i,q] of qs.entries()){
      const p=s.planets[i],a=q.town,w=d.watch?.[i],ark=d.arks[i]
-     const here=j=>Number.isInteger(j)&&s.fighters[j]?.side===i
+     const member=(j,at)=>Number.isInteger(j)&&s.fighters[j]&&homeAt(s,j,at)===i
+     const here=j=>member(j,s.time)||member(j,0)||Number.isInteger(j)&&d.welcome?.visits.some(v=>v.i===j&&v.host===i)
+     const present=x=>both(x.roll,dawn(s,i,x.day))&&both(x.rows.map(r=>r[0]),rollAt(s,i,(x.day-1)*600))
      if(!bounded(q.projects,3)||!ones(q.projects.map(b=>b.kind))||!bounded(q.returned,3)||!bounded(q.skipped,3))return false
      let held=ark.stoneKg+ark.metalKg
      for(const k of tags){
@@ -213,12 +226,12 @@ export function checkSquare(s){
      }
      if(p.broken&&(q.projects.length||a||q.ore.stoneKg+q.ore.metalKg))return false
      for(const b of q.projects){
-       if(!known(b)||!here(b.who)||!bounded(b.hands,3)||!b.hands.length||!ones(b.hands)||!b.hands.every(here))return false
+       if(!known(b)||!member(b.who,(b.day-2)*600)||!bounded(b.hands,3)||!b.hands.length||!ones(b.hands)||!b.hands.every(here))return false
        if(!Number.isInteger(b.day)||b.day<2||b.day>d.number||!Number.isInteger(b.ticks)||!nonneg(b.ticks,REVIEW)||
           !Number.isInteger(b.opened)||!Number.isInteger(b.quiet)||!nonneg(b.quiet,1))return false
        if(b.ticks===REVIEW?(b.opened<b.day||b.opened>d.number):b.opened!==0)return false
        if(!nonneg(b.total)||!nonneg(b.today)||!nonneg(b.last)||b.today+b.last>b.total+1)return false
-       if(b.to!=null&&(b.kind==='wall'||!here(b.to)||!nonneg(b.since,s.time)))return false
+       if(b.to!=null&&(b.kind==='wall'||!member(b.to,b.since)||!nonneg(b.since,s.time)))return false
        if(b.kind==='beacon'&&(!Number.isSafeInteger(b.calls??0)||(b.calls??0)<b.total))return false
        if(b.tick!==undefined&&(b.kind!=='wall'||!Number.isSafeInteger(b.tick)||!nonneg(b.tick,s.tick)))return false
        held+=OFFERS[b.kind].stoneKg+OFFERS[b.kind].metalKg
@@ -226,14 +239,14 @@ export function checkSquare(s){
      if(held>d.shipped[i]+1e-4)return false
      for(const b of q.returned)if(!known(b)||!here(b.who)||!Number.isInteger(b.day)||b.day<2||b.day>d.number)return false
      if(q.sample){
-       if(q.sample.side!==i||q.sample.day!==d.number||q.sample.rows.length!==15||q.sample.seconds>floor(elapsed(s)))return false
+       if(q.sample.side!==i||q.sample.day!==d.number||!present(q.sample)||q.sample.seconds>floor(elapsed(s)))return false
        propose(q.sample)
      }
      if(!a){if(q.yesterday||q.projects.length)return false;continue}
-     if(a.day!==d.number||a.side!==i||q.yesterday.day!==a.day-1||q.yesterday.side!==i||q.yesterday.rows.length!==15)return false
+     if(a.day!==d.number||a.side!==i||q.yesterday.day!==a.day-1||q.yesterday.side!==i||!present(q.yesterday)||!both(a.roll,dawn(s,i,a.day)))return false
      if(!both(q.skipped,q.projects.filter(b=>b.day<a.day).map(b=>b.kind))||!both(a.cards,propose(q.yesterday,q.skipped)))return false
      if(a.support!==null&&!a.cards.some(b=>b.kind===a.support))return false
-     if(!bounded(a.voters,15)||!a.voters.every(v=>Array.isArray(v)&&v.length===2)||a.closed!==(elapsed(s)>=CLOSE))return false
+     if(!bounded(a.voters,a.roll?.length??15)||!a.voters.every(v=>Array.isArray(v)&&v.length===2)||a.closed!==(elapsed(s)>=CLOSE))return false
      const pick=decide(a).kind
      if(a.choice!==(a.closed?pick:null))return false
      const today=q.projects.filter(b=>b.day===a.day)

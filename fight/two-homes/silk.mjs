@@ -123,7 +123,7 @@ export function weave(cols){
 }
 // The square hands these callbacks back when the camera goes home. Its
 // billboards and its building preview must never follow us to another planet.
-export function away(view,show,sheet,draw,backdrop=null){
+export function away(view,show,sheet,draw,backdrop=null,ownSky=false){
  const first=view.old??view,gl=view.gl??first.gl
  const borrowed=[]
  function replace(host,key,value){
@@ -138,6 +138,13 @@ export function away(view,show,sheet,draw,backdrop=null){
    }
    replace(gl,'yard',backdrop)
    replace(show,'seen',sheet?b=>paint(gl,b,sheet,show.stats):null)
+   // The closer city picture uses four fixed worlds. Only the underlying
+   // renderer accepts the pilot's actual planets, including the fifth.
+   if(ownSky&&view.old&&view.setLook&&(view.look_===1||view.look_===2)){
+     const level=view.look_
+     borrowed.push(()=>view.setLook(level))
+     view.setLook(0)
+   }
    return draw()
  }finally{
    for(let i=borrowed.length;i--;)borrowed[i]()

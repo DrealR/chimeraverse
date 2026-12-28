@@ -9,11 +9,11 @@ export function landfall(g,i,automatic){
     !f?.out||f.within>=0)return null
  const q=shellInFlight(g,i)
  if(!q)return null
- const [x,y,z]=q.at,water=y<-.28&&!!g.a?.sea?.()?.open?.(x,z)
- return {...q,over:water||q.rest>AFTER}
+ const [x,y,z]=q.at,sea=!!g.a?.sea?.()?.open?.(x,z)
+ return {...q,sea,over:sea&&y<-.28||q.rest>AFTER}
 }
-export function nextExchange(g,i,held){
- if(i<0||!g.s.f[i]?.out||held===i||!landfall(g,i,true)?.over)return i
+export function nextExchange(g,i,held,gone){
+ if(i<0||!g.s.f[i]?.out||held===i||!gone?.(i)&&!landfall(g,i,true)?.over)return i
  // Rotation may still hold the tail of the old hit. Let it continue for
  // the other monitors, but the arena has already seen the landing.
  const live=f=>f&&!f.out&&!(f.within>=0)
