@@ -1,7 +1,7 @@
 // The Games Keeper. Score only the tick where the law declares the result.
 // Pause, spectating, refresh and replay cannot award a second title.
 import {see as seeExchange} from './exchange.mjs'
-export const EDITION='Harbor 48'
+export const EDITION='Harbor 50'
 export const changes='Play a round, reserve the next or watch the flight.'
 export const tour=['Spark City','Lantern Reach','Bell Deep','Breakwater City']
 const running='chimera.harbor.return.1',archive='chimera.harbor.cup.1'

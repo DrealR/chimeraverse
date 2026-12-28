@@ -91,7 +91,7 @@ export function makeGames(game){
     promised=null
     const stop=field===MOST&&game.route?venue(matchNo+1):0,planet=stop===3?0:stop,destination=game.route?.[planet],slot=field===MOST?stop:-1
     land=grounds.get(slot)??null
-    const old=land?.cells.slice();g=games({seed:field===2?first+Math.floor(matchNo/2):first+count++,many:field||many,show:!!field,routing:field===MOST?1:0,contest:2,mediumRevision:field===MOST?1:0,walls:2,swap:field===2&&!!(matchNo%2),town:stop===3?'breakwater':destination?.key,place:destination?.seed??game.place,land,own:(inside&&!field||field===MOST)?{name:game.own()}:null});land=g.s.grid;grounds.set(slot,land);if(field)matchNo++
+    const old=land?.cells.slice();g=games({seed:field===2?first+Math.floor(matchNo/2):first+count++,many:field||many,show:!!field,routing:field===MOST?1:0,contest:2,mediumRevision:field===MOST?1:0,walls:2,powers:field===MOST?2:0,swap:field===2&&!!(matchNo%2),town:stop===3?'breakwater':destination?.key,place:destination?.seed??game.place,land,own:(inside&&!field||field===MOST)?{name:game.own()}:null});land=g.s.grid;grounds.set(slot,land);if(field)matchNo++
     if(field){cup.begin(g,matchNo,stop);g.planet=planet;g.port=destination;g.scene=game.districts?.[planet]}else cup.clear()
     if(old){const changed=new Set();for(let i=0;i<old.length;i++)if(old[i]!==land.cells[i])changed.add(i);game.view().mark(land,changed)}else game.view().dawn?.(land,planet)
     walkIn=field===MOST?2.45:0;stage.begin(g);follow=field===MOST&&!inside?worth(g,-1):-1;acc=age=after=since=0;ready=false;auto=true;idle=0;joins=null;pick=choice(['left','right','in','all']);tries=g.own>=0?makeTries({g,i:g.own}):null;list=0;ended=false;activeOwn=false;words.fresh?.();words.list(null);if(inside||taking)sit(g.own)
@@ -105,7 +105,7 @@ export function makeGames(game){
   function face(){if(facing===null)return;const was=game.stand(facing);if(was){home??=was;facing=null}}
   function to(i,{by='hand'}={}){if(i<0||i===follow)return;follow=i;since=0;if(by==='hand'){auto=false;idle=0}}
   function sit(i){if(i<0||g.result||g.s.f[i].out)return;if(i===g.own)activeOwn=true;promised=null;g.reserved=false;const x=g.s.f[i].x,seen=follow===i&&age>1;follow=i;joins=null;pressed=true;locked=null;game.release();g.step({seat:i,move:[0,0,0]});if(field)cup.standby();after_()
-    const o=up().filter(q=>q.i!==i).sort((p,q)=>hypot(p.at[0]-x[0],p.at[2]-x[2])-hypot(q.at[0]-x[0],q.at[2]-x[2]))[0];facing=seen||!o?stage.yaw:faces(x,o.at,cellAt(g.s.grid),game.aspect());face();words.say([`You are ${g.people[i].name}. ${ways(i)}.`,5])}
+    const o=up().filter(q=>q.i!==i).sort((p,q)=>hypot(p.at[0]-x[0],p.at[2]-x[2])-hypot(q.at[0]-x[0],q.at[2]-x[2]))[0];facing=seen||!o?stage.yaw:faces(x,o.at,cellAt(g.s.grid),game.aspect());face();words.say([`You are ${g.people[i].name}. ${g.every&&i===g.own?'Every power is yours':ways(i)}.`,5])}
   function rise(voluntary=true){if(g.seat<0)return;if(voluntary){activeOwn=false;list=0;words.list(null);words.fresh?.()}if(g.result)g.releaseAfterBell();else{g.step({seat:-1});after_()}if(field)cup.standby();game.release();auto=false;idle=0;pick=choice(['left','right','in','all'])}
   const ways=i=>g.grow.ways(i).map(k=>WAYS[k].word).join(', ')
   // The end, or your own part of it: what you and your other two tried is on the glass for a while.

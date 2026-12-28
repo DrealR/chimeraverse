@@ -5,6 +5,7 @@ import {extension,lightHands} from '../blades/ignition.mjs'
 import {approach,tuck,loaded,carry} from '../moving/sky-body.mjs'
 import {finishBlade} from '../moving/connection.mjs'
 import {transfer,exhaust,watch} from './support.mjs'
+import {sizeOf,tall} from '../../size.mjs'
 import {bank,lookDown,fit} from './air-turn.mjs'
 import {articulate} from './articulation.mjs'
 import {carve} from './carve.mjs'
@@ -51,10 +52,11 @@ export function pose(f,h,x,time,grid=null,now=time,calm=false,opponent=undefined
  if(!f.out&&!a.alive){a.out=Infinity;a.alive=true}
  if(f.down>.05){a.stagger=time+.12;a.lastTaken=time}
  const ground=b.floor,air=b.flight
- const soleY=ground==null?x[1]-2.05:max(x[1]-2.05,ground+.015)
+ const low=2.05+tall(f),soleY=ground==null?x[1]-low:max(x[1]-low,ground+.015)
+ a.gone=!!f.arms&&f.arms.holds[0]<0&&f.arms.holds[1]<0 // a blade that is somewhere else is not in the hand
  const side=(f.i&1)?-1:1
  Object.assign(a,{time,x:x[0],y:soleY,z:x[2],vx:f.v[0],vy:f.v[1],vz:f.v[2],yaw:b.yaw,
-   smooth:true,visualVX:b.vx,visualVZ:b.vz,footYaw:b.footYaw,flinch:b.hit,gait:b.gait,
+   size:sizeOf(f),smooth:true,visualVX:b.vx,visualVZ:b.vz,footYaw:b.footYaw,flinch:b.hit,gait:b.gait,
    lean:b.lean+.16*air*side,brace:b.brace,sway:b.bank+.26*air*b.pulse,
    heightAbove:air,flight:air,settle:b.load,groundY:ground,walk:b.foot,bankSide:side})
  const m=opponent!==undefined?approach(a,f,b,calm):null

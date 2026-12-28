@@ -21,7 +21,7 @@ export const swiped=e=>!e.ctrlKey&&!e.deltaMode&&abs(num(e.deltaX))+abs(num(e.de
 
 export const WORDS=Object.freeze({
   free:touch=>`Free camera. Your body fights by itself, and it can be hurt. ${WORDS.home(touch)}`,
-  freeWatch:touch=>`Free camera. ${WORDS.home(touch)}`,home:touch=>touch?'Press Come back to return.':'Press 7 or the next camera to come back.',
+  freeWatch:touch=>`Free camera. ${WORDS.home(touch)}`,home:touch=>touch?'Press Come back to return.':'Press Y or 7 to return to your fighter.',
   lock:n=>`Locked on ${n}. Press again to let go.`,unlock:'Lock off. Your moves go where you look.',nobody:'Nobody near. The view is behind you.',
   mouse:'The mouse looks round now. Escape lets it go.',trip:'Between worlds the camera stays with you.',
   keys:'Right drag or two fingers look round. Wheel or pinch zooms. 9 locks on, 0 goes behind you, 7 is the free camera.',

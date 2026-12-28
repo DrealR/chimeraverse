@@ -1,4 +1,6 @@
+import {guardLens} from './moving/guard-lens.mjs'
 import {wellRoom} from './moving/well.mjs'
+import {showLoose} from './returning/loose.mjs'
 // One picture of thirty. Full bodies for the few close to the lens, small ones for the rest, and the city they are breaking.
 //
 // Rule: everything here reads the match. Leaving it out changes no joule and no step.
@@ -45,7 +47,7 @@ export function makeStage({phone=false,calm=false,town,airDesk,airLevel}){
   // One wake renderer and one roar bus for this stage across all rounds.
   const burn=makeBurn({calm,few:phone?.6:1,sides:airSides,me:()=>-1,mine:()=>false,desk:airDesk,level:airLevel})
   const wardrobe=new Map(),light=fieldLight({phone,calm})
-  const director=ringside({calm}),most=phone?3:CREW,cam=makeEye({calm}),actors=[],others=makeMoreLight({calm});let ear=null,flown=false,turned=false,lock=null,lens_=null // lens_: the last picture's eye, for a test that asks who is in it
+  const playerLens=guardLens(),director=ringside({calm}),most=phone?3:CREW,cam=makeEye({calm}),actors=[],others=makeMoreLight({calm});let ear=null,flown=false,turned=false,lock=null,lens_=null // lens_: the last picture's eye, for a test that asks who is in it
   let g=null,was=[],signs,seen,sparks,small,wells,throughWell,old=true,time=0,pick=0
   function begin(match){
     if(g?.flight)burn.hush()
@@ -68,7 +70,7 @@ export function makeStage({phone=false,calm=false,town,airDesk,airLevel}){
     const at=local
     const up=s.f.filter(here),me=follow>=0?s.f[follow]:null,targetSeat=me&&!me.out&&me.target>=0&&here(bodyOf(s,me.target))?bodyOf(s,me.target).i:-1,foe=targetSeat
     // Whoever flies has the camera they know from the town. Whoever watches has the one that finds its own way.
-    const handLens=playing&&me&&own?own({at:i=>at[i],solid:cellAt(s.grid)}):null,mine=handLens,far_=mine?far(mine.eye,at[follow]):0
+    const handLens=playing&&me&&own?own({at:i=>at[i],solid:cellAt(s.grid)}):null,mine=g.show&&g.many===30?playerLens(handLens,me,at[follow],cellAt(s.grid),dt):handLens,far_=mine?far(mine.eye,at[follow]):0
     if(!!mine!==flown){flown=!!mine;turned=true;if(!mine)cam.cut()}
     if(mine){ear={x:mine.eye,right:mine.r,v:ear&&dt>0&&!turned?mine.eye.map((v,k)=>(v-ear.x[k])/dt):[0,0,0],wet:false};cam.yaw=mine.yaw}
     const original=mine?{...mine,cut:turned,far:far_,whole:false}:cam.frame({who:me?at[follow]:null,foe:foe>=0?at[foe]:null,all:up.map(f=>at[f.i]),id:follow,pace:me?hypot(...me.v):0,playing,aspect,dt,solid:cellAt(s.grid),ring:g.ring()},look)
@@ -104,6 +106,7 @@ export function makeStage({phone=false,calm=false,town,airDesk,airLevel}){
     if(s.twins&&actors[0]?.i===g.own)others.draw(view,pen,{s,puppets:{[g.own]:actors[0].p},hue:wheel,time,dt,lag:part,eye:eye.eye,open:()=>OPEN.includes(actors[0].p.kind),blade:drawBlade,palm:drawPalm,at:i=>at[i],
       hold:i=>({has:OPEN.includes(actors[0].p.kind)?-1:actors[0].p.wields,hot:s.f[i].act?.live?1:0,on:actors[0].p.steel??1})})
     small(s.f.filter(f=>!full.has(f.i)).map(f=>({i:f.i,f,at:at[f.i],shown:max(0,min(1,(far(at[f.i],eye.eye)-3)/5))})).sort((p,q)=>far(p.at,eye.eye)-far(q.at,eye.eye)),time,dt)
+    for(const t of a.arms?.()?.things??[])if(t.kind==='saber'&&t.by<0&&far(t.x,eye.eye)<260)showLoose(view,t,wheel)
     for(const f of s.f){if(f.within>=0)continue;const x=at[f.i],c=wheel(f.i),d=far(x,eye.eye);trail(view,f,c,{d,calm,time})
       if(f.draw)drawDraw(pen,{at:x,face:f.face,age:f.draw.age,whole:DRAW,hue:c,time,calm})
       if(!full.has(f.i)&&f.act?.live)view.glow([x[0]+f.face[0]*1.6,x[1]+.9,x[2]+f.face[2]*1.6],[x[0]+f.face[0]*4.6,x[1]+.2,x[2]+f.face[2]*4.6],.22,9,c[0]*2,c[1]*2,c[2]*2,.9)

@@ -15,7 +15,7 @@ test('your hands on it and the camera is at your shoulder; the same button takes
   // Both in the open sky: between houses a wall behind you brings the lens closer, and that is not what is asked here.
   frames(60);page.down('KeyW');frames(150,hold);const near=far(g);assert.ok(near<11,`${near} m`);assert.match(page.get('broad').textContent,/shoulder/)
   press(page,'KeyY');assert.match(page.get('broad').textContent,/runner/);frames(120,hold);const back=far(g);assert.ok(back>near+1.5&&back<24,`${near} then ${back}`)
-  press(page,'KeyY');assert.match(page.get('broad').textContent,/wide/);frames(200,hold);assert.ok(far(g)>back,`wide ${far(g)}`);press(page,'KeyY');frames(120,hold);assert.ok(far(g)<11);page.up('KeyW')
+  press(page,'KeyY');assert.match(page.get('broad').textContent,/wide/);frames(200,hold);assert.ok(far(g)>back,`wide ${far(g)}`);press(page,'KeyY');frames(3,hold);assert.ok(globalThis.chimeraLook.reins.free);press(page,'KeyY');frames(120,hold);assert.equal(!!globalThis.chimeraLook.reins.free,false);assert.ok(far(g)<11);page.up('KeyW')
 }))
 test('nothing jumps while you fly, dash, change the place and turn your head, and you never leave the picture',()=>visit({wide:1280,tall:720},({page,g,frames})=>{
   frames(30);page.down('KeyW');frames(90);let was=null,worst=0,lost=0,count=0;const watch=()=>{const f=g.arena.s.f[g.me],q=lens(g.shot),d=sub(f.x,q.eye),z=d.reduce((s,v,k)=>s+v*q.f[k],0),{tx,ty}=opening(g.shot.wide,16/9),x=d.reduce((s,v,k)=>s+v*q.r[k],0);count++;if(z<.5||abs(x)>tx*z*1.05)lost++;if(was&&f.jumped!==was.jumped)was=null;if(was)worst=Math.max(worst,hypot(...sub(sub(q.eye,f.x),was.o)));was={o:sub(q.eye,f.x),jumped:f.jumped}}

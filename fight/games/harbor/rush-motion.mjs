@@ -343,7 +343,7 @@ export function sketch(a,t,r= a.rig,legs=true){
        tilt=clamp(tilt,-angleMax,angleMax)
     }
     const ax=sin(angle+az)*cos(tilt),ay=sin(tilt),az0=cos(angle+az)*cos(tilt)
-    const lit=(a.ports?(!a.broken[i]&&a.ports[i*4+1]<=t||a.ports[i*4+2]===t):!a.broken[i])&&(!u||u[motor+7]<.56)
+    const lit=!a.gone&&(a.ports?(!a.broken[i]&&a.ports[i*4+1]<=t||a.ports[i*4+2]===t):!a.broken[i])&&(!u||u[motor+7]<.56)
     b.lit=lit;b.phase=part;b.live=live&&part>=(special&&staff?.136:.234)&&part<=(special&&staff?.859:.705)&&lit
     b.take=a.serial
     if(staff){

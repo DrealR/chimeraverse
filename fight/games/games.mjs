@@ -1,4 +1,5 @@
 import {receipt} from './moving/connection.mjs'
+import {callBack} from './returning/home.mjs'
 // One match of the Chimera Games: up to thirty in one city, everybody for themselves until they find out better.
 // The arena is the only physics. This file deals the cast, keeps the closing circle, reads what happened and says how it ended.
 //
@@ -27,12 +28,14 @@ const {hypot,min,max,PI,cos,sin,floor}=Math
 const NEEDS=Object.freeze({beam:'beam',hurl:'stone',well:'well',step:'step'}) // which way a power belongs to
 export const MOST=30,TOWN='spark',LONG=240       // the most at once, the town, s after which something is wrong
 export const WIDE=200,SMALL=46,CLOSES=[35,125]   // m the circle starts and ends at, and when it moves (s)
+// What the city and the duel have switched on, and the thirty had not: slow, hold and again, small and big, a beam that keeps pouring, a blade you can let go.
+export const EVERY=Object.freeze({tempo:true,sizes:true,pours:true,drops:Object.freeze({wrist:Infinity})}) // nobody loses a hand among thirty: half of them had, by the end of a round
 export const GIFT='reemy'                       // the name the law knows the gift of your own Chimera by
 export const LEAK=2.4e6                          // J/s a body outside the circle loses
 export const TOUGH=1.5                           // how much more a coat takes than in a duel
 export const ring=t=>WIDE-(WIDE-SMALL)*min(1,max(0,(t-CLOSES[0])/(CLOSES[1]-CLOSES[0])))
 
-export function games({seed=1,many=MOST,seat=-1,town=TOWN,place=seed,looks=false,tape=null,options=null,land=null,own=null,show=false,swap=false,routing=0,contest=0,mediumRevision=0,walls=0}={}){
+export function games({seed=1,many=MOST,seat=-1,town=TOWN,place=seed,looks=false,tape=null,options=null,land=null,own=null,show=false,swap=false,routing=0,contest=0,mediumRevision=0,walls=0,powers=0}={}){
   if(!Number.isInteger(seed)||!Number.isInteger(many)||many<2||many>MOST||seat<-1||seat>=many)throw new RangeError('A match needs a seed, two to thirty, and a seat among them')
   if(own&&!(typeof own.name==='string'&&own.name.trim()))throw new RangeError('Your own Chimera needs its name')
   // Your own Chimera takes the first place, with its name and the weight you know. What is special about it is its own gift: two more of itself,
@@ -49,7 +52,8 @@ export function games({seed=1,many=MOST,seat=-1,town=TOWN,place=seed,looks=false
   const clash=show&&many===MOST&&(contest===1||contest===2)
   const medium=large&&mediumRevision===1?mediumOf(town,{district:true}):null
   if(medium&&(medium.key!==town||grid.town!==town))throw RangeError('World and district disagree')
-  const a=arena({seed,city:grid,medium,...(clash?{beamContest:true,braced:contest===2}:null),...(walls===1||walls===2?{walls:true,shade:walls===2}:null),looks,turns:false,grabs:true,whole:true,might:true,force:true,wakes:true,dives:true,gentle:true,seas:large,trade:many>2?trades({girth}):null,...(own?{owns:people.map(p=>p.own?GIFT:null)}:null),...options,
+  const every=large&&show&&(powers===1||powers===2) // a round written down before this keeps the rules it was fought by. the thirty: the same powers as in the city and the duel
+  const a=arena({seed,city:grid,medium,...(clash?{beamContest:true,braced:contest===2}:null),...(walls===1||walls===2?{walls:true,shade:walls===2}:null),looks,turns:false,grabs:true,whole:true,might:true,force:true,wakes:true,dives:true,gentle:true,seas:large,trade:many>2?trades({girth}):null,...(own?{owns:people.map(p=>p.own?GIFT:null)}:null),...(every?EVERY:null),...options,
     fighters:people.map((p,i)=>({name:p.name,side:i,mass:p.mass,note:p.note,x:spot(i),mind:false}))})
   const {s}=a,full=s.f.map(f=>f.armour.cells.reduce((n,c)=>n+(c>0),0)),coat=full.map(()=>1),left=f=>coat[f.i]
   for(const f of s.f){f.tough=TOUGH;f.target=many===2?1-f.i:-1;if(large)f.side=crewOf(f.i)}
@@ -109,7 +113,17 @@ export function games({seed=1,many=MOST,seat=-1,town=TOWN,place=seed,looks=false
   // Outside the circle, or over it, the night drinks your light. It goes home to where all light comes from, joule for joule.
   function circle(){const R=rim(s.time);for(const f of s.f)if(!f.out&&(hypot(f.x[0],f.x[2])>R||f.x[1]>roof(s.time)+6)){const J=min(f.charge,LEAK*STEP);f.charge-=J;s.atom.home+=J;leaked+=J}}
   // A hand on a pad can press anything. What everybody has always happens. What is special, and not learned yet, does not, and is told once in a while.
+  // Whoever steps in finds a body that has been fighting, with next to no light left. It fills up as they arrive, the way it does when they
+  // hold the button for it, until there is enough for a beam and a step, or they do something else with their hands.
+  let sat=-1,fill=0
+  function arrive(u,w){
+    if(w!==sat){sat=w;fill=w>=0?s.time+3:0}
+    const p=w>=0&&s.time<fill?u[w]:null,f=p&&s.f[w];if(!p||f.charge>=price.beam+price.step)return
+    if(p.guard||p.stroke||p.power||p.grab||p.push||p.pull||p.act||p.bear){fill=0;return}
+    u[w]={...p,gather:true}
+  }
   function known(i,u){const out={...u};let no=null
+    if(every&&i===who)return out // a person's hands have every power, whoever they sit in
     if(out.power&&!grow.can(i,NEEDS[out.power])){no=NEEDS[out.power];out.power=null}
     if(out.push&&!grow.knows(i,'push')){no='push';out.push=false}
     if(no&&!(s.time-(refused[no]??-9)<2.5)){refused[no]=s.time;say({type:'notyet',by:i,way:no,seen:grow.who[i].seen[no]??0})}
@@ -139,6 +153,9 @@ export function games({seed=1,many=MOST,seat=-1,town=TOWN,place=seed,looks=false
     const u=minds.map((m,i)=>i===who?{...still,...known(i,u0??{})}:tour?tour.play(i,m):m())
     if(who>=0&&u0?.join!==undefined&&u0.join!==null){const j=u0.join;if(u0.join!==read){if(j>=0)bond.ask(who,j);else if(j===-2)bond.leave(who,'your word')}}
     read=u0?.join??null
+    // Whoever lost their blade calls it home as soon as nobody stands too close, as a person does with the same button.
+    if(every&&powers===2){const D=a.arms();for(const f of s.f){const call=callBack(D,f,who);if(call!==false)u[f.i]={...u[f.i],call}}}
+    else if(every){const D=a.arms();for(const f of s.f)if(f.i!==who&&!f.out&&(f.arms.calls>=0||D.wants(f)&&!D.armed(f)))u[f.i]={...u[f.i],call:true}}
     if(large)for(const f of s.f)if(f.i!==who)u[f.i]=steer(s,f,s.f[u[f.i]?.target??f.target],u[f.i])
     if(many>2)stay(s,u,who,{girth})
     if(plans)plans.act(s,u,who)
@@ -147,6 +164,7 @@ export function games({seed=1,many=MOST,seat=-1,town=TOWN,place=seed,looks=false
     if(peel)peel(s,u,who,tour.stats)
     if(clash&&s.seams.length)for(const f of s.f)if(f.i!==who&&!f.out&&f.seam)u[f.i]=a.clashInput(f.i,u[f.i])
     if(large)for(const f of s.f){const q=lastFree[f.i];q[0]=f.x[0];q[1]=f.x[1];q[2]=f.x[2]}
+    if(every)arrive(u,who)
     hands=u;a.step(u);if(plans)plans.note(s);if(large&&!s.aloft)for(const f of s.f)footing(grid,f,lastFree[f.i]);hear();grow.step(STEP,u);bond.step();circle()
     if(s.tick%10===0)for(const f of s.f)coat[f.i]=f.armour.cells.reduce((n,c)=>n+(c>0),0)/full[f.i]
     const win=s.events.some(e=>e.type==='win'),up=s.f.filter(f=>!f.out),one=win||up.every(f=>f.side===up[0].side)
@@ -154,7 +172,7 @@ export function games({seed=1,many=MOST,seat=-1,town=TOWN,place=seed,looks=false
     return result
   }
   const press=u=>{const {seat:_,...x}=u??{};return x}
-  return {a,s,seed,many,people,place,show,swap,routing:peel?1:0,contest:clash?contest:0,walls:walls===1||walls===2?walls:0,medium,stats:tour?.stats,own:own?(show?2:0):-1,grow,bond,step,rest,gave:i=>grow.gave[i],get hands(){return hands},news,falls,tally,ring:()=>rim(s.time),roof:()=>roof(s.time),left:i=>coat[i],tape:mine,pairs,get told(){return told},get seat(){return who},
+  return {a,s,seed,many,people,place,show,swap,every,powers:every?powers:0,routing:peel?1:0,contest:clash?contest:0,walls:walls===1||walls===2?walls:0,medium,stats:tour?.stats,own:own?(show?2:0):-1,grow,bond,step,rest,gave:i=>grow.gave[i],get hands(){return hands},news,falls,tally,ring:()=>rim(s.time),roof:()=>roof(s.time),left:i=>coat[i],tape:mine,pairs,get told(){return told},get seat(){return who},
     // step() is sealed at the verdict. Release the hand without inventing another tick or a tape input.
     releaseAfterBell(){if(result)who=-1},get result(){return result},get leaked(){return leaked}}
 }
