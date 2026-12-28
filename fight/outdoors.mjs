@@ -41,6 +41,11 @@ function take(c,step){
   if(!c.air){const s=c.sky;c.air=makeAir({seed:c.w.seed,step,grid:c.grid,round:c.w.R,ready:c.shade,light:{sun:s.sun,sunColor:s.sunColor,zenith:s.zenith,toward:s.toward,away:s.away,ground:s.ground}});c.shade=null}
   return true
 }
+// Every camera has its own eye for the light. What one of them sees never changes how bright another one's picture is.
+function eyeOf(c,k){const all=c.eyes??=new Map(),e=all.get(k);if(!e){const n={day:c.day,cam:k?makeCamera(c.day):c.cam,turn:0,last:null,at:null,f:null};all.set(k,n);return n}if(e.day!==c.day||!k&&e.cam!==c.cam){e.cam=k?makeCamera(c.day,e.cam.gain):c.cam;e.day=c.day}return e}
+// A camera that only redraws keeps its eye. A new place, a new direction or a long rest is a real cut.
+const FAR=14,ASIDE=.8,REST=1
+const moved=(e,eye,f,time)=>!e.at||time-e.last>REST||time<e.last||hypot(eye[0]-e.at[0],eye[1]-e.at[1],eye[2]-e.at[2])>FAR||f[0]*e.f[0]+f[1]*e.f[1]+f[2]*e.f[2]<ASIDE*hypot(...f)*hypot(...e.f)
 function told(c,n){ // the next blocks that changed
   const some=[];for(const i of c.queue){some.push(i);c.queue.delete(i);if(some.length>=n)break}
   c.day.touch(some);const r=c.air.touch(some);if(r.asked)c.rows=c.rows?[min(c.rows[0],r.rows[0]),max(c.rows[1],r.rows[1])]:r.rows
@@ -63,13 +68,13 @@ export function* growOutdoors(gl,{phone=false,busy=()=>false}={}){
   let pass=null;if(gl.getExtension('EXT_color_buffer_float')){const job=growPass(gl,{step,mirror:true,busy});for(;;){let o;try{o=job.next()}catch(e){if(gl.isContextLost?.())throw e;console.error('The picture goes without its air:',e.message);break}if(o.done){pass=o.value;break}yield o.value===true?'pending':'air'}}
   const nowhere=skyOf({sun:[0,1,0],sunColor:[1,1,1],zenith:[.1,.1,.1],toward:[.1,.1,.1],away:[.1,.1,.1],ground:[.1,.1,.1]})
   yield 'daylight';const open=makeDaylight({X:1,Y:1,Z:1,cells:new Uint8Array(1)},{sky:nowhere}),plain=makeCard(gl,open) // light with nothing in its way, for people between worlds and for a city whose light is on its way
-  let card=null,cardOf=null,c=null,gain=1,out=null,mapOf=null,last=null,turn=0
+  let card=null,cardOf=null,c=null,gain=1,out=null,mapOf=null
   const near=()=>!!c?.day,lit=grid=>{const c=cities.get(grid);return !!c&&(!!(c.day||c.sent)||barred)} // is there light for this city, now or as soon as it is asked for
   return {
     step,get ready(){return near()},get airy(){return !!pass&&near()}, // airy: the space between things can be drawn
     // Everything that has to be known before the first wall is drawn. Gives the camera's gain.
-    begin({grid,world,show,apart,eye,f,r,fov,aspect,folk,cut,time,sky,from=null}){
-      const dt=last===null?0:min(.25,max(0,time-last));last=time;c=show?of(grid,world):null;if(c&&!take(c,step))c=null
+    begin({grid,world,show,apart,eye,f,r,fov,aspect,folk,cut,time,sky,from=null,viewer=0}){
+      c=show?of(grid,world):null;if(c&&!take(c,step))c=null
       const at=from??c?.home;if(c&&at.some((v,k)=>v!==c.sun[k])){c.sun=[...at];c.sky=skyFor(c.w,c.sun,3);c.day.aim(c.sky);c.idle=false} // the same city at another hour, for a still
       const s=skyOf({...sky,ground:sky.ground.map(v=>max(0,v))}),wild=min(.8,expose({mid:.15*bright(s.toward)+.55*bright(s.away)+.3*bright(s.zenith)+.04,high:bright(s.toward),folk:[]}))
       if(!c||apart){open.aim(s.up?s:{...s,up:s.sunColor.some(v=>v>0)});open.work(1e4);plain.refresh()}
@@ -77,8 +82,9 @@ export function* growOutdoors(gl,{phone=false,busy=()=>false}={}){
       work(c,slice);const day=c.day,people=apart?[]:folk.slice(0,8),far=hypot(...eye.map((v,k)=>v-(k===1?60:0))),away=step3(...NEAR,far)
       if(cardOf!==day){card?.drop();card=makeCard(gl,day);cardOf=day}
       day.bodies(people.map(x=>{const k=x.size??1;return {a:[x[0],x[1]-1.6*k,x[2]],b:[x[0],x[1]+1.2*k,x[2]],r:.62*k}}));people.slice(0,3).forEach((x,i)=>day.stand(i,x));card.refresh()
-      if(away<1&&(cut||!c.cam.gain||turn++%3===0))c.cam.look({eye,f,r,fov:min(2.9,max(.06,fov)),wide:min(9.9,max(.11,aspect)),folk:people,cut},cut?0:dt*3)
-      return gain=away<1?exp(log(c.cam.gain)*(1-away)+log(wild)*away):wild
+      const e=eyeOf(c,viewer),new_=viewer?moved(e,eye,f,time):cut,past=e.last===null?0:min(.25,max(0,time-e.last));e.last=time;e.at=[...eye];e.f=[...f];e.wait=(e.wait??0)+past
+      if(away<1&&(new_||!e.cam.gain||e.turn++%3===0)){e.cam.look({eye,f,r,fov:min(2.9,max(.06,fov)),wide:min(9.9,max(.11,aspect)),folk:people,cut:new_},new_?0:e.wait);e.wait=0}
+      return gain=away<1?exp(log(e.cam.gain)*(1-away)+log(wild)*away):wild
     },
     bind(program,{apart=false,flip=false}={}){(near()&&!apart?card:plain).bind(program,{step:flip?glassy:STEP,unit:UNIT,gain})},
     // For another picture of the same place (../matter/weave.mjs): the light, the camera's gain and the two pictures the light is kept in. So a wall is lit once, and by one law. Null until there is light.

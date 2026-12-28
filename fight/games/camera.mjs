@@ -7,7 +7,7 @@ const {sin,cos,exp,hypot,min,max,abs,atan2,tan,PI}=Math
 const plus=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],mix=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k]
 const turnTo=(a,b)=>atan2(sin(b-a),cos(b-a)),smooth=t=>{const x=min(1,max(0,t));return x*x*(3-2*x)}
 export const NEAR=13,FARTHEST=64,GLIDE=90 // m the eye keeps from who it follows, and how far it glides to the next one instead of cutting
-import {cellBlocked} from './ashore/law.mjs'
+import {cellBlocked} from './moving/footing.mjs'
 export const cellAt=grid=>{if(grid.district&&grid.pier)return (x,y,z)=>cellBlocked(grid,x,y,z);const m=grid.district?grid.cell:CELL;return (x,y,z)=>grid.get(Math.floor(x/m+X/2),Math.floor(y/m),Math.floor(z/m+Z/2))}
 // How far back the eye can go from `at` along `way` before there is a wall.
 export function room(solid,at,way,want){for(let d=.5;d<want;d+=.75){const p=plus(at,way,d);if(p[1]<1||solid(...p))return max(1.6,d-1.5)}return want}

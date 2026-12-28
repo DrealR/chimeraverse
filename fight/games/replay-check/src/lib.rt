@@ -1,0 +1,10 @@
+/* Report a finished record only with a matching last tick, venue,
+   complete checks, result and an independent final mark. */
+#[total]
+pub fn replay_grade(flags: u8, conflict: u8) -> u8
+    ensures bound { result ≤ 2 }
+    ensures reject { conflict ≠ 0 → result ≡ 0 }
+    ensures finish { result ≡ 2 → flags ≡ 31 }
+{
+   if conflict != 0 { 0 } else if flags == 31 { 2 } else if flags == 15 { 1 } else { 0 }
+}

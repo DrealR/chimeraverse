@@ -37,7 +37,7 @@ export function struggle(q,hands,energy,dt){
     if(able>.02&&(down&&!m.down||pour&&!m.pour)&&m.age>BEGINS){const hard=Math.pow(m.ready,1.5)*meets(h.cue)*able;m.ready=0;m.gives=1;m.push=hard;m.flash=max(m.flash,hard);q.go+=(h.side?-1:1)*MOVE*hard;q.press={side:h.side,by:h.id,hard,ago:0,new:true};news.push({type:'press',id:h.id,side:h.side,hard})}
     m.down=down;m.pour=pour;m.age+=dt // the press that began the beam is not one
     const g=gripOf(h.push)*(h.charge>1e4?1:0);if(g>=m.grip){m.grip=g;m.kept=KEEPS}else if((m.kept-=dt)<=0)m.grip+=(g-m.grip)*(1-exp(-dt/.25))
-    on[h.side]+=m.grip;glow[h.side]*=1-clip(.55*m.grip+.45*m.flash,0,1)
+    const k=1-(h.lost??0);on[h.side]+=m.grip*k;glow[h.side]*=1-clip((.55*m.grip+.45*m.flash)*k,0,1) // what somebody in the way took is not at the front
   }
   for(const id of Object.keys(q.hands))if(!hands.some(h=>String(h.id)===id))delete q.hands[id]
   const step=q.go*(1-exp(-dt/EASE));q.go-=step

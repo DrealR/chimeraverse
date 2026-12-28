@@ -23,11 +23,6 @@ export function line(g,e,{follow=-1,playing=false}={}){
 const CSS=`#games{position:fixed;inset:0;z-index:6;pointer-events:none;font:500 17px/1.35 ui-rounded,system-ui,sans-serif;color:#f7ecd8;text-align:center;text-shadow:0 1px 2px #0009,0 0 14px #000a}
 #games>div{position:absolute;left:50%;transform:translateX(-50%);width:min(92vw,640px);opacity:0;transition:opacity .25s}#games>div.on{opacity:1}
 #games .g-who{bottom:max(26px,env(safe-area-inset-bottom));font-size:20px;letter-spacing:.02em}#games .g-how{bottom:max(64px,calc(env(safe-area-inset-bottom) + 40px));font-size:14px;opacity:0}#games .g-how.on{opacity:.82}#games .g-now{top:max(22px,env(safe-area-inset-top));font-size:21px}
-body:has(#golive-bar) #games:not(.playing) .g-who{bottom:max(85px,calc(env(safe-area-inset-bottom) + 78px));width:min(95vw,940px);font-size:clamp(14px,1.42vw,19px);text-wrap:balance}
-body:has(#golive-bar) #games:not(.playing) .g-how{bottom:max(149px,calc(env(safe-area-inset-bottom) + 140px))}
-body:has(#golive-panel) #games{right:min(480px,100vw)}
-body:has(#golive-panel) #games>div{max-width:96%}
-@media(max-width:790px){body:has(#golive-panel) #games{visibility:hidden}body:has(#golive-bar) #games:not(.playing) .g-how{bottom:168px}}
 body:has(.padpage:not([hidden])) #games{visibility:hidden}
 #games .g-list{bottom:max(150px,calc(env(safe-area-inset-bottom) + 126px));font-size:16px;white-space:pre-line}
 #games.playing .g-who{bottom:auto;top:max(56px,calc(env(safe-area-inset-top) + 34px));font-size:15px;opacity:.85}#games.playing .g-how{bottom:max(96px,calc(env(safe-area-inset-bottom) + 72px))}
@@ -35,9 +30,6 @@ body.at-games:not(.in-games) :is(#acts,.who-ring){display:none!important}
 body.at-games :is(#top,#top2,#util,#mark,#free,#mode,#hints2,#padbars,#whisper,#caption,#clearline,#gauge,#score,#crier,#stray,#faint,#hurts,#pace,.seebar,.reins-row,.reins-sheet,.reins-words,.beam-dot,#padcall,#giftcard),body.at-games:not(.in-games) :is(.reins,#acts),body.at-games #stage>:is(.said,.there,.by,.picks){visibility:hidden!important}
 body.in-games #games .g-now{top:3.2%;max-width:min(54vw,460px);font-size:clamp(13px,1.18vw,17px);text-wrap:balance}
 body.in-games #games .g-how{bottom:max(92px,calc(env(safe-area-inset-bottom) + 76px));font-size:13px}
-body.in-games #golive-bar:not(:hover):not(:focus-within)>button:not(:is(#golive,#golive-mic,#golive-more,#golive-cam,[data-how=on])){display:none}
-body.in-games #golive-bar{opacity:.86}
-body.in-games #golive-bar:is(:hover,:focus-within){opacity:1}
 body.in-games #games .g-list{display:none}
 body.in-games #through,body.at-games #through{background:#0b1320}
 @media(prefers-reduced-motion:reduce){#games>div{transition:none}}`

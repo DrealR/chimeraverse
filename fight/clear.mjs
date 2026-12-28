@@ -15,7 +15,8 @@ const LOOKS=Object.freeze({
   film:Object.freeze({near:[7,34],most:.8,smear:.75,kick:.5,fringe:.45,slip:.4,halo:.3,edge:.24}),
   calm:Object.freeze({near:[1e7,2e7],most:1,smear:0,kick:0,fringe:0,slip:.18,halo:1,edge:.3})
 })
-export const look=({crisp=true,calm=false}={})=>LOOKS[calm?'calm':crisp?'sharp':'film']
+// swift: how fast the eye itself flies, 0 to 1 (games/speed/law.mjs). A shutter stands open for as long as it does: the faster, the farther away a wall already smears. People never do.
+export const look=({crisp=true,calm=false,swift=0}={})=>{const l=LOOKS[calm?'calm':crisp?'sharp':'film'];return calm||!(swift>0)?l:Object.freeze({...l,near:Object.freeze([l.near[0]+30*swift,l.near[1]+126*swift]),smear:l.smear+(1-l.smear)*.9*swift})}
 export const AIR={folk:.25,near:.42,from:30,to:900} // how much of the air's veil is left on somebody, on a street close by, and the metres over which all of it comes back
 export const GLOW={left:.3,from:.5,to:2.6},WHITE=.8,VEIL=.35 // a wash this faint keeps `left` of itself on a body, one as bright as `to` all of it (1 is white paper). Above WHITE a body gets lighter more slowly and keeps its colour. How much of the lens glare lies on them.
 export const nearness=(metres,[a,b])=>1-soft(a,b,metres)

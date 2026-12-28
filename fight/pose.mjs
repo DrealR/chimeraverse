@@ -181,8 +181,8 @@ export function makePose(kind){
         const a=spin(back(Q[1]),to),j=SLOT.neck;aim[j]=-max(-.55,min(1.05,atan2(a[1],hypot(a[0],a[2]))));aim[j+1]=max(-1.05,min(1.05,atan2(a[0],a[2])))}
       const help=limp||on||guarding?0:num(own(opts,'tended'),0,1,0);if(!limp&&!on&&!hands&&!guarding&&after<=0&&castFor<=0&&!(brace>0)){const pain=num(own(opts,'hurt'),0,1,lost(own(f,'armour')))*(1-.7*easy);if(pain>0)mix(hurt_,pain)}if(help>0){const n=aim.slice(SLOT.neck,SLOT.neck+3),legs=aim.slice(SLOT.legA,SLOT.twist);mix(tended,help);aim.set(n,SLOT.neck);aim.set(legs,SLOT.legA)}
       const calm=(1-easy)*(1-.8*help),b=sin(t*1.7+(who==='oro'?1:0))*calm;if(!limp&&!lastAct&&!guarding&&after<=0){aim[SLOT.chest]+=.025*b;aim[SLOT.armA+2]-=.035*b;aim[SLOT.armB+2]+=.035*b;aim[SLOT.legA]+=.05*sin(t*1.1)*calm;aim[SLOT.legB]-=.05*sin(t*1.1+.6)*calm;aim[SLOT.bendB]+=.07*sin(t*1.1)*calm}
-      if(f.onFoot&&!limp&&!on&&!hands&&!guarding){
-        const phase=(f.stride?.distance??0)*2.22,steps_=f.stride?min(1,hypot(num(f.v?.[0],-1e4,1e4,0),num(f.v?.[2],-1e4,1e4,0))/1.2):0 // who stands has no step half done
+      if(own(f,'onFoot')&&!limp&&!on&&!hands&&!guarding){
+        const stride=own(f,'stride'),phase=num(own(stride,'distance'),-1e9,1e9,0)*2.22,steps_=stride?min(1,hypot(v[0],v[2])/1.2):0 // who stands has no step half done
         for(const n of ['A','B']){
           const q=n==='A'?1:-1, swing=steps_*q*sin(phase), lift=steps_*max(0,q*cos(phase))
           aim[SLOT['leg'+n]]=-.08-.48*swing-.34*lift
@@ -194,9 +194,9 @@ export function makePose(kind){
         }
         aim[SLOT.chest]=-.04;stiff=32
       }
-      const swum=f.swim&&!limp&&!on&&!hands&&!guarding&&!(laid>.04)&&!(f.fist?.move||f.fist?.reel>0)?f.swim:null;if(swum){swimIn(aim,SLOT,swum,t);stiff=swum.haul>0?30:13;hard=.8}
-      if(f.seated===1&&!limp){for(const n of ['A','B']){const k=n==='A'?1:-1;aim[SLOT['leg'+n]]=-1.42;aim[SLOT['leg'+n]+2]=-.10*k;aim[SLOT['bend'+n]]=1.22+.20*sin(t*1.5+(k>0?0:2.4));aim[SLOT['foot'+n]]=.12;aim[SLOT['arm'+n]]=.12;aim[SLOT['arm'+n]+2]=-.30*k;aim[SLOT['fold'+n]]=.22}aim[SLOT.chest]=.03;stiff=26}
-      if(laid>.04)lay(aim,SLOT,laid);if(f.fist){const h=limp||on||hands?null:handStance(f,{armed:own(opts,'armed')===true||(f.arms?.holds?.[0]??-1)>=0,foe:own(opts,'foe'),guarding});if(h){wear(aim,SLOT,h);stiff=h.stiff;hard=h.hard};plant+=((f.onFoot&&!limp?1:0)-plant)*(1-exp(-dt*(f.onFoot&&!limp?14:22)))}
+      const swum=own(f,'swim')&&!limp&&!on&&!hands&&!guarding&&!(laid>.04)&&!(f.fist?.move||f.fist?.reel>0)?f.swim:null;if(swum){swimIn(aim,SLOT,swum,t);stiff=swum.haul>0?30:13;hard=.8}
+      if(own(f,'seated')===1&&!limp){for(const n of ['A','B']){const k=n==='A'?1:-1;aim[SLOT['leg'+n]]=-1.42;aim[SLOT['leg'+n]+2]=-.10*k;aim[SLOT['bend'+n]]=1.22+.20*sin(t*1.5+(k>0?0:2.4));aim[SLOT['foot'+n]]=.12;aim[SLOT['arm'+n]]=.12;aim[SLOT['arm'+n]+2]=-.30*k;aim[SLOT['fold'+n]]=.22}aim[SLOT.chest]=.03;stiff=26}
+      if(laid>.04)lay(aim,SLOT,laid);if(own(f,'fist')){const h=limp||on||hands?null:handStance(f,{armed:own(opts,'armed')===true||(f.arms?.holds?.[0]??-1)>=0,foe:own(opts,'foe'),guarding});if(h){wear(aim,SLOT,h);stiff=h.stiff;hard=h.hard};plant+=((f.onFoot&&!limp?1:0)-plant)*(1-exp(-dt*(f.onFoot&&!limp?14:22)))}
       if(lefty&&!limp)swapped()
       // ---- pushes: the trunk is thrown and the rest is left behind
       const jolt=hypot(...dv);if(hit||limp&&jolt>30){const n=knock(q,dv);w=w.map((s,k)=>s+n[k]);const l=hypot(...w);if(l>MOST)w=w.map(s=>s*MOST/l)}

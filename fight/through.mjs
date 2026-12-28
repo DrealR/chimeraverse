@@ -6,6 +6,7 @@
 // Rule: what is under your feet holds, and so does the ground of the town. A run along a wall stays a run along a wall.
 // Rule: a wall has to be weaker than you: its strength against your weight and speed. Steel wants far more speed than stone.
 // Rule: whoever is in, gets out: until THROUGH.stays is over a much smaller speed is enough for the wall on the other side.
+// Rule: a fight without the climb says itself who has no say over where they fly (`flung`): there nobody runs through a house, and nobody who was hit bounces off one.
 // The pieces take less from you than real ones would. That is a choice, so that running through a house stays a joy.
 // Somebody who was knocked away or thrown goes through as well, and there the pieces take what they really take (knock.mjs).
 import {KNOCK,struck} from './knock.mjs'
@@ -29,13 +30,13 @@ export function faces(q,d,solid){const k=[0,1,2].sort((a,b)=>abs(q[b])-abs(q[a])
 // What is left of the speed after one piece. weight: of the piece, work: J to break it.
 export function after(speed,mass,weight,work){const v=speed*mass/(mass+T.carry*weight);return sqrt(max(0,v*v-2*work*T.work/mass))}
 export const rimOf=speed=>T.rim*min(1,max(0,speed-T.from)/T.full)
-export function throughOf({s,grid,free,steered,strength,r,half=1,full=()=>false}){
+export function throughOf({s,grid,free,steered,strength,r,half=1,full=()=>false,flung=()=>false}){
   const goes=f=>steered(f)&&!f.out&&!(f.down>0)&&!f.heldBy?.length
   return {
     meet(f,next,m,c,id){
-      const hurled=!!f.knock&&!f.heldBy?.length;if(c[1]<1||!hurled&&!goes(f))return 0
+      const thrown=!f.knock&&flung(f,f.through>s.time),hurled=(!!f.knock||thrown)&&!f.heldBy?.length;if(c[1]<1||!hurled&&!goes(f))return 0
       const v=hypot(f.v[0],f.v[1],f.v[2]),inside=f.through>s.time;if(v<(hurled?inside?KNOCK.goes:KNOCK.on:inside?T.on:T.from))return 0
-      const q=[m[0]-next[0],m[1]-next[1],m[2]-next[2]],flies=!!s.climb?.wings?.[f.i]&&s.climb.mode[f.i]==='air';const own=sizeOf(f),sole=-half-1.2-tall(f);if(!flies&&q[1]<sole)return 0
+      const q=[m[0]-next[0],m[1]-next[1],m[2]-next[2]],flies=!!s.climb?.wings?.[f.i]&&s.climb.mode[f.i]==='air'||thrown&&!f.onFoot;const own=sizeOf(f),sole=-half-1.2-tall(f);if(!flies&&q[1]<sole)return 0
       const d=f.v.map(x=>x/v);if(!inWay(q,d,half,own))return abs(q[1])<half+1.2*own&&(inside||faces(q,d,(k,to)=>grid.get(c[0]+(k===0?to:0),c[1]+(k===1?to:0),c[2]+(k===2?to:0))))?-1:0
       const {weight,work}=strength(id);if(.5*f.mass*v*v<work*1.5||full())return 0
       const hit=hurled?struck(v,f.mass,weight,work):null;if(hit&&!hit.through)return 0

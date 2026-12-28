@@ -99,18 +99,25 @@ export function boxOf({from,dir,a,b,round},bag){
   for(let i=0;i<=n;i++){const p=add(from,dir,a+(b-a)*pow(i/n,2)),w=VP[3]*p[0]+VP[7]*p[1]+VP[11]*p[2]+VP[15];if(w<round+.5){if(w>-round||i&&any)return [0,0,W,H];continue}any=true;const x=(VP[0]*p[0]+VP[4]*p[1]+VP[8]*p[2]+VP[12])/w,y=(VP[1]*p[0]+VP[5]*p[1]+VP[9]*p[2]+VP[13])/w,r=round/(w-round)/tall*1.1;x0=min(x0,x-r);x1=max(x1,x+r);y0=min(y0,y-r);y1=max(y1,y+r)}
   if(!any)return null;const X0=floor(clip((x0*.5+.5)*W,0,W)),X1=Math.ceil(clip((x1*.5+.5)*W,0,W)),Y0=floor(clip((y0*.5+.5)*H,0,H)),Y1=Math.ceil(clip((y1*.5+.5)*H,0,H));return X1>X0&&Y1>Y0?[X0,Y0,X1-X0,Y1-Y0]:null
 }
+import {rayBox,span} from './games/harbor/beam-window.mjs'
 export function makeRays({phone=false}={}){
   let list=[],now=0;const stats={rays:0,dots:0}
   function paint(bag,rays){
     const {gl}=bag,k=kit(gl),gain=1/clip(bag.gain??1,.35,3),light=v=>v.map(x=>x*gain),drop=p=>{const y=gl.worldBend?.drop?.(p[0],p[2])??0;return y?[p[0],p[1]-y,p[2]]:p}
-    const here=rays.map(q=>{const A=drop(add(add(q.from,bag.off),q.dir,q.a)),B=drop(add(add(q.from,bag.off),q.dir,q.b)),dir=unit([B[0]-A[0],B[1]-A[1],B[2]-A[2]]),from=add(A,dir,-q.a);return {...q,from,dir,S:shapeOf(q)}})
+    let here=rays.map(q=>{const A=drop(add(add(q.from,bag.off),q.dir,q.a)),B=drop(add(add(q.from,bag.off),q.dir,q.b)),dir=unit([B[0]-A[0],B[1]-A[1],B[2]-A[2]]),from=add(A,dir,-q.a);return {...q,from,dir,S:shapeOf(q)}})
+    let limits=[0,0,bag.W,bag.H]
+    if(bag.fieldView){
+      limits=null
+      here=here.filter(q=>{const r=rayBox(q,bag,boxOf);limits=span(limits,r);return !!r})
+      if(!here.length){stats.dots=0;return}
+    }
     const common=u=>{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,bag.noise);gl.uniform1i(u.uNoise,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,bag.depth);gl.uniform1i(u.uDepth,1);gl.uniform1f(u.uN,bag.near)}
     gl.bindFramebuffer(gl.FRAMEBUFFER,bag.flat);gl.viewport(0,0,bag.W,bag.H);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);stats.dots=0
     let u=k.use(k.fall);if(u){common(u);gl.uniform3fv(u.uF,bag.f);gl.uniform3fv(u.uR,bag.r);gl.uniform3fv(u.uU,bag.u);gl.uniform1f(u.uSea,bag.sea??1);gl.uniform1f(u.uT,now%1000);const n=here.length,A=new Float32Array(MOST*4),D=new Float32Array(MOST*4),C=new Float32Array(MOST*4),E=new Float32Array(MOST*4)
       here.forEach((q,i)=>{const p=add(q.from,q.dir,q.a),top=max(...q.hue);A.set([...p,q.w],i*4);D.set([...q.dir,max(.1,q.b-q.a)],i*4);C.set([...q.hue.map(v=>v/top*1.9*q.S.world),q.S.run[0]],i*4);E.set([bag.off[0],bag.off[2],q.S.base,0],i*4)})
       gl.uniform1i(u.uMany,n);gl.uniform4fv(u.uA,A);gl.uniform4fv(u.uD,D);gl.uniform4fv(u.uC,C);gl.uniform4fv(u.uE,E)
-      gl.uniform1f(u.uMode,0);gl.blendFuncSeparate(gl.DST_COLOR,gl.ONE,gl.ZERO,gl.ONE);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)
-      gl.uniform1f(u.uMode,1);gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ZERO,gl.ONE);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);stats.dots+=2*bag.W*bag.H}
+      gl.enable(gl.SCISSOR_TEST);gl.scissor(...limits);gl.uniform1f(u.uMode,0);gl.blendFuncSeparate(gl.DST_COLOR,gl.ONE,gl.ZERO,gl.ONE);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)
+      gl.uniform1f(u.uMode,1);gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ZERO,gl.ONE);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.disable(gl.SCISSOR_TEST);stats.dots+=2*limits[2]*limits[3]}
     u=k.use(k.ray);if(u){common(u);gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.enable(gl.SCISSOR_TEST);gl.uniform1f(u.uPx,2*hypot(...bag.u)/bag.H)
       const far=q=>min(len(add(q.from,q.dir,q.a)),len(add(q.from,q.dir,q.b)));for(const q of here.sort((p,q)=>far(q)-far(p))){const S=q.S,box=boxOf({...q,round:max(q.w*6.3+1.9,S.more[1]*4)},bag);if(!box)continue;gl.scissor(...box);stats.dots+=box[2]*box[3]
         const [x,y]=frame(q.dir),z=q.dir,to=v=>[dot(v,x),dot(v,y),dot(v,z)],set=(n,v)=>gl.uniform4f(u[n],...v);gl.uniform3fv(u.uO,to(q.from.map(v=>-v)));gl.uniform3fv(u.uF,to(bag.f));gl.uniform3fv(u.uR,to(bag.r));gl.uniform3fv(u.uU,to(bag.u))

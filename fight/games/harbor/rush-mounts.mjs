@@ -21,11 +21,11 @@ export function mountFrame(a,t,kit={}){
  const body=link(b,c,y,1)
  const roll=Math.max(-.314,Math.min(.314,body.xy))
  const lean=Math.min(.741,atan2(body.yz*cos(y)+body.yx*sin(y),body.yy))
- const chest=tilt(here(c,y),lean*.698,0,roll*.428)
- f.belt=tilt(here(b,yf+.398*turn(y-yf)),lean*.28,0,-.056*r.lean)
+ const chest=a.glide?.shell?.core?{...a.glide.shell.core}:tilt(here(c,y),lean*.698,0,roll*.428)
+ f.belt=a.glide?.shell?.belt?{...a.glide.shell.belt}:tilt(here(b,yf+.398*turn(y-yf)),lean*.28,0,-.056*r.lean)
  f.waist={...body,x:(b.x+c.x)*.5,y:(b.y+c.y)*.5,z:(b.z+c.z)*.5,ys:clamp(body.d/s,.477,1.12)}
  f.core=chest
- f.head=kit.head||tilt(shift(here(r.top,kit.headYaw??(a.yaw+(a.motion?.[5]||0)*.884)),0,[-.088,-.124,-.077,-.086][kit.design?.head??k]*s,.032*s),kit.headPitch??(.047-.183*hit+.125*a.brace-.087*r.run+.02*sin(t*4.315+a.id)+(a.motion?.[6]||0)*.515),0,.11*r.lean)
+ f.head=kit.head||tilt(shift(here(r.top,kit.headYaw??(a.yaw+(a.lookYaw??0)+(a.motion?.[5]||0)*.884)),0,[-.088,-.124,-.077,-.086][kit.design?.head??k]*s,.032*s),kit.headPitch??((a.lookPitch??0)+.047-.183*hit+.125*a.brace-.087*r.run+.02*sin(t*4.315+a.id)+(a.motion?.[6]||0)*.515),0,.11*r.lean)
  f.cowl=f.head
  f.waist.wide=[1.112,1.202,.971,1.163][k]
  f.core.wide=k===1?1.073:1
@@ -37,7 +37,7 @@ export function mountFrame(a,t,kit={}){
    const low=link(l.ankle,l.knee,yf)
    f['shin'+i]=f['strut'+i]=low
    f['knee'+i]={...low,x:l.knee.x,y:l.knee.y,z:l.knee.z}
-   f['boot'+i]=tilt(here(l.ankle,yf),clamp(((l.ankle.y-l.toe.y)/s-.103)*2,0,.557),u*.089,0)
+   f['boot'+i]=tilt(here(l.ankle,l.soleYaw??yf),clamp(((l.ankle.y-l.toe.y)/s-.103)*2,0,.557),u*.089,0)
  }
  for(let i=0;i<r.arms.length;i++){
    const u=i&1?-1:1,l=r.arms[i],b=r.beams[k===1?0:i],q=l.hand

@@ -126,10 +126,19 @@ export function boxOf(at,size,{VP,W,H,u}){
   const x=(VP[0]*at[0]+VP[4]*at[1]+VP[8]*at[2]+VP[12])/w,y=(VP[1]*at[0]+VP[5]*at[1]+VP[9]*at[2]+VP[13])/w,r=size/sqrt(w*w-size*size)/hypot(...u),X0=floor(clip(((x-r*H/W*1.35)*.5+.5)*W,0,W)),X1=ceil(clip(((x+r*H/W*1.35)*.5+.5)*W,0,W)),Y0=floor(clip(((y-r*1.35)*.5+.5)*H,0,H)),Y1=ceil(clip(((y+r*1.35)*.5+.5)*H,0,H))
   return X1>X0&&Y1>Y0?[X0,Y0,X1-X0,Y1-Y0]:null
 }
+import {crestBox,heatGlass} from './games/harbor/beam-window.mjs'
+// A ring, its lit cloud and the bright point still use blastOf. On the
+// circuit, light belongs to the collision, never to every pixel on a feed.
+export const glassWhite=(fieldView,calm)=>fieldView?0:calm?.04:.55
 export function makeMeeting({phone=false}={}){
   let meets=[],now=0;const left=[],mine=new WeakSet,stats={meets:0,blasts:0,dots:0}
   function paint(bag,list,gone,calm){
     const {gl,W,H}=bag,k=kit(gl),gain=1/clip(bag.gain??1,.35,3),put=p=>{const a=add(p,bag.off),y=gl.worldBend?.drop?.(a[0],a[2])??0;return y?[a[0],a[1]-y,a[2]]:a},steps=phone?8:calm?14:18;let u
+    if(bag.fieldView){
+      list=list.filter(m=>crestBox(put(m.at),m.R,bag,boxOf))
+      gone=gone.filter(g=>crestBox(put(g.at),max(g.S.cloud+g.S.rise,g.S.shell/4),bag,boxOf))
+      if(!list.length&&!gone.length){stats.dots=0;return}
+    }
     const common=u=>{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,bag.noise);gl.uniform1i(u.uNoise,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,bag.depth);gl.uniform1i(u.uDepth,1);gl.uniform1f(u.uN,bag.near)},look=(u,to=v=>v)=>{gl.uniform3fv(u.uF,to(bag.f));gl.uniform3fv(u.uR,to(bag.r));gl.uniform3fv(u.uU,to(bag.u))},quad=()=>gl.drawArrays(gl.TRIANGLE_STRIP,0,4)
     gl.bindFramebuffer(gl.FRAMEBUFFER,bag.flat);gl.viewport(0,0,W,H);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.CULL_FACE);gl.disable(gl.SCISSOR_TEST);gl.enable(gl.BLEND);stats.dots=0
     const all=[...list.map(m=>({at:put(m.at),R:m.R,ax:m.axis,b:0,k:[1.5*m.light,0,0,m.dark],one:m.one,two:m.two})),...gone.map(g=>({at:put(add(g.at,[0,g.S.rise,0])),R:g.S.cloud*.6,ax:g.axis,b:1,k:[1.0*g.S.glow+4*g.S.white,g.S.shell,g.S.edge,0],one:g.one,two:g.two}))].slice(0,4)
@@ -137,13 +146,13 @@ export function makeMeeting({phone=false}={}){
       fill('uP',{size:4,of:q=>[...q.at,q.R]});fill('uA',{size:4,of:q=>[...q.ax,q.b]});fill('uK',{size:4,of:q=>q.k});fill('uC',{size:3,of:q=>level(q.one)});fill('uD',{size:3,of:q=>level(q.two)})
       gl.uniform1f(u.uMode,0);gl.blendFuncSeparate(gl.DST_COLOR,gl.ONE,gl.ZERO,gl.ONE);quad();gl.uniform1f(u.uMode,1);gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ZERO,gl.ONE);quad();stats.dots+=2*W*H}
     for(const m of list){const at=put(m.at)
-      if(!phone&&!calm){const box=boxOf(at,m.R*2.6,bag);if(box&&(u=k.use(k.air))){const o=k.own;gl.activeTexture(gl.TEXTURE2);if(!o.t||o.w!==W||o.h!==H){if(!o.t)o.t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,o.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,W,H,0,gl.RGBA,gl.HALF_FLOAT,null);for(const f of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,f,gl.LINEAR);for(const f of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,f,gl.CLAMP_TO_EDGE);o.w=W;o.h=H}
+      if(!phone&&!calm){const box=boxOf(at,m.R*2.6,bag);if(box&&(u=k.use(k.air))){const o=bag.fieldView?heatGlass(k.own,gl,W,H):k.own;gl.activeTexture(gl.TEXTURE2);if(!o.t||o.w!==W||o.h!==H){if(!o.t)o.t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,o.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,W,H,0,gl.RGBA,gl.HALF_FLOAT,null);for(const f of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,f,gl.LINEAR);for(const f of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,f,gl.CLAMP_TO_EDGE);o.w=W;o.h=H}
         gl.bindTexture(gl.TEXTURE_2D,o.t);gl.copyTexSubImage2D(gl.TEXTURE_2D,0,box[0],box[1],box[0],box[1],box[2],box[3]);common(u);look(u);gl.activeTexture(gl.TEXTURE2);gl.uniform1i(u.uSee,2);gl.uniform4f(u.uBox,0,0,W,H);gl.uniform3fv(u.uO,at);gl.uniform1f(u.uR0,m.R);gl.uniform1f(u.uT,m.run%1000);gl.uniform1f(u.uBend,(.5+.25*m.step)*(1+.8*m.in))
         gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.enable(gl.SCISSOR_TEST);gl.scissor(...box);quad();gl.disable(gl.SCISSOR_TEST);gl.bindTexture(gl.TEXTURE_2D,null);stats.dots+=box[2]*box[3]}}
       const box=boxOf(at,m.R*1.55,bag);if(!box||!(u=k.use(k.disc)))continue;const z=m.axis,[x,y]=frame(z),to=v=>[dot(v,x),dot(v,y),dot(v,z)];common(u);look(u,to);gl.uniform3fv(u.uO,to(at.map(v=>-v)));gl.uniform3fv(u.uC,m.one);gl.uniform3fv(u.uD,m.two);gl.uniform4f(u.uS,m.R,m.lean*.85*m.R,min(m.feed,m.R*.5),m.shake);gl.uniform4f(u.uG,m.light,m.ring,m.in,m.run%1000);gl.uniform2f(u.uE,gain,0);gl.uniform1i(u.uSteps,steps)
       gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.enable(gl.SCISSOR_TEST);gl.scissor(...box);quad();gl.disable(gl.SCISSOR_TEST);stats.dots+=box[2]*box[3]}
     for(const g of gone){const S=g.S,at=put(g.at),mid=put(add(g.at,[0,S.rise,0])),box=S.white>.01?[0,0,W,H]:boxOf(at,max(S.cloud*1.5+S.rise,S.edge>.01?S.shell*1.02:0),bag);if(!box||!(u=k.use(k.blast)))continue
-      common(u);look(u);gl.uniform3fv(u.uO,at.map(v=>-v));gl.uniform3fv(u.uQ,mid.map(v=>-v));gl.uniform3fv(u.uC,g.one);gl.uniform3fv(u.uD,g.two);gl.uniform3fv(u.uAx,g.axis);gl.uniform4f(u.uS,S.cloud,S.shell,S.thick,S.glow);gl.uniform4f(u.uG,S.white,S.edge,calm?0:g.t,calm?.04:.55);gl.uniform2f(u.uE,gain,0);gl.uniform1i(u.uSteps,phone?9:calm?16:22)
+      common(u);look(u);gl.uniform3fv(u.uO,at.map(v=>-v));gl.uniform3fv(u.uQ,mid.map(v=>-v));gl.uniform3fv(u.uC,g.one);gl.uniform3fv(u.uD,g.two);gl.uniform3fv(u.uAx,g.axis);gl.uniform4f(u.uS,S.cloud,S.shell,S.thick,S.glow);gl.uniform4f(u.uG,S.white,S.edge,calm?0:g.t,glassWhite(bag.fieldView,calm));gl.uniform2f(u.uE,gain,0);gl.uniform1i(u.uSteps,phone?9:calm?16:22)
       gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.enable(gl.SCISSOR_TEST);gl.scissor(...box);quad();gl.disable(gl.SCISSOR_TEST);stats.dots+=box[2]*box[3]}
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,bag.into);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE)
   }

@@ -1,10 +1,17 @@
 // Original Harbor walkers and Rush silhouettes. Position, attack and momentum
 // come only from the arena. The paint path has no access to the input queue.
 import {drawLight,crossings,warm} from '../blades/light.mjs'
+import {extension,lightHands} from '../blades/ignition.mjs'
+import {approach,tuck,loaded,carry} from '../moving/sky-body.mjs'
+import {finishBlade} from '../moving/connection.mjs'
+import {transfer,exhaust,watch} from './support.mjs'
+import {bank,lookDown,fit} from './air-turn.mjs'
+import {articulate} from './articulation.mjs'
+import {carve} from './carve.mjs'
 import {lean,bendJoints,NONE} from '../contact/look.mjs'
 import {limbs,whole,posed} from '../limbs/moves.mjs'
 import {fallen,sheds,reach} from '../wreck/look.mjs'
-import {motion,sole,movingFrame,centreOf} from '../harbor/suspension.mjs'
+import {motion,sole,movingFrame,centreOf} from '../moving/stride.mjs'
 import {axle} from './suspension.mjs'
 import {shop} from './rush-plates.mjs'
 import {uniformFor} from './foundry.mjs'
@@ -19,7 +26,7 @@ const colors=machines.map(m=>rgb(parseInt(m.color.slice(1),16)))
 const rigCache=new WeakMap()
 const point=o=>[o.x,o.y,o.z]
 const other=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k)
-export function pose(f,h,x,time,grid=null,now=time,calm=false,opponent=undefined){
+export function pose(f,h,x,time,grid=null,now=time,calm=false,opponent=undefined,lookAt=opponent){
  let a=rigCache.get(f)
  if(!a){
    a={kind:h.index,kit:h.design?h:null,suit:h.suit,pilot:f.i,id:f.i,lastTaken:-5,rig:bones(h.index),bankSide:1,sway:0,size:1,serial:0,side:1,
@@ -50,30 +57,23 @@ export function pose(f,h,x,time,grid=null,now=time,calm=false,opponent=undefined
    smooth:true,visualVX:b.vx,visualVZ:b.vz,footYaw:b.footYaw,flinch:b.hit,gait:b.gait,
    lean:b.lean+.16*air*side,brace:b.brace,sway:b.bank+.26*air*b.pulse,
    heightAbove:air,flight:air,settle:b.load,groundY:ground,walk:b.foot,bankSide:side})
- const speed=hypot(...f.v),thrust=air*clamp(speed/38)*(calm?.5:1)
- a.glide={armed:thrust,thrust,lead:side,wave:b.pulse,bank:b.bank,skid:b.lean,fold:clamp(-b.vy/30),brake:b.load}
+ const m=opponent!==undefined?approach(a,f,b,calm):null
+ if(!m)a.glide=null
  sole(a,b,time)
  sketch(a,time)
  const impact=lean(f,now,b.yaw,calm)
- const banking=thrust?{...impact,pitch:impact.pitch+thrust*(.48-.4*b.vy/(speed||1)),roll:impact.roll+thrust*b.roll}:impact
- bendJoints(a.rig,x,b.yaw,banking)
+ if(m)tuck(a,b)
+ bendJoints(a.rig,x,b.yaw,m?loaded(m,b,impact):impact)
+ if(m){bank(a,b,f);carve(a,b,f);carry(a,b,x);transfer(a,b);watch(a,b,lookAt,lookDown);fit(a,b)}
+ else {a.lookYaw=a.lookPitch=null;a.rig.jets=0;for(const leg of a.rig.feet)leg.soleYaw=null}
  if(!act?.live)for(const beam of a.rig.beams)beam.live=false
- // Keep the grip and length fixed when turning the leading blade into contact.
- if(opponent&&act?.live&&h.index!==1){
-   const edge=a.rig.beams.find(e=>e.lit&&e.live)
-   if(edge){
-     const delta=opponent.map((q,i)=>q-point(edge.base)[i]),d=hypot(...delta)
-     const blade=point(edge.tip).map((q,i)=>q-point(edge.base)[i]),length=hypot(...blade)
-     if(d>.01&&d<length+2){
-       const weight=now-f.contactAt<.08?1:.65
-       const dir=blade.map((v,i)=>v*(1-weight)+weight*length*delta[i]/d),scale=length/(hypot(...dir)||1)
-       for(const [i,key] of ['x','y','z'].entries())edge.tip[key]=edge.base[key]+scale*dir[i]
-     }
-   }
+ if(opponent!==undefined){
+   finishBlade(f,a.rig,h.index,now,opponent)
+   articulate(a.rig,time,b.reset)
  }
  return a.rig
 }
-function rush(view,f,h,x,time,fine,grid,now=time,opponent=undefined){
+function rush(view,g,f,h,x,time,fine,grid,now=time,opponent=undefined){
  const r=pose(f,h,x,time,grid,now,false,opponent),c=rgb(h.suit?.lit??styles[h.index].light),lit=f.out?.08:f.act?.live?2.8:1.2
  const line=(a,b,w,k=1)=>view.glow(point(a),point(b),w,9,c[0]*k,c[1]*k,c[2]*k,.9)
  const plate=(p,w,id=5,t=0)=>view.cube(p.x,p.y,p.z,w,0,sin(t*.5),0,cos(t*.5),id,0,115+f.i,3)
@@ -89,9 +89,13 @@ function rush(view,f,h,x,time,fine,grid,now=time,opponent=undefined){
  line(visor(-.246),visor(.246),.106,lit*2)
  for(const {hip,knee,ankle,toe} of r.feet){rail(r.belt,hip,.32);rail(hip,knee,.35);rail(knee,ankle,.32);rail(ankle,toe,.29)}
  for(const {base,joint,hand} of r.arms){rail(base,joint,.24);rail(joint,hand,.21);plate(hand,.26,3,yaw)}
- for(const b of r.beams)if(b.lit&&!f.out){
-   line(b.base,b.tip,b.live?.24:.145,lit*1.65)
-   view.glow(point(b.base),point(b.tip),.046,9,2.35,2.25,2.1,.96)
+ lightHands(r,f,g)
+ for(const b of r.beams){
+   const open=extension(b)
+   if(!open)continue
+   const base=point(b.base),tip=other(base,point(b.tip),open)
+   view.glow(base,tip,b.live?.24:.145,9,...c.map(v=>v*lit*1.65),.9)
+   view.glow(base,tip,.046,9,2.35,2.25,2.1,.96)
  }
 }
 const embers=new WeakMap() // how warm each body glows, kept beside the body, never in it
@@ -99,13 +103,21 @@ export function castHarbor({g,at,view,eye,follow,foe,time,full,phone,shown=[],pe
  if(!view.gl||!view.cube||!view.gl.getParameter)return
  const ready=metal(view.gl),tailor=shop(view.gl)
  const list=[],steel=[]
- for(const f of g.s.f){
+ for(const f of (g.s.airPose??g.s).f){
+   if(f.within>=0)continue
    const i=f.i,h=uniformFor(g.people[i])
    if(!h)continue
    const x=at[i],distance=hypot(x[0]-eye[0],x[1]-eye[1],x[2]-eye[2])
    const hero=i===follow||i===foe||shown.includes(i)
    if(f.out&&!hero&&g.result&&g.final&&g.seat<0&&g.bell?.kind==='break'){full.add(i);continue}
    if(f.out&&!hero&&distance>reach(f,g))continue
+   // Keep only the actual fragments of a machine after the last hit.
+   // The last live shell in Breakwater is keyed by identity.
+   const wreck=!!(g.flight?.coasting&&f.out)
+   if(wreck&&h.kind!=='rush'){
+     if(ready)fallen({f,g,list,from:list.length,hulls:ready.hulls,view,distance,phone,x})
+     continue
+   }
    if(h.kind==='drake'){
      if(ready?.hulls['surge-drake']){const from=list.length;drake(list,view,f,x,time);fallen({f,g,list,from,hulls:ready.hulls,view,distance,phone,x});full.add(i)}
      continue
@@ -113,18 +125,24 @@ export function castHarbor({g,at,view,eye,follow,foe,time,full,phone,shown=[],pe
    if(h.kind==='rush'){
      if(phone&&!hero&&distance>95)continue
      if(tailor){
-       const r=pose(f,h,x,time,g.s.grid,g.s.time,g.calm,g.show&&g.many===30?(at[f.act?.at]??null):undefined),a=rigCache.get(f)
+       const target=f.act?.at??f.target,lookAt=target!=null&&target!==i&&!g.s.f[target]?.out?at[target]??null:null
+       const r=pose(f,h,x,time,g.s.grid,g.s.time,g.calm,g.show&&g.many===30?(at[f.act?.at]??null):undefined,lookAt),a=rigCache.get(f)
        const lod=f.out?2:hero?(phone?1:0):distance<37?1:2
-       list.push({i,x,rush:a,lod,time,distance});sheds({f,g,entry:list.at(-1),view,distance,phone,x})
+       lightHands(r,f,g)
+       list.push({i,x,rush:a,lod,time,distance});if(!sheds({f,g,entry:list.at(-1),view,distance,phone,x})&&wreck)list.pop()
        if(!f.out){
          const c=rgb(a.suit?.lit??styles[a.kind].light)
-         for(const b of r.beams)if(b.lit){
-            const base=point(b.base),tip=point(b.tip),size=r.scale??1
+         exhaust(view,a,c,distance,phone,g.calm,g.s.time)
+
+         for(const b of r.beams){
+            const open=extension(b)
+            if(!open)continue
+            const base=point(b.base),end=point(b.tip),size=r.scale??1,tip=other(base,end,open)
             drawLight(pen??view,{base,tip,body:x,hue:c,eye,time:g.s.time,size,hot:b.live,n:r.beams.length,d:distance,wet:clamp((-x[1]-1)/10),calm:g.calm,phone,hero:hero,lamp:hero&&b===r.beams[0],memory:b.arc??=[]})
             if(distance<120&&steel.length<40)steel.push({i,base,tip,hue:c,size})
          }
        }
-     }else rush(view,f,h,x,time,hero||distance<38,g.s.grid,g.s.time,g.show&&g.many===30?(at[f.act?.at]??null):undefined)
+     }else if(!wreck)rush(view,g,f,h,x,time,hero||distance<38,g.s.grid,g.s.time,g.show&&g.many===30?(at[f.act?.at]??null):undefined)
      full.add(i);continue
    }
    if(!ready)continue
@@ -153,6 +171,6 @@ export function castHarbor({g,at,view,eye,follow,foe,time,full,phone,shown=[],pe
    }
  }
  if(steel.length>1)crossings(pen??view,g.s,steel,g.s.time,{calm:g.calm})
- if(ready)harborHelp(g,at,eye,view,list,phone,ready.hulls)
+ if(ready&&!g.flight)harborHelp(g,at,eye,view,list,phone,ready.hulls)
  return list
 }

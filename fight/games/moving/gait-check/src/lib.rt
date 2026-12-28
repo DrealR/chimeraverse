@@ -1,0 +1,12 @@
+/* The Games Keeper. A foot kept in the air, on a wheel, or carried by
+   somebody else cannot start a walking cycle. Low bits are support,
+   hold/knockout, and vehicle. */
+#[total]
+pub fn walking(support: u8, speed: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures afloat { support ≠ 1 → result ≡ 0 }
+    ensures stopped { speed < 3 → result ≡ 0 }
+    ensures moving { support ≡ 1 ∧ speed ≥ 3 → result ≡ 1 }
+{
+    if support == 1 && speed >= 3 { 1 } else { 0 }
+}

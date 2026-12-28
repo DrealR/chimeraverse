@@ -289,7 +289,7 @@ void main(){vec3 c=s(vec2(0))*.25+(s(vec2(1,1))+s(vec2(-1,1))+s(vec2(1,-1))+s(ve
 export const upFS=head+`in vec2 vN;out vec4 oC;uniform sampler2D uTex;uniform vec2 uPx;uniform float uAmt;void main(){vec2 u=vN*.5+.5;vec3 c=vec3(0.);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++)c+=texture(uTex,u+vec2(x,y)*uPx*1.3).rgb*float((2-abs(x))*(2-abs(y)));oC=vec4(c/16.*uAmt,1.);}`
 
 export const lastFS=head+LENS+`in vec2 vN;out vec4 oC;uniform sampler2D uTex,uDepth,uBloom,uNoise;uniform mat4 uWas;uniform vec3 uF,uR,uU,uMove,uGo;uniform float uSpread;uniform vec2 uRes,uScale;
-uniform float uN,uBeta,uBlur,uT,uKick,uDim,uExpo;uniform vec4 uWell[2];uniform float uWellR[2],uHold[2],uDark[2];uniform vec2 uLean[2],uSpin[2];
+uniform float uN,uBeta,uBlur,uT,uKick,uDim,uExpo;uniform vec4 uKeepAt[2];uniform vec4 uWell[2];uniform float uWellR[2],uHold[2],uDark[2];uniform vec2 uLean[2],uSpin[2];
 // How far what holds on to the ground gives way to a well of weight m, r metres off: the pull over how stiff a town is, and never more than its hands are long.
 float gives(float m,float r){float a=12.*pow(max(m,.001),.33333),q=r*r+a*a,g=3e5*m*r/(q*sqrt(q));return min(.42*r,6.*g/(g+140.));}uniform vec4 uDoor;uniform vec3 uAir;
 uniform vec4 uDust[2];uniform vec2 uDustUp[2];uniform vec3 uDustC,uSun;
@@ -339,7 +339,9 @@ void main(){
   float z1=dot(p1,uF);if(z1>.5){vec2 n1=vec2(dot(p1,uR)/dot(uR,uR),dot(p1,uU)/dot(uU,uU))/z1,e1=1.-smoothstep(.9,1.,abs(n1));float z2=uN/max(1.-texture(uDepth,(n1*.5+.5)*uScale).r,1e-7);n1=round_(n,n1,z0*.9);z2=uN/max(1.-texture(uDepth,(n1*.5+.5)*uScale).r,1e-7);n=mix(n,n1,e1.x*e1.y*smoothstep(.45,.75,z2/z0));}}}
  vec2 uv=n*.5+.5;float z=texture(uDepth,uv*uScale).r,keep=texture(uTex,uv*uScale).a;if(uBeta>.02&&keep>.45){float gInv_=sqrt(max(.08,1.-uBeta*uBeta)),flatK_=smoothstep(.04,.85,uBeta)*(1.-gInv_)*.34;vec2 goS_=vec2(dot(uGo,normalize(uR)),dot(uGo,normalize(uU)));float gsL_=length(goS_);if(gsL_>.05){vec2 ax_=goS_/gsL_,nF_=n+ax_*dot(n,ax_)*flatK_;float edge_=1.-smoothstep(.9,1.,max(abs(nF_.x),abs(nF_.y)));uv=mix(uv,clamp(nF_*.5+.5,.001,.999),min(1.,flatK_*8.)*smoothstep(.45,.9,keep)*edge_);}}
  vec3 d=uF+uR*n.x+uU*n.y;float far=uN/max(1.-z,1e-7);vec3 p=d*min(far,9e6);vec4 q=uWas*vec4(p+uMove,1.);vec2 was=q.w>0.?q.xy/q.w:n;
- vec2 vel=(n-was)*.5*uBlur;float L=length(vel*vec2(asp,1.));vel*=min(1.,.075/max(L,1e-5));vel*=smoothstep(.0,.6,keep)*sightNear(far);float folk=(1.-smoothstep(.0,.6,keep))*uSight.w;
+ vec2 vel=(n-was)*.5*uBlur;float L=length(vel*vec2(asp,1.));vel*=min(1.,.075/max(L,1e-5));vel*=smoothstep(.0,.6,keep)*sightNear(far);
+ // Who flies along with the eye does not move in it, whatever they are made of: only the world behind them smears.
+ for(int i=0;i<2;i++)if(uKeepAt[i].w>0.)vel*=smoothstep(uKeepAt[i].w*.62,uKeepAt[i].w,length(p-uKeepAt[i].xyz));float folk=(1.-smoothstep(.0,.6,keep))*uSight.w;
  vel+=(vN*.5)*uKick*.05*dot(vN,vN)*(1.-uSight.x)*(1.-folk);
  // With the shutter closed all nine taps address the identical texel.
  vec3 c=vec3(0.);

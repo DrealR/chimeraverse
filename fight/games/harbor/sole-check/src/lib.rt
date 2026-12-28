@@ -1,0 +1,10 @@
+/* A stumble, lift or powered skid releases the sole. Speed in quarters m/s. */
+#[total]
+pub fn anchor_heel(blocked: u8, speed: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures released { blocked ≠ 0 → result ≡ 0 }
+    ensures glide { speed ≥ 68 → result ≡ 0 }
+    ensures support { blocked ≡ 0 ∧ speed < 68 → result ≡ 1 }
+{
+    if blocked == 0 && speed < 68 { 1 } else { 0 }
+}

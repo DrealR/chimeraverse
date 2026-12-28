@@ -187,7 +187,7 @@ const reach={boom:240,sunder:160,sonic:240,topple:200,collapse:240,win:400,mend:
 export const doppler=(toward,you=0)=>clamp((AIR+you)/max(24,AIR-toward),.35,2.6) // it cannot outrun its own sound here, so it stops at the edge
 // ear: {x, v, right}. Returns how late, how loud, which side, how dull and how fast to play it.
 export function hear(event,ear){
-  const d=event.at.map((x,k)=>x-ear.x[k]),far=Math.hypot(...d),n=far>1e-6?d.map(x=>x/far):[0,0,1],name=event.type==='shock'?'boom':event.type
+  const d=event.at.map((x,k)=>x-ear.x[k]),far=Math.hypot(...d),n=far>1e-6?d.map(x=>x/far):[0,0,1],name=event.type==='shock'?'boom':event.type==='coming'?'rush':event.type
   if(!Object.hasOwn(makers,name))return null
   const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],toward=event.v?-dot(event.v,n):0,you=ear.v?dot(ear.v,n):0,R=reach[name]??46
   const size=event.energy?.45+.55*heavy(event.energy):event.blocks?clamp(.35+log10(1+event.blocks)*.22,.35,1):event.speed?clamp(.4+event.speed/420,.4,1):1

@@ -69,7 +69,12 @@ function body(text,inputs){
 
 export function contracts(source){
   const rules=Object.create(null)
-  const lines=source.split(/\r?\n/).map(s=>s.split('//')[0].trim()).filter(Boolean)
+  // Separate comments from tokens. Unterminated or nested blocks stay invalid.
+  const clean=source.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,comment=>{
+    if(comment.startsWith('/*')&&comment.includes('/*',2))throw Error('Nested comment')
+    return comment.replace(/[^\n]/g,' ')
+  })
+  const lines=clean.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
   if(!lines.length)throw Error('No rules')
   let i=0
   while(i<lines.length){
@@ -116,20 +121,28 @@ function promise(clause,inputs){
     const sides=clause[2].split(' → ')
     // Reverse implications describe the inputs. They cannot excuse their own answer.
     if(sides.slice(0,-1).some(s=>/\bresult\b/.test(s))&&/\bresult\b/.test(sides.at(-1)))throw Error('Circular result')
-    const conditions=sides.map((side,n)=>{
-      const match=/^(.+) (≡|≤|<|>|≥) (.+)$/.exec(side)
-      // The promise itself is written with ≡, ≤ or <. Only what comes before it may say > or ≥.
-      if(!match||n===sides.length-1&&/[>≥]/.test(match[2]))throw Error('Unknown comparison')
+    function compare(side,conclusion){
+      const match=/^(.+) (≡|≤|<|>|≥|≠) (.+)$/.exec(side)
+      // The promise itself is written with ≡, ≤ or <. Only what comes before it may also say >, ≥ or ≠.
+      if(!match||conclusion&&/[>≥≠]/.test(match[2]))throw Error('Unknown comparison')
       const left=value(match[1]),right=value(match[3])
       switch(match[2]){
+        case '≠':return (a,b,r)=>left(a,b,r)!==right(a,b,r)
         case '≡':return (a,b,r)=>left(a,b,r)===right(a,b,r)
         case '≤':return (a,b,r)=>left(a,b,r)<=right(a,b,r)
         case '<':return (a,b,r)=>left(a,b,r)<right(a,b,r)
         case '>':return (a,b,r)=>left(a,b,r)>right(a,b,r)
         case '≥':return (a,b,r)=>left(a,b,r)>=right(a,b,r)
       }
+    }
+    const answer=compare(sides.pop(),true)
+    const conditions=sides.flatMap(side=>side.split(' ∧ ')).map(part=>{
+      // Only a parenthesized choice between comparisons may use OR.
+      if(!part.includes(' ∨ '))return compare(part,false)
+      if(!part.startsWith('(')||!part.endsWith(')'))throw Error('Ungrouped choice')
+      const options=part.slice(1,-1).split(' ∨ ').map(s=>compare(s,false))
+      return (a,b,r)=>options.some(ok=>ok(a,b,r))
     })
-    const answer=conditions.pop()
     return {name:clause[1],check(a,b,r){
       for(const ifTrue of conditions)if(!ifTrue(a,b,r))return null
       return answer(a,b,r)

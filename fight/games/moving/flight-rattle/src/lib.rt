@@ -1,0 +1,10 @@
+/* Only a completed, clean spectator round on a selected leg can open the flight. */
+#[total]
+pub fn flight_board(leg: u8, holds: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures private { holds ≠ 0 → result ≡ 0 }
+    ensures direct { leg ≡ 3 → result ≡ 0 }
+    ensures open { holds ≡ 0 ∧ (leg ≡ 0 ∨ leg ≡ 2) → result ≡ 1 }
+{
+    if holds == 0 && (leg == 0 || leg == 2) { 1 } else { 0 }
+}

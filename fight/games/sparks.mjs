@@ -3,6 +3,7 @@
 // Rule: how big a burst is comes from the joules in the blow and from nothing else. At most three bright ones in a second, none in calm mode.
 import {IVORY,inks} from './signs.mjs'
 import {wheel} from './far.mjs'
+import {contactSwell,drawSwells,SWELL_LIFE} from '../pour.light.mjs'
 import {lots} from './dice.mjs'
 const {sin,cos,min,max,hypot,PI,cbrt}=Math
 const plus=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k]
@@ -17,10 +18,28 @@ export function makeSparks({calm=false,phone=false,seed=1}={}){
       const R=e.type==='sonic'?7:e.type==='will-push'?9:heavy?reach(e.energy??3e6):1.4,axis=[lot.next()*2-1,lot.next()*2-1,lot.next()*2-1]
       while(bright.length&&s.time-bright[0]>1)bright.shift()
       const hot=heavy&&R>3&&!calm&&bright.length<BRIGHT;if(hot)bright.push(s.time)
-      list.push({at:[...e.at],R,axis,kind:e.type,by:e.by,age:0,long:.22+R*.045,hot,to:e.to});if(list.length>(phone?MOST/2:MOST))list.shift()}},
-    draw(view,{eye,r},dt,body){
+      // Spend the same bright slot once. Small and crowded impacts keep their
+      // normal soft rings. The original contact stays at its place in the world.
+      const dir=e.type==='burn'&&hot?s.rayHits?.get(e):null
+      const ray=dir?contactSwell(e,s.time,dir):null
+      list.push({ray,at:[...e.at],R,axis,kind:e.type,by:e.by,age:0,long:.22+R*.045,hot,to:e.to});if(list.length>(phone?MOST/2:MOST))list.shift()}},
+    draw(view,{eye,r},dt,body,pen=null,clock=0,shown=null){
       const {curve}=inks(view)
-      for(const b of list){b.age+=dt;const u=b.age/b.long;if(u>=1)continue;const k=(1-u)*(1-u),c=b.by>=0?wheel(b.by):IVORY,R=b.R*(.25+.75*(1-Math.pow((1-u),3))),d=hypot(b.at[0]-eye[0],b.at[1]-eye[1],b.at[2]-eye[2]);if(d>420)continue
+      for(const b of list){
+        if(b.ray&&pen){
+          b.age=max(0,clock-b.ray.born)
+          const d=hypot(b.at[0]-eye[0],b.at[1]-eye[1],b.at[2]-eye[2])
+          // A duel on another channel can be a kilometre from this camera.
+          // Build its geometry once, for all the lenses the director selected.
+          const featured=shown?.includes(b.to)||shown?.includes(b.by)
+          if(d<135||featured){
+            // Do not draw a second flash underneath the original impact.
+            // Bound its size by both the hit itself and the nearest lens.
+            drawSwells(pen,[b.ray],{hue:wheel,eye,time:clock,calm:calm||phone||d<6,limit:min(3*b.R,d*.22,featured?5.6:Infinity)})
+            continue
+          }
+        }else b.age+=dt
+        const u=b.age/b.long;if(u>=1)continue;const k=(1-u)*(1-u),c=b.by>=0?wheel(b.by):IVORY,R=b.R*(.25+.75*(1-Math.pow((1-u),3))),d=hypot(b.at[0]-eye[0],b.at[1]-eye[1],b.at[2]-eye[2]);if(d>420)continue
         view.glow(b.at,b.at,R*1.1,0,c[0]*k*.5,c[1]*k*.5,c[2]*k*.5)
         if(b.hot)view.glow(b.at,b.at,R*.55*(1-u),0,1.6*k,1.35*k,1*k)
         // Two rings across each other make a ball of it, whichever side you look from.
@@ -30,15 +49,22 @@ export function makeSparks({calm=false,phone=false,seed=1}={}){
         if(b.kind==='hit'||b.kind==='spring'||b.kind==='clash'){const rays=phone?3:6;for(let i=0;i<rays;i++){const g=i/rays*2*PI+x*9,v=plus(plus([0,0,0],p,cos(g)),q,sin(g)*(i%2?1:.6));view.glow(plus(b.at,v,R*.55),plus(b.at,v,R*(1+.5*u)),.09*(1-u)*Math.pow(b.R,.5),7,1.5*k,1.2*k,.8*k)}}
         // Dust: what was knocked loose stays in the air a little longer than the light.
         if(b.R>4&&d<200)for(let i=0;i<(phone?1:3);i++){const g=i*2.1+y*5;view.glow(plus(b.at,[cos(g)*R*.6,sin(g*1.7)*R*.4,sin(g)*R*.6]),plus(b.at,[cos(g)*R*.7,sin(g*1.7)*R*.4+.2,sin(g)*R*.7]),R*.7,2,.10*(1-u),.095*(1-u),.09*(1-u))}}
-      for(let n=list.length-1;n>=0;n--)if(list[n].age>=list[n].long)list.splice(n,1)
+      for(let n=list.length-1;n>=0;n--)if(list[n].age>=(list[n].ray&&pen?SWELL_LIFE:list[n].long))list.splice(n,1)
     }}
 }
 // What speed looks like: a ribbon where somebody flew, as long and as wide as the momentum they carry, and a cone of air at the very fast.
 // The same two numbers decide what a blow does (mass and speed), so what looks heavy is heavy.
+// Where the two streaks of air pass one place of the way flown, and how hard the way bends there (0 straight, 1 a hard turn).
+export function streaks(all,k,wide=.95){const a=all[max(0,k-2)],b=all[k],c=all[min(all.length-1,k+2)],one=b.map((x,i)=>x-a[i]),two=c.map((x,i)=>x-b[i]),l=hypot(...one),m=hypot(...two);if(!(l>1e-4))return null
+  const w=one.map(x=>x/l),flat=hypot(w[0],w[2]),side=flat>.12?[-w[2]/flat,0,w[0]/flat]:[1,0,0],angle=m>1e-4?Math.acos(max(-1,min(1,(w[0]*two[0]+w[1]*two[1]+w[2]*two[2])/m))):0
+  // A knock is not a turn: where the way breaks off sharply the air breaks off too.
+  return angle>1?null:{at:[plus(b,side,wide),plus(b,side,-wide)],bend:min(1,angle/.3)}}
 export function trail(view,f,hue,{d=0,calm=false,time=0}={}){
   const v=hypot(f.v[0],f.v[1],f.v[2]);if(v<40||!f.trail?.length)return
   const push=min(1,f.mass*v/1.5e5),all=f.trail,n=all.length,keep=min(n-1,calm?4:d>150?5:7+Math.floor(9*push)),skip=d>150?2:1
   for(let k=n-keep;k<n;k+=skip){if(k<1)continue;const u=(k-(n-keep))/keep;view.glow(all[max(0,k-skip)],all[k],(.16+.62*push)*u,5,hue[0]*u*(.35+.9*push),hue[1]*u*(.35+.9*push),hue[2]*u*(.35+.9*push))}
-  if(v>230&&!calm){const w=f.v.map(x=>x/v),p=Math.abs(w[1])<.8?[-w[2],0,w[0]]:[0,w[2],-w[1]],m=hypot(...p),a=p.map(x=>x/m),q=[w[1]*a[2]-w[2]*a[1],w[2]*a[0]-w[0]*a[2],w[0]*a[1]-w[1]*a[0]],fast=min(1,(v-230)/200)
-    for(let i=0;i<5;i++){const g=i*1.2566+time*9,side=plus(plus([0,0,0],a,cos(g)),q,sin(g)),tip=plus(f.x,w,2.6);view.glow(tip,plus(plus(tip,w,-6-6*fast),side,2.2+1.4*fast),.10+.12*fast,7,.55+hue[0]*.5,.55+hue[1]*.5,.6+hue[2]*.5)}}
+  // Fast air leaves the two sides of the body and stays on the way it really came, so it bends where the body bent and never points at anybody.
+  const fast=min(1,max(0,(v-200)/160));if(fast<=0||calm||d>150||n<5)return
+  let was=null;for(let k=max(1,n-17);k<n;k+=2){const s=streaks(all,k);if(!s){was=null;continue}const u=(k-(n-18))/18,on=fast*u*(1-max(0,u-.8)*3)*(.10+.9*s.bend)
+    if(was)for(const e of [0,1])view.glow(was.at[e],s.at[e],.05+.05*u+.08*s.bend,5,(.35+hue[0]*.4)*on,(.4+hue[1]*.4)*on,(.48+hue[2]*.4)*on);was=s}
 }

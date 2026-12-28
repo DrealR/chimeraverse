@@ -1,6 +1,7 @@
 // Rail-born machines. Main shapes are fitted to the underlying skeleton.
 // A kit can change the shell, detach named parts or supply a different pilot.
 // Nothing here selects a hit, a trajectory or an outcome.
+import {extension} from '../blades/ignition.mjs'
 import {aim,link,at,frame,shift,tilt} from './rush-frames.mjs'
 import {styles,clamp,tide,PI,TAU} from './rush-motion.mjs'
 const {sin,cos,max,min,abs,sqrt}=Math
@@ -22,7 +23,7 @@ function face(h,r,a,time,p,d,kit,put){
  const {bar,stamp}=h,s=r.scale,style=a.kind
  const round=kit.smooth,eyes=p.eye,core=p.lit
  const contact=clamp((a.lastTaken+.232-time)/.23),power=kit.heat||0
- const spin=kit.headYaw??a.yaw,tiltDown=kit.headPitch??(.054-.034*r.run-.27*contact+.186*a.brace+.018*sin(time*4.31+a.id))
+ const spin=kit.headYaw??(a.yaw+(a.lookYaw??0)),tiltDown=kit.headPitch??((a.lookPitch??0)+.054-.034*r.run-.27*contact+.186*a.brace+.018*sin(time*4.31+a.id))
  const crown=kit.head||tilt(frame(r.top.x,r.top.y,r.top.z,spin),tiltDown,0,r.lean*.106)
  const seek=kit.flight||0
  if(!seek)bar(r.neck,r.top,.216*s,cold)
@@ -90,7 +91,7 @@ function simple(h,a,p,kit){
  put('fast','fast',coal,b,.418*s,b.d,.389*s)
  put('fast','fast',p.shade,b,.63*s,.297*s,.445*s,0,-b.d*.404)
  put('fast','fast',p.shell,b,.943*s*wide,.596*s,.585*s,0,thorax)
- const head=frame(r.top.x,r.top.y,r.top.z,a.yaw)
+ const head=tilt(frame(r.top.x,r.top.y,r.top.z,a.yaw+(a.lookYaw??0)),a.lookPitch??0,0,0)
  put('fast','fast',coal,head,.464*s,.474*s,.471*s,0,-.027*s)
  put('fast','fast',p.shell,head,.493*s,.272*s,.567*s,0,.151*s,-.014*s)
  put('fast','beacon',p.eye,head,.403*s,.076*s,.105*s,0,.008*s,.215*s)
@@ -120,7 +121,7 @@ function simple(h,a,p,kit){
        put('fast','fast',coal,j,.321*s,.227*s,.392*s,0,-.423*j.d)
        put('fast','fast',p.mask,j,.16*s,.332*s,.154*s,0,-j.d*.126,.127*s)
     }
-    const t=frame(leg.ankle.x,leg.ankle.y,leg.ankle.z,a.footYaw)
+    const t=frame(leg.ankle.x,leg.ankle.y,leg.ankle.z,leg.soleYaw??a.footYaw)
     put('fast','fast',coal,t,.35*s,.275*s,.59*s,0,-.083*s,.124*s)
  }
  for(let i=0;i<r.arms.length;i++){
@@ -128,6 +129,9 @@ function simple(h,a,p,kit){
     bar(k.base,k.joint,(main?.246:.131)*s,coal,'fast')
     if(a.broken?.[i])continue
     bar(k.joint,k.hand,(main?.261:.107)*s,p.shell,'fast')
+    // From afar every blade still sits in a hand and an outer arm still hangs from the chest.
+    if(r.beams[i]&&a.kind!==1)bar(k.hand,r.beams[i].base,(main?.17:.115)*s,coal,'fast')
+    if(!main)bar(r.chest,k.base,.111*s,cold,'fast')
     if(main){
        const mount=frame(k.base.x,k.base.y,k.base.z,r.angle)
        put('fast','fast',p.shell,mount,.536*s*wide,.463*s,.558*s)
@@ -153,9 +157,9 @@ export function drawPilot(h,a,time,kit={}){
  const loc=(g,x,y,z)=>at(g,x*s,y*s,z*s)
  const move=(g,x,y,z)=>shift(g,x*s,y*s,z*s)
  const axis=link(r.belt,r.chest,r.angle),bend=axis.d/s
- const front=frame(r.chest.x,r.chest.y,r.chest.z,r.angle),hip=frame(r.belt.x,r.belt.y,r.belt.z,a.yaw)
+ const front=frame(r.chest.x,r.chest.y,r.chest.z,r.angle),hip=a.glide?.shell?.belt??frame(r.belt.x,r.belt.y,r.belt.z,a.yaw)
  const spine=shift(axis,0,-axis.d/2,0)
- const chest=tilt(move(spine,0,bend,0),-.13+r.pitch*.18,0,-r.lean*.103)
+ const chest=a.glide?.shell?.core??tilt(move(spine,0,bend,0),-.13+r.pitch*.18,0,-r.lean*.103)
  const prone=clamp((time-a.out)*2)
  const recoil=clamp((a.lastTaken+.216-time)/.216),charge=kit.heat||0
  // A visible central load path continues beneath every removable jacket.
@@ -245,7 +249,7 @@ export function drawPilot(h,a,time,kit={}){
     }else{
        for(let n=0;n<3;n++)line(loc(calf,.088*(n-1),-.428,.08),loc(calf,.094*(1-n),.436,.082),.045,n?p.rim:p.lit,n?'chrome':'beacon')
     }
-    const heel=frame(l.ankle.x,l.ankle.y,l.ankle.z,angle)
+    const heel=frame(l.ankle.x,l.ankle.y,l.ankle.z,l.soleYaw??angle)
     const pitch=clamp((l.ankle.y-l.toe.y)/s-.103,0,.39)*2
     const shoe=tilt(heel,pitch,0,0)
     put('axle','chrome',coal,heel,.229,.229,.229)
@@ -349,7 +353,7 @@ export function drawPilot(h,a,time,kit={}){
     if(b&&kind!==1){
        put('pin','chrome',black,fist,.115,.593,.115,0,-.025,0)
        put('axle','chrome',tin,fist,.156,.11,.156,0,.182,0)
-       put('axle','beacon',p.lit,fist,.16,.032,.16,0,.209,0)
+       if(extension(b))put('axle','beacon',p.lit,fist,.16,.032,.16,0,.209,0)
        put('axle','chrome',p.rim,fist,.132,.065,.132,0,-.243,0)
     }
     put('cap','flex',coal,fist,.241*grip,.239*grip,.226*grip,w*.014,0,-.022)
@@ -400,12 +404,12 @@ export function blades(h,a,time,kit={}){
  const lit=kit.beamColor||p.lit
  for(let i=0;i<r.beams.length;i++){
     const e=r.beams[i]
-    if(!e.lit||!tail)continue
-    const span=aim(e.base,e.tip,r.angle,tail*.5)
+    const out=tail*extension(e);if(!(out>.03))continue
+    const span=aim(e.base,e.tip,r.angle,out*.5)
     const size=(i>1?.849:1)*(kit.lod>1?1.32:1)
     const width=size*(.069+(e.live?.023:.004))*r.scale
-    stamp('prism','beacon',kit.lod>1?lit:0xfffcf5,span,width,span.d*tail,width)
+    stamp('prism','beacon',kit.lod>1?lit:0xfffcf5,span,width*.5,span.d*out*.97,width*.5)
     if(kit.lod>1||kit.filament)continue
-    for(const k of [1.68,2.84,4.98])stamp('prism','corona',lit,span,width*k,span.d*tail+.012,width*k)
+    for(const k of [1.68,2.84,4.98])stamp('prism','corona',lit,span,width*k,span.d*out+.012,width*k)
  }
 }

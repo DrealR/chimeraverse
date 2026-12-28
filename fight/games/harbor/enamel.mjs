@@ -1,5 +1,6 @@
 // Render the original local joint surfaces, with the same hands and blade
 // stamps as the lighter rigs. An unloaded or distant body keeps its silhouette.
+import {castOrder} from '../moving/order.mjs'
 import {uniforms,unpack} from './foundry.mjs'
 const cache=new WeakMap()
 const pre='#version 300 es\nprecision highp float;\nprecision highp int;\n'
@@ -58,7 +59,7 @@ void main(){
  float lamp=.32+.68*smoothstep(-.34,.74,dot(n,normalize(v+vec3(-.6,.77,.5))));
  c+=wet*(min(c,vec3(1.55))*vec3(2.1,1.8,1.26)+lamp*(base*1.65+vec3(.12,.24,.29))+rim*vec3(.32,1.46,1.75));
  c+=wet*(sky*band*.56*smoothness+min(surface.z,1.)*sky);
- col=vec4(c,1.);
+ col=vec4(c,0.);
 }`
 function program(g){
  const p=g.createProgram(),u={}
@@ -126,7 +127,7 @@ export function selectCast(g,list){
  if(c.last===list)return
  c.last=list;c.drawing.length=0
  // Each body gets one set of poses for all cameras, including the mirror.
- const chosen=list.filter(b=>b.rush?.kit).sort((a,b)=>a.lod-b.lod||a.distance-b.distance)
+ const chosen=list.filter(b=>b.rush?.kit).sort(castOrder)
  for(const b of chosen){
    b.dense=false
    const a=b.rush,k=a.kit

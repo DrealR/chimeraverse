@@ -1,0 +1,12 @@
+/* The Games Keeper. Allow the blade to flash after an official contact
+   only while the picture is fresh and the edge reaches the judged point.
+   Saturated millisecond age and millimetre distance both round up. */
+#[total]
+pub fn flash(age: u8, gap: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures stale { age > 52 → result ≡ 0 }
+    ensures wide { gap > 200 → result ≡ 0 }
+    ensures close { age ≤ 52 ∧ gap ≤ 200 → result ≡ 1 }
+{
+    if age <= 52 && gap <= 200 { 1 } else { 0 }
+}

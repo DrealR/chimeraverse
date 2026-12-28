@@ -192,7 +192,7 @@ export function makePadRoom(game,{pads,calm=false,soon=[],search='',checking=/[?
       text:'The fight waits. '+(out.length>1?`${name(out[0])} first: wake yours`:'Wake it')+' or plug it in, then press any button on it.'+(here?` ${name(here)} can go on without with ${label(AT.options,here.kind)}.`:'')}))
   }
   function without(){for(const q of [...seats.list])if(q.lost)game.home(q.who);if(first.lost){first.lost=false;if(seats.list.length)game.rest?.()}close()}
-  function away(){rest();if(!(first.using&&game.mine()||seats.list.length)||page||!game.inside()||check||forgiven)return;as(first,()=>open('note',{title:'The fight waits',text:'This page went to the back. Press any button to go on.'}));forgiven=true}
+  function away(){rest();if(game.onAir?.())return;if(!(first.using&&game.mine()||seats.list.length)||page||!game.inside()||check||forgiven)return;as(first,()=>open('note',{title:'The fight waits',text:'This page went to the back. Press any button to go on.'}));forgiven=true}
   const front=()=>{try{return (globalThis.top?.document??doc).hasFocus()}catch{return doc.hasFocus()}}
   if(real()){
     addEventListener('blur',()=>setTimeout(()=>{if(!front())away()},180));addEventListener('focus',()=>{forgiven=false});doc.addEventListener('visibilitychange',()=>{if(doc.hidden){forgiven=false;away()}});addEventListener('pagehide',rest)

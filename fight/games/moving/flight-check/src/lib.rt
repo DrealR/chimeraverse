@@ -1,0 +1,11 @@
+/* The Games Keeper. Air weight is the fraction of the travel pose in
+   percent. Any obstruction, foot contact or missing rig stays grounded. */
+#[total]
+pub fn tuck_free(air: u8, locks: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures held { locks > 0 → result ≡ 0 }
+    ensures planted { air < 5 → result ≡ 0 }
+    ensures glide { air ≥ 5 ∧ air ≤ 100 ∧ locks ≡ 0 → result ≡ 1 }
+{
+    if locks == 0 && air >= 5 && air <= 100 { 1 } else { 0 }
+}

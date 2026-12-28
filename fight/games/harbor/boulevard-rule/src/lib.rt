@@ -1,0 +1,14 @@
+/* Distance in bays from the two central columns of a Breakwater block.
+ * Each address repeats every twelve bays. The last two on each side
+ * stay open, including at the intersection of two streets. */
+#[total]
+pub fn avenue(i: u8, j: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures east { i ≥ 4 → result ≡ 1 }
+    ensures south { j ≥ 4 → result ≡ 1 }
+    ensures lot { i < 4 ∧ j < 4 → result ≡ 0 }
+{
+    if i < 4 {
+       if j < 4 { 0 } else { 1 }
+    } else { 1 }
+}

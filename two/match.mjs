@@ -9,6 +9,7 @@
 // Rule: whoever plays can always play. A blow takes a player out of action for QUICK seconds at most, and for BREATH seconds after
 //       that no blow does. It costs armour all the same. The rivals wait HEAD seconds before they come.
 // Mass: none.
+import {RULE} from '../fight/one-rule.mjs'
 import {arena,price,STEP} from '../fight/arena.mjs'
 import {mind} from '../fight/minds.mjs'
 import {velocity} from '../fight/clash.mjs'
@@ -31,7 +32,7 @@ export function makeMatch({mode='beside',level='fair',seed=1,city}={}){
   // Seen from the water, the first player stands on the left and the second on the right, the rivals further in.
   const fighters=duel?[{name:'One',side:'one',mind:true,x:at(15,0,0)},{name:'Two',side:'two',mind:true,x:at(-15,0,0)}]
     :[{name:'One',side:'friends',mind:true,x:at(13,0,-16)},{name:'Two',side:'friends',mind:true,x:at(-13,0,-16)},...Array.from({length:how.rivals},(_,k)=>({name:'Rival '+(k+1),side:'rivals',mind:how.minds?mind(how.minds[k%how.minds.length],{side:2+k,seed:seed+k*77}):true,x:at((k-(how.rivals-1)/2)*-24,6,24)}))]
-  const minds=fighters.map(f=>f.mind),a=arena({seed,city,fighters,whole:true,might:true,gentle:true,grabs:true,dives:true}),s=a.s,full=s.f.map(f=>f.armour.cells.reduce((n,c)=>n+(c>0),0))
+  const minds=fighters.map(f=>f.mind),a=arena({...RULE,seed,city,fighters,gentle:true}),s=a.s,full=s.f.map(f=>f.armour.cells.reduce((n,c)=>n+(c>0),0))
   const plates=f=>f.armour.cells.reduce((n,c)=>n+(c>0),0),rivals=s.f.filter(f=>f.side!==0&&!duel)
   // Who goes easy on you wears less. What was never put on is not missed: it does not come back when the city mends.
   const bare=(f,share)=>{const {cells}=f.armour,on=[];for(let i=0;i<cells.length;i++)if(cells[i])on.push(i);const off=on.length-Math.round(on.length*share);for(let k=0;k<off;k++){const i=on[(k*37+11)%on.length];cells[i]?cells[i]=0:0}}

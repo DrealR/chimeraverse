@@ -21,7 +21,7 @@ export function house(ears,shout){
    return ok
  }
  function frame(dt,game,world){
-   const g=game.match
+   const g=game.flight??game.match
    if(!g){
       if(current)shout.arena(null,0,true)
       current=null;return
@@ -30,7 +30,7 @@ export function house(ears,shout){
      current=g;opened=ended=false;weight=0;call=null;played=announced=0
      shout.arena(null,0,true)
    }
-   const p=g.s.f[game.follow]??g.s.f[g.own]??g.s.f[0]
+   const p=g.s.f[g.flight?.picks?.kick??game.follow]??g.s.f[g.own]??g.s.f[0]
    // The city frame is suspended during Games. This same step keeps the
    // radio, deferred sample bank, filters, flight and impact score alive.
    ears.hum({height:Math.max(0,p.x[1]),speed:Math.hypot(...p.v),dt,wet:0,out:false,

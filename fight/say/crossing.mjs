@@ -9,6 +9,9 @@ import {gentle,edge} from './paths.mjs'
 const {floor,min,abs}=M
 export const neighbour=mind=>mind===true||!!mind?.who&&!mind.whole
 export const here=f=>f&&!f.out&&!(f.within>=0)
+// The town's body(i) from play.mjs. Within seat zero is a real union.
+// Keep the seat for scoring and follow the actual body until friends.part.
+export const bodyOf=(s,i)=>{const f=s.f[i];return f?.within>=0?s.f[f.within]:f}
 export const live=f=>f.act?.kind==='strike'&&f.act.live||f.fist?.move&&f.fist.phase==='live'
 const point=(q,t)=>add(q.prev,sub(q.x,q.prev),t)
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]

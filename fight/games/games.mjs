@@ -1,15 +1,22 @@
+import {receipt} from './moving/connection.mjs'
 // One match of the Chimera Games: up to thirty in one city, everybody for themselves until they find out better.
 // The arena is the only physics. This file deals the cast, keeps the closing circle, reads what happened and says how it ended.
 //
 // Rule: the same seed and the same presses give the same match, on a page and without one.
 import {trades} from './contact/law.mjs'
 import {stay} from './contact/stay.mjs'
-import {footing} from './ashore/law.mjs'
-import {coast,radius,placeFor,crewOf,ceiling,steer} from './harbor/coast.mjs'
+import {riseTogether} from './harbor/footwork.mjs'
+import {wallTurns} from './harbor/wall-turn.mjs'
+import {mediumOf} from './tour.law.mjs'
+import {footing} from './moving/footing.mjs'
+import {readyCoast,radius,placeFor,crewOf,ceiling,steer} from './harbor/coast.mjs'
 import {roster,flight} from './ringside/pilots.mjs'
-import {arena,still,STEP} from '../arena.mjs'
+import {arena,still,STEP,price} from '../arena.mjs'
+import {equip,familiar} from './harbor/disciplines.mjs'
+import {readField,terrain} from './harbor/field.mjs'
+import {readDraw} from './harbor/read-draw.mjs'
 import {near} from '../skyline.mjs'
-import {CELL,X,Z} from '../city.mjs'
+import {CELL as NEAR_CELL,X,Z} from '../city.mjs'
 import {cast} from './cast.mjs'
 import {BODIES,credit,WAYS} from './ways.mjs'
 import {growth} from './grow.mjs'
@@ -25,36 +32,41 @@ export const LEAK=2.4e6                          // J/s a body outside the circl
 export const TOUGH=1.5                           // how much more a coat takes than in a duel
 export const ring=t=>WIDE-(WIDE-SMALL)*min(1,max(0,(t-CLOSES[0])/(CLOSES[1]-CLOSES[0])))
 
-export function games({seed=1,many=MOST,seat=-1,town=TOWN,place=seed,looks=false,tape=null,options=null,land=null,own=null,show=false,swap=false}={}){
+export function games({seed=1,many=MOST,seat=-1,town=TOWN,place=seed,looks=false,tape=null,options=null,land=null,own=null,show=false,swap=false,routing=0,contest=0,mediumRevision=0,walls=0}={}){
   if(!Number.isInteger(seed)||!Number.isInteger(many)||many<2||many>MOST||seat<-1||seat>=many)throw new RangeError('A match needs a seed, two to thirty, and a seat among them')
   if(own&&!(typeof own.name==='string'&&own.name.trim()))throw new RangeError('Your own Chimera needs its name')
   // Your own Chimera takes the first place, with its name and the weight you know. What is special about it is its own gift: two more of itself,
   // paid out of its own light. So of the ways it begins with no more than what everybody has.
-  const people=cast(show&&many===30?481:seed,many).map((p,i)=>show&&(!own||i!==2)?roster(i<2?{...p,mass:BODIES.middle.mass}:p,i,swap):own&&i===(show?2:0)?{...p,name:own.name.trim().slice(0,24),first:'cut',body:'middle',mass:BODIES.middle.mass,own:true,...(show?{temper:{...p.temper,first:'cut'}}:{})}:p),lot=lots(seed^0x7a11),turn=lot.next()*2*PI,large=show&&many===MOST,fresh=large?coast(town):near(town,place).grid,grid=land?.cell===fresh.cell?land:fresh
+  const people=cast(show&&many===30?481:seed,many).map((p,i)=>show&&(!own||i!==2)?roster(i<2?{...p,mass:BODIES.middle.mass}:p,i,swap):own&&i===(show?2:0)?{...p,name:own.name.trim().slice(0,24),first:'cut',body:'middle',mass:BODIES.middle.mass,own:true,...(show?{temper:{...p.temper,first:'cut'}}:{})}:p),lot=lots(seed^0x7a11),turn=lot.next()*2*PI,large=show&&many===MOST,fresh=large?readyCoast(town,land):near(town,place).grid,grid=land?.cell===fresh.cell?land:fresh
   const rim=large?radius:ring,roof=t=>large?ceiling(t):dome(rim(t))
   if(grid!==fresh){grid.cells.set(fresh.cells);if(large)Object.assign(grid,{town,buildings:fresh.buildings,high:fresh.high,pier:fresh.pier})} // the same ground again, as good as new: a page keeps one picture of it
-  const solid=(x,y,z)=>grid.get(floor(x/CELL+X/2),floor(y/CELL),floor(z/CELL+Z/2))
+  const {solid,cell:CELL}=terrain(grid,NEAR_CELL)
   const clear=(x,y,z)=>{for(let q=-1;q<2;q++)for(let j=-1;j<3;j++)for(let r=-1;r<2;r++)if(solid(x+q*CELL,y+j*CELL,z+r*CELL))return false;return true}
   // Nobody begins in a corner between walls: of 24 ways to look, two in three are open for 12 m. There a fight can be seen, and left.
   const airy=(x,y,z)=>{let open=0;for(let q=0;q<12;q++)for(const t of [.2,.6]){const a=q*PI/6;let d=1;while(d<12&&!solid(x+sin(a)*cos(t)*d,y+sin(t)*d,z+cos(a)*cos(t)*d))d+=.75;open+=d>=12}return open>=16}
   const spot=k=>{if(large)return placeFor(k,seed);const a=turn+k/many*2*PI;let r=k%2?118:88,y=16+(k*7%5)*8;while(!(clear(cos(a)*r,y,sin(a)*r)&&airy(cos(a)*r,y,sin(a)*r))&&y<150)y+=4;return [cos(a)*r,y,sin(a)*r]}
   const girth=i=>{const k=people[i]?.chassis?.kind;return k==='rush'?3:k?4.3:2.6} // m from middle to middle at which this one trades blows
-  const a=arena({seed,city:grid,looks,turns:false,grabs:true,whole:true,might:true,force:true,wakes:true,dives:true,gentle:true,seas:large,trade:many>2?trades({girth}):null,...(own?{owns:people.map(p=>p.own?GIFT:null)}:null),...options,
+  const clash=show&&many===MOST&&(contest===1||contest===2)
+  const medium=large&&mediumRevision===1?mediumOf(town,{district:true}):null
+  if(medium&&(medium.key!==town||grid.town!==town))throw RangeError('World and district disagree')
+  const a=arena({seed,city:grid,medium,...(clash?{beamContest:true,braced:contest===2}:null),...(walls===1||walls===2?{walls:true,shade:walls===2}:null),looks,turns:false,grabs:true,whole:true,might:true,force:true,wakes:true,dives:true,gentle:true,seas:large,trade:many>2?trades({girth}):null,...(own?{owns:people.map(p=>p.own?GIFT:null)}:null),...options,
     fighters:people.map((p,i)=>({name:p.name,side:i,mass:p.mass,note:p.note,x:spot(i),mind:false}))})
   const {s}=a,full=s.f.map(f=>f.armour.cells.reduce((n,c)=>n+(c>0),0)),coat=full.map(()=>1),left=f=>coat[f.i]
   for(const f of s.f){f.tough=TOUGH;f.target=many===2?1-f.i:-1;if(large)f.side=crewOf(f.i)}
   const news=[],told=[],say=e=>{const x={...e,at:s.time};news.push(x);told.push(x)}
   const grow=growth({s,first:people.map(p=>p.first),news:say})
+  if(large&&show&&many===30)equip(people,grow)
   let who=seat
   const bond=bonds({s,temper:people.map(p=>p.temper),ways:grow.ways,left,news:say,seat:()=>who})
-  const swift=swiftOf(s),minds=people.map((p,i)=>mind(i,{s,grow,bond,left,temper:p.temper,seed,ring:()=>rim(s.time),roofAt:()=>roof(s.time),swift}))
-  const tour=show?flight({s,seed,people,coat,known,still}):null
+  const training=large&&show&&many===30?familiar(s,people,grow):grow
+  const swift=swiftOf(s),minds=people.map((p,i)=>mind(i,{s,grow:training,bond,left,temper:p.temper,seed,ring:()=>rim(s.time),roofAt:()=>roof(s.time),swift}))
+  const tour=show?flight({s,seed,people,coat,known,still}):null,dive=large&&show&&many===30?riseTogether():null
   const memo={push:{},fling:{},step:{}},last=people.map(()=>null),falls=[],tally=people.map(()=>({J:{},lands:{},downs:0,out:null,by:-1}))
   const mine=[],pairs={};let hands=[],held='',result=null,leaked=0,read=0
   // Who did what to whom, by which way, from what the arena says happened. Everything that grows or bonds starts here.
   function hear(){
     for(const raw of s.events){
-      if(large&&show&&many===30&&raw.type==="hit"&&s.f[raw.by])s.f[raw.by].contactAt=s.time
+      if(large&&show&&many===30)receipt(s,raw)
       // The two-body arena omits an unambiguous second seat. Restore it
       // for scoring without touching the arena or its original event.
       const e=many===2&&(raw.by===0||raw.by===1)&&raw.to===undefined&&['hit','spring','soak','burn','win'].includes(raw.type)?{...raw,to:1-raw.by}:raw
@@ -113,6 +125,9 @@ export function games({seed=1,many=MOST,seat=-1,town=TOWN,place=seed,looks=false
     a.step(minds.map(()=>({...still})))
     if(!s.aloft)for(const f of s.f)footing(grid,f,lastFree[f.i])
   }
+  const plans=large&&show&&many===30?readField(people,tour.stats,solid,CELL,grow,known,STEP):null
+  const peel=plans&&routing===1?wallTurns(solid,CELL):null
+  const readHands=large?readDraw(people,solid,CELL,price.beam,known):null
   const play=tape?tapes(tape):null,refused={}
   function step(input=null){
     if(result)return result
@@ -126,15 +141,22 @@ export function games({seed=1,many=MOST,seat=-1,town=TOWN,place=seed,looks=false
     read=u0?.join??null
     if(large)for(const f of s.f)if(f.i!==who)u[f.i]=steer(s,f,s.f[u[f.i]?.target??f.target],u[f.i])
     if(many>2)stay(s,u,who,{girth})
+    if(plans)plans.act(s,u,who)
+    if(dive)dive(s,u,who)
+    if(readHands)readHands(s,u,who)
+    if(peel)peel(s,u,who,tour.stats)
+    if(clash&&s.seams.length)for(const f of s.f)if(f.i!==who&&!f.out&&f.seam)u[f.i]=a.clashInput(f.i,u[f.i])
     if(large)for(const f of s.f){const q=lastFree[f.i];q[0]=f.x[0];q[1]=f.x[1];q[2]=f.x[2]}
-    hands=u;a.step(u);if(large&&!s.aloft)for(const f of s.f)footing(grid,f,lastFree[f.i]);hear();grow.step(STEP,u);bond.step();circle()
+    hands=u;a.step(u);if(plans)plans.note(s);if(large&&!s.aloft)for(const f of s.f)footing(grid,f,lastFree[f.i]);hear();grow.step(STEP,u);bond.step();circle()
     if(s.tick%10===0)for(const f of s.f)coat[f.i]=f.armour.cells.reduce((n,c)=>n+(c>0),0)/full[f.i]
     const win=s.events.some(e=>e.type==='win'),up=s.f.filter(f=>!f.out),one=win||up.every(f=>f.side===up[0].side)
     if(one||s.time>=LONG){result=Object.freeze({over:win?'last':one?'peace':'long',time:s.time,tick:s.tick,team:up.map(f=>f.i).sort((p,q)=>p-q),ways:up.map(f=>people[f.i].first),falls:falls.length});say({type:'end',team:result.team})}
     return result
   }
   const press=u=>{const {seat:_,...x}=u??{};return x}
-  return {a,s,seed,many,people,place,show,swap,stats:tour?.stats,own:own?(show?2:0):-1,grow,bond,step,rest,gave:i=>grow.gave[i],get hands(){return hands},news,falls,tally,ring:()=>rim(s.time),roof:()=>roof(s.time),left:i=>coat[i],tape:mine,pairs,get told(){return told},get seat(){return who},get result(){return result},get leaked(){return leaked}}
+  return {a,s,seed,many,people,place,show,swap,routing:peel?1:0,contest:clash?contest:0,walls:walls===1||walls===2?walls:0,medium,stats:tour?.stats,own:own?(show?2:0):-1,grow,bond,step,rest,gave:i=>grow.gave[i],get hands(){return hands},news,falls,tally,ring:()=>rim(s.time),roof:()=>roof(s.time),left:i=>coat[i],tape:mine,pairs,get told(){return told},get seat(){return who},
+    // step() is sealed at the verdict. Release the hand without inventing another tick or a tape input.
+    releaseAfterBell(){if(result)who=-1},get result(){return result},get leaked(){return leaked}}
 }
 // The presses of a person, kept only where they change.
 export const tapes=list=>{let k=0,now={seat:-1,input:null};return tick=>{while(k<list.length&&list[k][0]<=tick){now={seat:list[k][1],input:list[k][2]};k++}return now}}

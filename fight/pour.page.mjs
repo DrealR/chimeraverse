@@ -1,7 +1,7 @@
 // What the page does with a beam that is wound up, let go, poured, and met by another: where the hands are, which picture belongs where, and the few words.
 // It keeps only what a picture needs from one moment to the next, and asks the arena for everything else.
 import {LOAD,PRICE,SHAKE,LIES,styleOf,inHands,inBody,running} from './pour.law.mjs'
-import {drawLoad,drawPour,drawHeavy,drawFront,drawSwells,drawLeave,drawLands,drawHot,drawLies,swellOf,joins} from './pour.light.mjs'
+import {drawLoad,drawPour,drawHeavy,drawFront,drawSwells,drawLeave,drawLands,drawHot,drawLies,contactSwell,joins} from './pour.light.mjs'
 import {bow} from './beam/bow.page.mjs'
 import {SLOTS} from './flesh/body.mjs'
 import {BONE} from './flesh/rig.mjs'
@@ -30,7 +30,7 @@ export function makePour(w){ // w: puppets, tint, calm, touch
   const {puppets,tint,calm=false,touch=false}=w,swells=[],hot=[],ends=[],left=[],last=[],told=new WeakSet;let quiet=0,before=0,sight=null
   const clear=()=>{swells.length=hot.length=ends.length=left.length=0}
   function hear(e,s,me,mine,say){
-    if(e.type==='burn'||e.type==='seam-reached')joins(swells,swellOf({at:e.at,way:e.from?sub(e.at,e.from):[0,1,0],energy:max(e.energy??0,e.type==='burn'?2e7:6e7),time:s.time,by:e.by??-1}),s.time)
+    if(e.type==='burn'||e.type==='seam-reached')return joins(swells,contactSwell(e,s.time,s.rayHits?.get(e)),s.time)
     if(e.type==='beam'){const b=s.beams.findLast?.(b=>b.by===e.by&&!b.piece);if(b?.how){left.push({by:e.by,at:heart(s.f[e.by]),dir:[...b.dir],born:s.time,k:min(1,.25+(b.big-1)/1.6)});if(left.length>6)left.shift()}}
     if(!mine||!say)return
     if(e.type==='wind')e.by===me?say('beam-winds','Your light runs into your hands. Let go of the beam to send it.',3.2):say('beam-theirs','They run their light into their hands. Hit them now and it goes off.',3.2)

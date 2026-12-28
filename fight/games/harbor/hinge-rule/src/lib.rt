@@ -1,0 +1,11 @@
+/* Only the recent pose of the same body can guide its joints. */
+#[total]
+pub fn carry_bend(age: u8, reset: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures restart { reset ≠ 0 → result ≡ 0 }
+    ensures repeats { age ≡ 0 → result ≡ 0 }
+    ensures late { age ≥ 150 → result ≡ 0 }
+    ensures live { reset ≡ 0 ∧ age > 0 ∧ age < 150 → result ≡ 1 }
+{
+    if reset == 0 && age > 0 && age < 150 { 1 } else { 0 }
+}

@@ -8,7 +8,7 @@
 //    word lands in exactly one typed part; 0 words dropped silently).
 // 3) inspectContact(m, side) — reads ONLY real fight/arena.mjs confirmations
 //    (f.seam?.it?.s active beam clash, real 'clash' event from m.s.events,
-//    f.hold/f.heldBy grapple, f.act/f.draw/f.step in-flight action, f.down/f.wait
+//    f.hold/f.heldBy grapple, f.act/f.draw/f.step ongoing action, f.down/f.wait
 //    recovery). Proximity alone NEVER invents a clash!
 // 4) controller() — drop-in for coach.mjs governed by compiled Rattle
 //    seat_continuity, action_recovery, and queue_wait_gate:
@@ -164,7 +164,7 @@ export function inspectContact(m, side) {
     })
   }
 
-  // 5. Real in-flight strike / beam draw / dodge step
+  // 5. Real ongoing strike / beam draw / dodge step
   if (f.act || f.draw || f.step) {
     return Object.freeze({
       bodyState: 1,

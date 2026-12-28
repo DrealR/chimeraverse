@@ -1,0 +1,11 @@
+/* Only native, uncommitted field controllers. Other commands pass through. */
+#[total]
+pub fn may_pursue(seat: u8, conflict: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures custom { seat < 3 → result ≡ 0 }
+    ensures outside { seat ≥ 30 → result ≡ 0 }
+    ensures busy { conflict ≠ 0 → result ≡ 0 }
+    ensures eligible { seat ≥ 3 ∧ seat < 30 ∧ conflict ≡ 0 → result ≡ 1 }
+{
+    if seat >= 3 && seat < 30 && conflict == 0 { 1 } else { 0 }
+}

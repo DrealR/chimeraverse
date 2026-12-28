@@ -1,4 +1,6 @@
+import {makeLine} from './spark-line/visit.mjs'
 import {makeTurning} from './turnback.page.mjs'
+import {bodyOf} from './say/crossing.mjs'
 import {makeVoice} from './say/voice.mjs'
 import {drawWords} from './say/light.mjs'
 import './bare.page.mjs'
@@ -40,6 +42,8 @@ import {CELL,X,Y,Z,coats} from './city.mjs'
 import {dice} from './build.mjs'
 import {worlds,heart,height,voyage,makeEye,lens,opening,shadow4,cell24} from './voyage.mjs'
 import {carry,cause,clear,roam,whole8,ways,MIDDLE,OVER} from './aloft.mjs'
+import {RULE} from './one-rule.mjs'
+import {makeForce} from './force.page.mjs'
 import {makeView,makePuppet,turnq,unit,cross,sub,dot,hues} from './view.mjs'
 import {makeFlesh} from './flesh.mjs'
 import {makePerson,follow as pose,mood} from './person.mjs'
@@ -73,6 +77,7 @@ import {listen,answer,tell,row,lawRow,names} from './talk.mjs'
 import {makePad,padNames} from './pad.mjs'
 import {makeLook} from './look.mjs'
 import {makeReins} from './reins.mjs'
+import {hand_open} from './games/seat-check/laws.mjs'
 import {REST_TILT} from './freelook.mjs'
 import {makeSight,dotAt} from './beam/sight.page.mjs'
 import {makePacePage} from './pace.page.mjs'
@@ -168,12 +173,12 @@ const roaming=!training&&openWorld(globalThis.location?.search??'');let roams=nu
 // Each world has a town of its own. They are made one to a loading frame, and so are the four landmarks of the first one.
 const turn=()=>new Promise(go=>document.hidden?setTimeout(go):requestAnimationFrame(go)),towns=[],cities=[]
 const BROKEN=nothingBroken(worlds.length) // one planet state for each world, the same list in every arena
-for(const w of training?worlds.slice(0,1):worlds){const t=w.post?emptyTown():makeTown(w,{phone,calm});towns.push(t);cities.push(arena(training?{seed:w.seed,looks:true,tempo:true,sizes:true,pours:true,whole:true,might:true,grabs:true,dives:true,force:true,city:t.grid,fighters:seats(),...(kinds?{owns:kinds}:null)}:{seed:HEADS?w.seed+HEADS.seed:w.seed,tempo:true,sizes:true,endless:roaming&&{broken:BROKEN,worlds,heart:heart.at,owns:s=>A().s===s},climb:roaming&&{home:cities.length,worlds,...(HEADS?{start:HEADS.atoms}:null)},minds:[wits[cities.length],foe],pours:true,whole:true,might:true,grabs:true,dives:true,drops:true,covers:true,force:true,things:!w.post,seas:true,wakes:true,city:t.grid,...pair([wits[cities.length],foe])}));await turn()}
+for(const w of training?worlds.slice(0,1):worlds){const t=w.post?emptyTown():makeTown(w,{phone,calm});towns.push(t);cities.push(arena(training?{...RULE,seed:w.seed,looks:true,tempo:true,sizes:true,pours:true,whole:true,might:true,grabs:true,dives:true,force:true,city:t.grid,fighters:seats(),...(kinds?{owns:kinds}:null)}:{...RULE,seed:HEADS?w.seed+HEADS.seed:w.seed,tempo:true,sizes:true,endless:roaming&&{broken:BROKEN,worlds,heart:heart.at,owns:s=>A().s===s},climb:roaming&&{home:cities.length,worlds,...(HEADS?{start:HEADS.atoms}:null)},minds:[wits[cities.length],foe],pours:true,whole:true,might:true,grabs:true,dives:true,drops:true,covers:true,force:true,things:!w.post,seas:true,wakes:true,city:t.grid,...pair([wits[cities.length],foe])}));await turn()}
 const smooth=offersTown(training,globalThis.location?.search)?await import('./smooth-city/open.mjs').catch(e=>{console.warn('The blocks stay:',e.message);return null}):null,skinned=()=>smooth?.wear(view,{phone,calm,turn,keeps:true,grids:cities.filter((a,i)=>!worlds[i].post).map(a=>a.s.grid)})
 if(smooth){for(const t of towns)if(t.near?.stood){smooth.front(t,phone);await turn()}}
 else for(let i=0;i<4;i++){towns[0].build(true);await turn()}
 // The way between them is an arena too, with nothing in it. It is the one that moves.
-const air=training?null:arena({seed:77,tempo:true,sizes:true,pours:true,endless:roaming&&{broken:BROKEN,worlds,heart:heart.at,zero:()=>trip?.zero??worlds[0].top,owns:s=>A().s===s},climb:roaming&&{},minds:[true,true],city:'sky',force:true,whole:true,might:true,grabs:true,drops:true,wakes:true,...pair([true,true])}),CLIMB=12 // s: the longest anyone waits for the other to come up
+const air=training?null:arena({...RULE,seed:77,tempo:true,sizes:true,pours:true,endless:roaming&&{broken:BROKEN,worlds,heart:heart.at,zero:()=>trip?.zero??worlds[0].top,owns:s=>A().s===s},climb:roaming&&{},minds:[true,true],city:'sky',force:true,whole:true,might:true,grabs:true,drops:true,wakes:true,...pair([true,true])}),CLIMB=12 // s: the longest anyone waits for the other to come up
 // Everybody here walks a path, and the world reads it (awaken.mjs). Yours stays on this device, under one name. Both paths go where the fight goes.
 if(HEADS)for(const a of cities)a.s.heads={...HEADS} // what this fight began with, kept in the fight
 for(const a of air?[...cities,air]:cities)a.s.ink=beginInk() // the hit that decides (greatest.mjs)
@@ -182,6 +187,7 @@ const SHELF='chimera.path',P=paths({cities:air?[...cities,air]:cities,store:{lat
 if(roaming&&!ours.off){foe.ready(new Set(schools.map(q=>q[1])));ours.begin([P,...cities,air,...wits,foe])}if(!ours.off)P.open()
 // The picture and the bodies are made over the loading frames, and nothing below runs until they are whole. A tab at the back has no
 // frames, so it takes plain turns. A page with its own view may hand it back at once, and then nothing waits.
+const force_=makeForce()
 let view=makeView($('sky'),{phone,sliced:true});if(view.next)view=await ready(view,turn)
 const firstTown=skinned()?.ready(cities[0].s.grid,0)
 if(!training||kinds)view.flesh=await ready(makeFlesh(view.gl,{...people,sliced:true}),turn)
@@ -200,7 +206,7 @@ let star=0 // the body the picture follows
 let me=first_,watching=watch_,led=false // the body you fly. In a duel it is always the first one. watching: nobody flies it, on purpose.
 let here=0,trip=null,time=0,acc=0,wins=[0,0],base=worlds[0].top,wind=0,bare=null,shot=null,seenBy=null,kick=0,shake=0,lastLaw=null,oldEye=null,cut=true,came=0,stayed=false,stood=null // wind: the clock the smoke and the waves keep, which nobody ever sets back. came, stayed, stood: when they got here, on this world's clock, whether somebody asked to stay, and where you were in the last picture
 let thirty,loaned // the Games, and while the hands are read, whose hands they are
-const A=()=>loaned?.arena??(trip?.v?air:cities[here]),body=i=>{const f=A().s.f[i];return f.within>=0?A().s.f[f.within]:f},self=()=>body(star),rival=()=>{const s=A().s,f=self(),t=s.f[f.target];return t&&t.side!==f.side?body(t.i):s.f.find(o=>o.side!==f.side&&o.within<0)??s.f[(me+1)%s.f.length]}
+const A=()=>loaned?.arena??(trip?.v?air:cities[here]),body=i=>bodyOf(A().s,i),self=()=>body(star),rival=()=>{const s=A().s,f=self(),t=s.f[f.target];return t&&t.side!==f.side?body(t.i):s.f.find(o=>o.side!==f.side&&o.within<0)??s.f[(me+1)%s.f.length]}
 const prev=who.map(()=>[0,0,0]),keep=()=>A().s.f.forEach((f,i)=>{prev[i]=f.x})
 keep();if(roaming&&!HEADS)for(const c of [...cities,air])c.s.minds[me]=false // your body waits for you, standing
 // The way in. In the duel a friend wakes in Oro. In the training room they wake in a sister, and the Wizard is the host's to give.
@@ -411,7 +417,7 @@ function readPad(){ // once a frame, whoever is playing
 const lockPress=makeLockPress()
 const wish_=makeWish(),HANDY=18;let held0=false // m: this close, the grabbing button means them
 function hands(first){ // what you ask for, in the world's own directions
-  if(!mine)return null
+  if(!hand_open(+!!mine,loaned?loaned.player>=0?2:1:0))return null
   if(!loaned&&roams?.twice()&&!self().hold)hand.stroke=null // a controller said it by name already. The same press drawn as a path would wait here, and then say that you are busy
   const f0=self()
   const g=stickNow,k=c=>keys.has(c)?1:0,yaw=shot?.yaw??PI/2
@@ -461,7 +467,7 @@ willShow=makeShow({calm,phone,r,dust,tint:i=>tint(i),before:()=>prev,palm:i=>pal
 function show(e){ // one event from the law becomes light
   if(e.type==='foot'&&e.shake>.02){if(!calm)shake=max(shake,feltShake(e,eyeNow.at));const z=e.size,n=phone?2:4;for(let j=0;j<n;j++)puff(add(e.at,[any3(z)[0],.2*z,any3(z)[2]]),add(any3(1.6),[0,1.1,0]),.3*z,1.2*z,.8,[.72,.66,.58],min(.26,.06+.5*e.shake))}
   if(all_.hear(e,A().s,{me,mine,here}))return
-  glow.hear(e,A().s,me,mine,hint)
+  const newSwell=glow.hear(e,A().s,me,mine,hint)
   if(!roams&&mine&&e.type==='up-stop'&&e.by===me){const l=upStopLine(e);if(l)caption(l,1.8)}
   if(two?.on&&two.theirs(e.by)&&e.type==='up-stop'){const l=upStopLine(e);if(l)two.says(e.by,l,1.8)}
   if(mine&&(e.type==='dodge'||e.type==='tip'))tipWord_.hear(e,{mine,flies:!!A().climb?.()?.state.G[me]?.fly,speed:len(A().s.f[me].v),button:()=>touch&&!inHand?'Fall':inHand?padNames(inHand).fall:'C'})
@@ -486,7 +492,7 @@ function show(e){ // one event from the law becomes light
   else if(e.type==='splash'){splash(at,e.speed)}
   else if(e.type==='sonic'){const v=unit(A().s.f[e.by].v);ringPuffs(at,v,26,1);flash(at,90,[1.3,1.5,1.8],.16);kick=max(kick,.22)}
   else if(e.type==='beam'){flash(at,900,hue.map(x=>x*2),.4);kick=max(kick,.3);for(let i=0;i<40;i++)spark(at,any3(40),.4,.06,hue.map(x=>x*3))}
-  else if(e.type==='burn'||e.type==='mirror'){flash(at,1300,hue.map(x=>x*2),.35);kick=max(kick,.6);shake=max(shake,.8);for(let i=0;i<90;i++)spark(at,any3(30+80*r()),.3+.6*r(),.06,hue.map(x=>x*(2+3*r())))}
+  else if(e.type==='mirror'||e.type==='burn'&&newSwell&&!calm){flash(at,1300,hue.map(x=>x*2),.35);kick=max(kick,.6);shake=max(shake,.8);for(let i=0;i<90;i++)spark(at,any3(30+80*r()),.3+.6*r(),.06,hue.map(x=>x*(2+3*r())))}
   else if(e.type==='well')flash(e.place??at,70,tint(e.by).map(v=>.7+v),.35)
   else if(e.type==='collapse'){const n_=Math.cbrt(e.m??1);flash(at,2200*n_,[2.4,1.9,1.35],.5);kick=1;shake=max(shake,.8);for(let i=0;i<(calm?30:120);i++)spark(at,any3((60+130*r())*n_),.4+.7*r(),.08,[2.9,2.1,1.25]);for(let i=0;i<12;i++)puff(at,any3(30*n_),3,14,1.6,[.78,.72,.64],.35)}
   else if(e.type==='step'||e.type==='arrive'){flash(at,420,hue.map(x=>x*1.5),.25);for(let i=0;i<30;i++)spark(at,any3(18),.35,.06,hue.map(x=>x*3),3,0)}
@@ -766,7 +772,7 @@ const laid=(dt,H,X2)=>{stood=H;return look.lay(bare,{dt,lull:hush.lens,hero:H,ri
 // the calm camera has it. Mass: none. Neither draws anything.
 const director=makeDirector({calm}),told=[];let scout=null,scene=-1,wall=null,unknown=training||phone||roaming,filming=false,begun=false,glassy=0
 // The second copy has minds of its own, from the same seeds, and the world learns their paths there too.
-function twin(k){const w=worlds[k],foe=foeOf();foe.as(schools[k%schools.length][1]);const two_=[witOf(k),foe],a=arena({seed:w.seed,tempo:true,sizes:true,minds:two_,pours:true,whole:true,might:true,grabs:true,dives:true,drops:true,covers:true,force:true,things:!w.post,seas:true,wakes:true,city:w.post?posts.fresh():townOf(w.key,w.seed).grid,...pair(two_)}),[on]=paths({cities:[a]}).worlds;for(const c of P.laws)on.hold(c);a.s.verge=beginVerge(a.s.f.length);a.s.ink=beginInk();return {s:a.s,step:u=>on.step(u)}}
+function twin(k){const w=worlds[k],foe=foeOf();foe.as(schools[k%schools.length][1]);const two_=[witOf(k),foe],a=arena({...RULE,seed:w.seed,tempo:true,sizes:true,minds:two_,pours:true,whole:true,might:true,grabs:true,dives:true,drops:true,covers:true,force:true,things:!w.post,seas:true,wakes:true,city:w.post?posts.fresh():townOf(w.key,w.seed).grid,...pair(two_)}),[on]=paths({cities:[a]}).worlds;for(const c of P.laws)on.hold(c);a.s.verge=beginVerge(a.s.f.length);a.s.ink=beginInk();return {s:a.s,step:u=>on.step(u)}}
 function coming(late){
   if(HEADS&&unknown&&scene!==here&&!trip){scene=here;wall=solidOf(cities[here])}
   if(unknown)return null
@@ -942,6 +948,7 @@ function advance(dt){if(two?.holds&&!ours.on)return; // the law first
     if(liveStarted&&s.events.length){
       const tickId_=Number.isFinite(s.tick)?s.tick:++slamFallbackTick
       const bestSlam=[null,null]
+      force_.hear(s.events,i=>s.f[i]&&add(base,s.f[i].x),s.time)
       for(const ev of s.events){
         const by_=(ev.by===0||ev.by===1)?ev.by:-1
         let acted_=false
@@ -1123,6 +1130,7 @@ function picture(dt){
   const vel=oldEye&&dt>0?sub(q.eye,oldEye).map(x=>x/dt):[0,0,0],local=sub(q.eye,base)
   if(!T)wellShow.look(local,f)
   // The light of the fight goes with the fight: the same lamps, the same eyes and the same dark before a blow, on the ground and between worlds.
+  force_.begin(view,{calm,time:s.time});if(!T)for(const f of s.f)force_.body(view,f,{at:imp_.put(f.i,lerp(prev[f.i],f.x,lag)),base,eye:local,hue:tint(f.i),time:s.time,dt:soft,grid:s.grid})
   giftShow.draw(pen,{s,at:i=>lerp(prev[i],s.f[i].x,lag),hue:tint});ownShow?.draw(pen,{state:s.own,at:i=>lerp(prev[i],s.f[i].x,lag),hand:i=>puppets[i]?.palm?add(lerp(prev[i],s.f[i].x,lag),puppets[i].palm):null,hue:tint,face:i=>s.f[i].face,dt:dt*quiet.time,time});lamps.length=0;eyeNow.at=local;eyeNow.ty=broadly(opening(calm&&cam===shot?0:cam.wide,shape(),kick)).ty/(cam.glass??1)/spy.zoom*doorway.over;lamps.push(...keylight.lamps([p,o].map((f,k)=>({x:k?X2:H,face:f.face,coat:looks[f.i].tint??(training?tints:hues)[f.i]})),local,view.light?.color))
   vapour(s,a.look(),soft,dt,local) // first, so that the light stands in front of its own steam
   two.frame(dt,{lag,base,kick,shake});const small=two.clear(clearing(local,[sized(H,sizeOf(p)),sized(X2,sizeOf(o))]));drawCity(a,lag,small);if(T&&T.t<8)drawCity(cities[T.from],lag,small,sub(worlds[T.from].top,base))
@@ -1132,7 +1140,7 @@ function picture(dt){
   clockShow?.draw(view,pen,{me:mine?me:-1,puff,s,law:A().clock?.(),puppets,hue:tint,hold:bladeOf,time,dt:soft,lag,step:STEP*max(.05,s.pace),eye:local,at:i=>imp_.put(i,lerp(prev[i],s.f[i].x,lag))})
   moreShow?.draw(view,pen,{s,puppets,hue:tint,time,dt:soft,lag,step:STEP*max(.05,s.pace),eye:local,open:open_,blade:drawBlade,palm:drawPalm,at:i=>imp_.put(i,lerp(prev[i],s.f[i].x,lag)),hold:i=>({has:s.f[i].arms?puppets[i].wields??-1:open_(i)?-1:i,hot:arcs[i].hot??0,on:arcs[i].on??1})})
   if(drake){const on=door.inside&&!T&&!s.aloft&&city===0;if(on){drakeYou.at=H;drakeYou.face=f;drakeYou.v=self().v;drakeIn.grid=s.grid;drakeIn.sea=a.sea();drakeIn.loose=s.loose;drakeIn.dt=soft;drakeIn.time=time;drakeIn.sun=view.light?.sun;if(!drakeIn.folk||!(s.tick%30))drakeIn.folk=[H,X2,...(girls?.at?.spots??[]).map(q=>q.x)];drake.frame(drakeIn)}else drake.hide()}
-  thirty?.street(view,door.inside&&!T&&!s.aloft&&city===0&&here===0&&!two.on,H,local,dt)
+  thirty?.street(view,door.inside&&!T&&!s.aloft&&city===0&&here===0&&!two.on,H,local,dt,door.inside&&!T&&!two.on&&!glass.open&&!padroom.page)
   folks?.frame({on:door.inside&&!T&&!s.aloft&&city===here,city,s,dt:soft,lag,eye:local,look:f,two:!!two?.on,at:[H,X2],clear:small,solid:solidAt,sun:view.light?.sun,ear:ear(),sisters:girls?.at?.spots?.map(q=>q.x),me,...asks?.hints})
   workDesk?.step(time,door.inside&&!T&&!s.aloft);asks?.step()
   girls?.draw(view,{on:door.inside&&!T&&!s.aloft,dt:soft,time,eye:local,look:f,at:[H,X2],two:[p,o],solid:solidAt});fallen?.draw(s,{lag,flesh:view.flesh,pen,eye:local,at:i=>imp_.put(i,lerp(prev[i],s.f[i].x,lag)),tint,dt:soft,time,calm});lost(s,lag);byHand(a,p,H)
@@ -1315,7 +1323,7 @@ const beat={avg:16,worst:0}
 const liveSky=$('sky');if(liveSky)liveSky.fightPainted=-1
 function frame(now){const seeT=seeAll?performance.now():0;
   requestAnimationFrame(frame);if(held_||document.hidden){last=now;return}
-  const raw=(now-last)/1000;last=now;gone=max(0,min(.05,raw));readPad();planetTurn.before(gone);if(timeroom.work()||raw<=0||padroom.held&&!ours.on)return // a page of the controller lies over the fight, and the fight stands still under it
+  const raw=(now-last)/1000;last=now;gone=max(0,min(.05,raw));if(buildLine?.draw(gone))return;readPad();planetTurn.before(gone);if(timeroom.work()||raw<=0||padroom.held&&!ours.on)return // a page of the controller lies over the fight, and the fight stands still under it
   one(min(.05,raw));if(liveSky)liveSky.fightPainted=now;beat.avg+=(raw*1000-beat.avg)*(1-exp(-3*raw))
   view.smooth?.step(raw);closer.step(raw);seeAll?.timed(seeT) // a device that falls behind gives up dots before it drops a frame, and gets them back once it keeps up
 }
@@ -1437,14 +1445,25 @@ function inGames(fn){
   try{loaned={arena:thirty.arena,player:thirty.seat};me=star=Math.max(0,thirty.seat);shot={...shot,yaw:thirty.yaw};return fn()}
   finally{[me,star,shot]=before;loaned=null}
 }
-if(roaming&&!HEADS)globalThis.chimera.thirty=thirty=makeGames({phone,calm,touch,route:worlds.slice(0,3),districts:towns,town:towns[0],place:worlds[0].seed,view:()=>view,aspect:shape,rain:rainMm,own:()=>who[me],
+if(roaming&&!HEADS)globalThis.chimera.thirty=thirty=makeGames({phone,calm,touch,airDesk:()=>ears.desk,airLevel:()=>ears.levelled?.effects??1,route:worlds.slice(0,3),districts:towns,town:towns[0],place:worlds[0].seed,view:()=>view,aspect:shape,rain:rainMm,own:()=>who[me],
   available:(invite=false)=>!trip&&!ours.on&&!glass.open&&!padroom.held&&!padroom.checking&&guests.length<2&&!two?.on&&(invite||A().s.climb?.mood!=='fight')&&!timeroom.still&&!timeroom.busy,
   input:()=>({keys,pad,stick:stickNow,inHand,cross:pads.live?.b?.slice(12,16)}),look:()=>look,fingers:dt=>{heard(look.tick(dt));showHands()},hands:first=>inGames(()=>hands(first)),
   // The same camera, the same lock and the same settings as in the town: only the bodies round you are others.
   eye:(dt,{at,solid})=>inGames(()=>{const f=self(),q=reins.step(dt,{look,keys,pad,rise:hand.rise,boost:hand.boost,stick:stickNow,inside:true,mine:true,trip:false,way:null,hero:{x:at(f.i),v:f.v,face:f.face},thrown:f.down>0||f.heldBy.length>0,busy:!!f.hold||f.out,foes:others(o=>at(o.i)),target:rival().i,holds:f.hold?.to??-1,round:0,solid:p=>solid(...p),low:f.sea&&at(f.i)[1]<1?-46.5:0,aspect:shape(),shot:null,idle:0,room:0,size:sizeOf(f)});return q&&{...lens(q),fov:opening(q.wide,shape()).fov,yaw:q.yaw,lock:reins.lock,on:reins.who.on,detached:!!reins.free}}),
   stand:(yaw,tilt=REST_TILT)=>{const q=reins.state;reins.moved();reins.stand(yaw,tilt);return q?[q.yaw,q.tilt]:null},
-  start:()=>{wake();mineNow();acts.length=0},city:(a,lag,space)=>{seen.length=0;drawCity(a,lag,space??(()=>1));return seen},
+  start:()=>{wake();acts.length=0},city:(a,lag,space)=>{seen.length=0;drawCity(a,lag,space??(()=>1));return seen},
   release:home=>{hand.stroke=hand.power=hand.act=hand.held=null;hand.grab=0;hand.own=false;held0=false;wish_.step({free:false,time})
     if(home){cut=true;oldEye=null;look.jump();keys.clear();hand.guard=hand.call=hand.gather=hand.boost=false;hand.rise=0}},
   sound:fieldSound.effect})
+const buildLine=thirty&&makeLine({
+  arena:()=>thirty,getScene:()=>({view,base:worlds[0].top,grid:cities[0].s.grid}),
+  calm,phone,room:null,
+  pause(on){
+    keys.clear();hand.guard=hand.boost=hand.gather=hand.bear=hand.call=hand.pull=hand.push=false
+    hand.held=hand.act=hand.stroke=hand.power=null;hand.rise=hand.grab=0
+    draw=null;look.clear();turning=false;pinned=null;press(false);acts.length=0
+    oldEye=null;cut=true;last=performance.now()
+    if(on||!document.hidden)ears.rest(on)
+  }
+})
 start(roaming?{inside:true}:{}) // the open world has no door to hold: you are standing in it

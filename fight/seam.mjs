@@ -251,13 +251,15 @@ export function seam({at=[0,60,0],sides=2}={}){
     l.lit=q.e/q.t;l.trim=add(l.trim,miss,-min(.5,7*q.t));const t=len(l.trim);if(t>12)l.trim=mul(l.trim,12/t)
     a.push=add(a.push,q.d,caught/.25);a.spill+=past*(1-k)/.25;s.flux+=q.e;glint+=past+flung
   }
-  function fly(dt,wells){
+  function fly(dt,wells,inWay){
     const step=C*dt,breath=s.swell*cos(s.phase)
     for(const l of s.lean){
       let arrived=false,keep=0
       for(const q of l.flight){
         if(wells.length){const d=fall(q.x,q.d,wells,step);gone=add(gone,sub(q.d,d),q.e/C);q.d=d}
         const along=dot(sub(s.at,q.x),q.d)
+        // A body in the way takes its share out of this piece of light. It is warm now, and the front never gets it.
+        if(inWay&&q.e>0){const J=q.e*inWay(l,q,min(step,max(0,along)+s.size));if(J>0){q.e-=J;book.warm+=J;gone=add(gone,q.d,J/C)}}
         if(along<step){
           // A piece of beam has a length, so it lands bit by bit and a moving seam feels a smooth push.
           const near=max(0,along),part=min(1,(step-near)/(C*q.t)),x=add(q.x,q.d,near);q.gone+=near
@@ -281,14 +283,14 @@ export function seam({at=[0,60,0],sides=2}={}){
     const M=L.heavy(s.air,s.energy,C),k=.5*most,want=add(mul(off,-k),slip,-.8*sqrt(k*M)),f=len(want),J=mul(want,(f>most?most/f:1)*dt)
     book.light-=shove(J);gone=sub(gone,J)
   }
-  function step(hands={},dt=1/120,wells=[]){
+  function step(hands={},dt=1/120,wells=[],inWay=null){
     need(within(dt,1e-6,.05),'a short step');s.events=news.splice(0);s.sparks=0
     if(s.over){s.events=[];for(const l of s.lean){l.spent=0;l.recoil=[0,0,0]}return s}
     s.time+=dt;s.flux=0;glint=0
     const pull=wellsOf(wells),ends=s.side.map(a=>middle(a.i)),of=id=>hands instanceof Map?hands.get(id):hands&&typeof hands==='object'&&Object.hasOwn(hands,id)?hands[id]:null
     for(const a of s.side){a.push=mul(a.push,exp(-dt/.25));a.spill*=exp(-dt/.25)}
     for(const l of s.lean)hand(l,of(l.id),dt,ends)
-    tune(dt);fly(dt,pull)
+    tune(dt);fly(dt,pull,inWay)
     s.mean+=(s.flux/dt-s.mean)*(1-exp(-dt/.6));s.swell=clip(s.swell+1.1*s.flux/max(1e6,s.mean)*cos(s.phase)+.8*(.3-s.swell)*dt,0,1)
     // It grows by what it holds, and the air it swallows was standing still.
     s.size=max(s.size*exp(-dt*.5),L.size(s.energy));s.air=max(s.air,RHO*4/3*PI*Math.pow(s.size,3));weigh()
@@ -339,8 +341,10 @@ export function seam({at=[0,60,0],sides=2}={}){
   // Hands hold it where they hold it: what it would have moved with goes into them.
   function hold(at,dt){const v=sub(at,s.at).map(x=>clip(x/dt,-200,200));gone=add(gone,s.p);s.p=[0,0,0];s.at=[...at];s.v=v}
   // All of it at once, with the light that was still on its way.
+  // Somebody stands in the ball itself: what they take is gone from it.
+  function soak(J){J=min(max(0,J),s.energy);s.energy-=J;book.warm+=J;weigh();return J}
   function close(how,side){
-    let all=s.energy;for(const l of s.lean){for(const q of l.flight)all+=q.e;l.flight.length=0}
+    let all=s.energy;for(const l of s.lean){for(const q of l.flight){all+=q.e;gone=add(gone,q.d,q.e/C)}l.flight.length=0}
     s.over={how,at:[...s.at],energy:all,side,shares:[],city:0,sky:0,reach:0,harm:0,time:s.time};book.burst+=all;gone=add(gone,s.p);s.energy=0;s.p=[0,0,0];s.v=[0,0,0];return s
   }
   // Every joule and every push, added up. `off` is what is missing, and should be nothing.
@@ -359,5 +363,5 @@ export function seam({at=[0,60,0],sides=2}={}){
         return {id:l.id,side:l.side,points,width:l.body.width,power:l.push*RATED+(l.fed??0)*120,heat:l.heat/HANDS,burnt:l.burnt,tilt:l.tilt,cue:l.cue}})}
   }
   function print(){let h=2166136261;const put=v=>{h=Math.imul(h^(round(v*1e4)|0),16777619)>>>0};for(const v of [...s.at,...s.p,s.energy/1e3,s.phase,s.strain])put(v);for(const l of s.lean){put(l.heat/1e3);put(l.phase);put(l.lit/1e3)}return h}
-  return  keep_({s,lean,leave,turn,carry,hold,close,step,look,ledger,print},()=>({set:[at,sides,gave,gone,glint],held:[s,book,news]}),v_=>{[at,sides,gave,gone,glint]=v_})
+  return  keep_({s,lean,leave,turn,carry,hold,close,soak,step,look,ledger,print},()=>({set:[at,sides,gave,gone,glint],held:[s,book,news]}),v_=>{[at,sides,gave,gone,glint]=v_})
 }

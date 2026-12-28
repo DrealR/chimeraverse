@@ -7,12 +7,12 @@ const free=solid=>(a,b)=>{const d=sub(b,a),l=len(d),n=max(1,Math.ceil(l/1.5));le
 export function makeClashLens({calm=false}={}){
   const seats=new Map
   // i: whose picture. q: the lens as it is {eye,f,r}. s: the fight. at(i): where they are drawn. zero: where the city lies. hand: the player moves the camera now.
-  function hold(i,q,{s,at,zero=[0,0,0],dt,hand=false,tx,ty,solid=()=>false,cut=false}){
+  function hold(i,q,{s,at,zero=[0,0,0],dt,hand=false,partner=-1,tx,ty,solid=()=>false,cut=false}){
     let m=seats.get(i);const met=s.seams.find(z=>z.fight&&z.it.s.lean.some(l=>l.id===i&&(l.on||z.gone)&&(z.gone||s.f[i].seam===z)))
     if(!met&&!m)return null
     if(!m)seats.set(i,m={k:0,of:null,given:false,side:1,rise:.12,foe:-1,goal:null,shut:0,far:null})
     if(met&&m.of!==met.born){ // a new one: which side of the line is the lens on already?
-      m.of=met.born;m.given=false;m.goal=null;m.far=null;m.shut=0;const mine=met.it.s.lean.find(l=>l.id===i);m.foe=met.it.s.lean.find(l=>l.side!==mine.side)?.id??-1
+      m.of=met.born;m.given=false;m.goal=null;m.far=null;m.shut=0;const mine=met.it.s.lean.find(l=>l.id===i);m.foe=(met.it.s.lean.find(l=>l.id===partner&&l.on&&l.side!==mine.side)??met.it.s.lean.find(l=>l.side!==mine.side))?.id??-1
       const o=spot(m,met,i,s,at,zero,tx,ty);if(o){const d=sub(o.foe,o.me),e=sub(q.eye,o.me),first=-d[2]*e[0]+d[0]*e[2]>=0?1:-1,c=choose(o,free(solid),first);m.side=c.side;m.rise=c.rise}
     }
     if(met&&hand)m.given=true

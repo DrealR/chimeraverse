@@ -1,0 +1,17 @@
+/* Consecutive visible ticks at 120 Hz. One decision per raised hand.
+ * Keep a finite reaction window even on a malformed style. */
+#[total]
+pub fn answer_beam(style: u8, ticks: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures blind { ticks < 15 → result ≡ 0 }
+    ensures late { ticks > 26 → result ≡ 0 }
+    ensures quick { style ≡ 0 ∧ ticks ≡ 15 → result ≡ 1 }
+    ensures steady { style ≡ 1 ∧ ticks ≡ 20 → result ≡ 1 }
+    ensures patient { style > 1 ∧ ticks ≡ 26 → result ≡ 1 }
+{
+    if style == 0 { if ticks == 15 { 1 } else { 0 } } else {
+        if style == 1 { if ticks == 20 { 1 } else { 0 } } else {
+            if ticks == 26 { 1 } else { 0 }
+        }
+    }
+}

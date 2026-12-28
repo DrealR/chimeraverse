@@ -9,7 +9,7 @@ export function step({at,v,mass,store,practice=0},by,g){
 // A stretched arm is a spring: energy is half k times the stretch squared. `swell` makes the fist wider, and adds nothing to the blow.
 export function stretch({k,by,mass,swell=1,palm=.01}){const energy=.5*k*by*by,area=palm*swell*swell;return {energy,speed:Math.sqrt(2*energy/mass),area,press:energy/area}}
 // A faster clock. Everybody outside sees you move `rate` times as fast, and that much motion has to be paid for.
-export function hurry({mass,speed,rate}){const seen=speed*rate;return {seen,cost:.5*mass*(seen*seen-speed*speed)}}
+export function hurry({mass,speed,rate}){const seen=speed*rate;return {seen,cost:.5*mass*(seen*seen - speed*speed)}}
 export const melt=({mass,body},parts)=>Array.from({length:parts},()=>({mass:mass/parts,body}))
 export const again=parts=>({mass:parts.reduce((n,p)=>n+p.mass,0),body:parts[0]?.body??null})
 // Gifts. Which ones a world has is chance, but the same chance for everybody in it.

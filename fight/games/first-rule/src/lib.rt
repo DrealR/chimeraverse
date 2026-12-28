@@ -1,0 +1,10 @@
+/* The same local game and its enabled writer, before the first press. */
+#[total]
+pub fn at_open(state: u8, moved: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures press { moved ≠ 0 → result ≡ 0 }
+    ensures gate { state ≠ 7 → result ≡ 0 }
+    ensures start { state ≡ 7 ∧ moved ≡ 0 → result ≡ 1 }
+{
+    if state == 7 && moved == 0 { 1 } else { 0 }
+}

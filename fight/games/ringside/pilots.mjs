@@ -1,6 +1,7 @@
 // Each fighter sees immutable, public, world-space values from the *same* step.
 // Requests go through the existing ability, mass, collision and light laws.
 import {arrivals,drivers} from '../harbor/crew.mjs'
+import {footwork} from '../harbor/footwork.mjs'
 import {STEP,FULL,BOOST,CRUISE} from '../../arena.mjs'
 import * as kestrel from './kestrel.mjs'
 import * as deji from './deji.mjs'
@@ -42,7 +43,7 @@ function choose(s,f,i){
 export const period=.12
 export function flight({s,seed,people,coat,known,still}){
  const held=[],cpu=people.map(p=>pilots.find(f=>f.name===p.pilot)),stats=people.map(()=>({reads:0,beams:0,guards:0,grabs:0,strokes:0}))
- const drive=drivers(people,stats,{STEP,FULL,BOOST,CRUISE})
+ const drive=drivers(people,stats,{STEP,FULL,BOOST,CRUISE}),run=footwork(people,STEP)
  const play=(i,m)=>{
    const f=s.f[i],base=cpu[i]?still:m()
    if(f.out||s.phase!=='fight'||people[i].own)return base
@@ -56,7 +57,7 @@ export function flight({s,seed,people,coat,known,still}){
      held[i]={unit,to:o.i,action}
    }
    const u=held[i].action
-   if(!cpu[i]){const input={...base,move:u.move,boost:u.boost,guard:u.guard,...(u.grab?{grab:true}:null),...(u.stroke?{stroke:u.stroke}:null)};return people[i].chassis?known(i,drive(s,i,o,input)):input}
+   if(!cpu[i]){const input={...base,move:u.move,boost:u.boost,guard:u.guard,...(u.grab?{grab:true}:null),...(u.stroke?{stroke:u.stroke}:null)};return run(s,i,o,people[i].chassis?known(i,drive(s,i,o,input)):input)}
    const vec=u.move?.length===3&&u.move.every(Number.isFinite)?norm(u.move):[0,0,0]
    const input={...still,move:vec,target:o.i,guard:!!u.guard,gather:!!u.gather,boost:!!u.boost,grab:!!u.grab,
      power:['beam','well'].includes(u.power)?u.power:null,stroke:u.stroke==='next'?cut:null}

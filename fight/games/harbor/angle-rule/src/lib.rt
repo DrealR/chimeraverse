@@ -1,0 +1,16 @@
+/* A close-combat choice, sampled on the same 120 Hz clock as a swing.
+ * Let the windup show. Do not remember a flurry across a long pause. */
+#[total]
+pub fn take_angle(swings: u8, age: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures open { swings < 2 → result ≡ 0 }
+    ensures recoil { age < 16 → result ≡ 0 }
+    ensures stale { age > 144 → result ≡ 0 }
+    ensures ready { swings ≥ 2 ∧ age ≥ 16 ∧ age ≤ 144 → result ≡ 1 }
+{
+    if swings < 2 { 0 } else {
+        if age < 16 { 0 } else {
+            if age > 144 { 0 } else { 1 }
+        }
+    }
+}

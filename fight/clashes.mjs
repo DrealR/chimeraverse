@@ -41,7 +41,7 @@ export function clashes(w){
     q.it.lean({id:f.i,side,from:f.x,hz:f.note,width:THIN,bond:first?w.bond?.(f,s.f[first.id])??.5:.5})
     f.seam=q;f.draw=null;f.act=null;f.guard=-1;f.push=1;f.moods={offers:r()<.4?s.time+.4+r():Infinity,follows:r()<.8,force:.55+r(),seen:0};return true
   }
-  function let_go(f){if(!f.seam)return;f.seam.it.leave(f.i);f.seam=null}
+  function let_go(f){if(!f.seam)return;if(w.braced)(f.seam.left??=[]).push({id:f.i,at:s.time});f.seam.it.leave(f.i);f.seam=null}
   function open(a,b,at){
     if(s.seams.filter(open_).length>=MANY)return false
     const sides=max(2,min(4,s.sides.length)),q={it:seam({at,sides}),teams:[a.side,b.side],sides,born:s.time,gone:0,home:0};s.seams.push(q)
@@ -78,8 +78,11 @@ export function clashes(w){
     for(const f of s.f){
       const q=f.seam,x=u[f.i];if(!q)continue
       const l=entry(q,f);if(!open_(q)||!l?.on){f.seam=null;continue}
-      if(f.down>0||f.out||x.guard||x.stroke||x.lean===false||x.power==='step'||f.heldBy.some(i=>s.f[i].side!==f.side)||len(sub(q.it.s.at,f.x))>NEAR*1.4){let_go(f);continue}
-      f.pours=x.gather===true;f.push=x.lean??1;f.tilt=x.tilt??(l.placed&&len(x.move)>.3?unit(x.move):null)
+      // Braced: whoever is in it stays in it. Taking the hands off only stops the push, and the other light comes. Only somebody else can tear them out.
+      const quits=x.guard||x.stroke||x.lean===false||x.power==='step'
+      if(f.down>0||f.out||!w.braced&&quits||f.heldBy.some(i=>s.f[i].side!==f.side)||len(sub(q.it.s.at,f.x))>NEAR*1.4){let_go(f);continue}
+      f.pours=x.gather===true&&!quits;f.push=quits?0:x.lean??1;f.tilt=x.tilt??(l.placed&&len(x.move)>.3?unit(x.move):null)
+      if(w.braced){u[f.i]={...x,guard:false,stroke:null,move:l.placed?add(x.move.map(v=>v*.1),unit(sub(f.x,q.it.s.at)),(q.fight?fight.back(q,f):back(q,f))/w.cruise):[0,0,0],boost:false,power:null,grab:null,throw:null};continue}
       u[f.i]={...x,move:l.placed?add(x.move.map(v=>v*.1),unit(sub(f.x,q.it.s.at)),(q.fight?fight.back(q,f):back(q,f))/w.cruise):x.move,boost:!l.placed&&x.boost,power:null,grab:null,throw:null}
     }
     return u
@@ -144,7 +147,7 @@ export function clashes(w){
       if(q.gone){q.gone+=dt;continue}
       const h=new Map();for(const l of q.it.s.lean){const f=s.f[l.id];if(!f.out)h.set(l.id,{from:f.x,push:f.seam===q?(q.fight?fight.pays(f):f.push):0,charge:f.charge,more:f.seam===q?(q.fight?fight.more(q,f):w.more?.(f)??0):0,...(f.seam===q&&f.tilt?{tilt:f.tilt}:null)})}
       if(!q.fight){carried(q,dt);w.slide?.(q,dt)}
-      q.it.step(h,dt,wells);if(q.fight)fight.step(q,dt)
+      q.it.step(h,dt,wells,q.fight&&w.shade?fight.shade(q,dt):null);if(q.fight)fight.step(q,dt)
       for(const l of q.it.s.lean)if(l.spent>0){const f=s.f[l.id];f.charge=max(0,f.charge-l.spent);f.p=add(f.p,l.recoil);f.spent=l.spent/dt
         for(const m of q.it.s.lean)if(m!==l&&m.side===l.side&&s.f[m.id].seam===q)w.work?.(f,s.f[m.id],l.spent)} // friends on one lock are at one work
       for(const l of q.it.s.lean)if(l.fed>0)w.fed?.(s.f[l.id],l.fed) // light that was loaded goes in with the push, and it cannot burn the hands

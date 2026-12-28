@@ -95,15 +95,24 @@ export function drawFront(pen,{at,axis,one,two,push,lean=0,end=0,a=null,b=null,l
 
 // ---- a hit. Light and slime thrown wide, sized to the picture and not to the place, coloured, and at most three times a second.
 const LIFE=.85,JOIN=.34
+export {LIFE as SWELL_LIFE}
 export const swellOf=({at,way=[0,1,0],energy=0,time=0,by=-1})=>({at:[...at],way:unit(way),k:clip(sqrt(energy/8e7),.25,1),born:time,by})
+// The ray may have turned or bounced after it left the hand. Keep its
+// direction at the actual collision, including on a moving receiver.
+export function contactSwell(e,time,ray=null){
+  const way=ray??(e.from?sub(e.at,e.from):[0,1,0])
+  return swellOf({at:e.at,way,energy:max(e.energy??0,e.type==='burn'?2e7:6e7),time,by:e.by??-1})
+}
 export function joins(list,hit,time){ // true: a new one begins. Else it feeds the one that is already there.
   const last=list.at(-1),lately=list.filter(h=>time-h.born<1&&time>=h.born).length
   if(last&&time>=last.born&&(time-last.born<JOIN||lately>=3)){last.k=max(last.k,hit.k*.9);return false}
   list.push(hit);while(list.length>8)list.shift();return true
 }
-export function drawSwells(pen,list,{hue,eye,time=0,calm=false}){
+export function drawSwells(pen,list,{hue,eye,time=0,calm=false,limit=Infinity}){
   for(const h of list){const t=(time-h.born)/LIFE;if(!(t>=0&&t<1))continue
-    const c=hue(h.by),far=max(4,len(sub(h.at,eye))),soft=calm?.45:1,out=1-pow(1-t,3),fade=pow(1-t,1.6),R=max(5+13*h.k,far*(.30+.26*h.k))*(.45+.75*out)*(calm?.7:1),toward=add(h.at,unit(sub(eye,h.at)),min(3,far*.2)),side=frame(h.way),near=clip((far-5)/30),tone=lit(c,(.95*h.k+.2)*fade*soft*(.38+.62*near)),low=min(...tone),cap=low>WHITE*.6?WHITE*.6/low:1
+    // A shared field has more than one observer. Do not let the
+    // primary camera enlarge motes on a different, much closer feed.
+    const c=hue(h.by),far=min(limit<Infinity?42:Infinity,max(4,len(sub(h.at,eye)))),soft=calm?.45:1,out=1-pow(1-t,3),fade=pow(1-t,1.6),R=min(limit,max(5+13*h.k,far*(.30+.26*h.k)))*(.45+.75*out)*(calm?.7:1),toward=limit<Infinity?h.at:add(h.at,unit(sub(eye,h.at)),min(3,far*.2)),side=frame(h.way),near=clip((far-5)/30),tone=lit(c,(.95*h.k+.2)*fade*soft*(.38+.62*near)),low=min(...tone),cap=low>WHITE*.6?WHITE*.6/low:1
     pen.glow(toward,toward,min(R*1.25,far*(.62+.9*near)),0,...lit(tone,cap));pen.shell(h.at,R*.62*out+.5,c,(.55+.6*h.k)*fade*soft*(.5+.5*near));pen.lamp(h.at,(170+300*h.k)*fade*soft*(.35+.65*near),c)
     if(!calm)pen.sheet?.({at:h.at,axis:h.way,lean:.35,wide:1+R*.06,open:R*.95*out+1,fold:0,light:(.7+.8*h.k)*fade,one:c,two:c}) // a crown, as when something falls into water
     const n=calm?8:20;for(let i=0;i<n;i++){const e=unit(add(across(side,TAU*(i+.5*odd(i+h.born*7))/n),h.way,.15+.7*odd(i*3))),a=R*(.12+.95*out*(.6+.5*odd(i+31))),l=R*.34*(1-t);pen.glow(add(h.at,e,a),add(h.at,e,a+l),.08+far*.0035,7,...lit(mix(c,PALE,.3),3.0*fade*soft))}

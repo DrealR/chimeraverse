@@ -52,7 +52,11 @@ export function flowAt(p,wells,out=[0,0,0]){
   return out
 }
 // The sea of one arena. `rock(x,z)`: whether a quay stands there. `velocity`: what a push makes of a mass (clash.mjs).
-export function makeSea({s,rock,velocity,say,dice:r,step:STEP,gravity=14}){
+export function makeSea({s,rock,velocity,say,dice:r,step:STEP,gravity=14,waterRatio=1,beamFades=SEA.fades}){
+  const dragW=DRAG*waterRatio,addW=ADDED*waterRatio,liftW=LIFT*waterRatio
+  const slowedW=(v,dt,mass,wet)=>wet>0?1/(1+dragW*wet*v*dt/(mass+addW*wet)):1
+  const slamW=(mass,was,now)=>now>was?(mass+addW*was)/(mass+addW*now):1
+  const dimmedW=m=>exp(-m/beamFades)
   const now=f=>f.sea,B=SEA.wide,floorOf=(x,z)=>stone(x,z)?1.5:SEA.bed+1.5
   const stone=(x,z)=>rock(x,z)||rock(x-B,z)||rock(x+B,z)||rock(x,z-B)||rock(x,z+B)||rock(x-B,z-B)||rock(x+B,z-B)||rock(x-B,z+B)||rock(x+B,z+B)
   for(const f of s.f)f.sea={wet:0,at:[...f.x],dark:false,since:0,heat:0,hunt:0,rest:0,told:-99,impact:-1,paired:false,float:false}
@@ -103,7 +107,7 @@ export function makeSea({s,rock,velocity,say,dice:r,step:STEP,gravity=14}){
       }
       // A heavy pair may take longer than the ordinary splash delay to enter together.
       if(!wet&&(was||f.v[1]>=0))q.paired=false
-      if(wet>was){const v=len(f.v),k=slam(f.mass,was,wet)
+      if(wet>was){const v=len(f.v),k=slamW(f.mass,was,wet)
         // A grip hits as soon as the first body meets water. Waiting for half immersion
         // can miss the very impulse that opens the hand. Each body still takes its own drag.
         if(s.climb&&!was&&!q.paired&&f.v[1]<-8&&s.tick-q.told>18){
@@ -118,8 +122,8 @@ export function makeSea({s,rock,velocity,say,dice:r,step:STEP,gravity=14}){
         if(was<.5&&wet>=.5||was===0&&f.x[1]<0){if(v>8&&!q.paired&&s.tick-q.told>18){q.told=s.tick;say('splash',[f.x[0],0,f.x[2]],{by:f.i,speed:v,energy:.5*f.mass*v*v})}q.since=s.time}}
       else if(was>=.5&&wet<.5&&f.v[1]>6)say('surface',[f.x[0],0,f.x[2]],{by:f.i,speed:len(f.v)})
       if(wet>0){
-        const u=flowAt(f.x,s.wells,stream),m=f.mass,v=velocity(f),k=slowed(hypot(v[0]-u[0],v[1]-u[1],v[2]-u[2]),dt,m,wet)
-        f.p=f.p.map((x,a)=>m*u[a]*(1-k)+x*k);if(limp)f.p[1]+=LIFT*wet*gravity*dt
+        const u=flowAt(f.x,s.wells,stream),m=f.mass,v=velocity(f),k=slowedW(hypot(v[0]-u[0],v[1]-u[1],v[2]-u[2]),dt,m,wet)
+        f.p=f.p.map((x,a)=>m*u[a]*(1-k)+x*k);if(limp)f.p[1]+=liftW*wet*gravity*dt
       }
       f.v=velocity(f);q.wet=wet;q.at=[...f.x];return wet
     },
@@ -130,7 +134,7 @@ export function makeSea({s,rock,velocity,say,dice:r,step:STEP,gravity=14}){
       if(p[1]>=0)return true
       if(!deep(p))return false
       if(!b.wet){b.wet=0;say('boil',p,{by:b.by,energy:b.energy})}
-      const k=dimmed(ds);b.wet+=ds;b.big=(b.big??1)*k;b.energy*=k;return dimmed(b.wet)>SEA.least
+      const k=dimmedW(ds);b.wet+=ds;b.big=(b.big??1)*k;b.energy*=k;return dimmedW(b.wet)>SEA.least
     },
     // A loose block over open water: it goes in, it is slowed, and at the bed it leaves the air for good. True: the sea has it.
     open:(x,z)=>!rock(x,z),sunk:()=>sunk.length,

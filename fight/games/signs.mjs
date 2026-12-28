@@ -1,17 +1,17 @@
 // What lets one person follow thirty: marks of light that stand in the city with the fighters. Nothing is laid over the picture.
 //
 //   a ring round everybody     how much coat is left. It breaks in three and beats when that one is about to fall
-//   the colour of the ring     whose side they are on. A thread runs between those who stand together, with light going along it
-//   an open hand               a line that grows from who asks to who is asked, with a loop at its end
+//   the colour of the ring     whose side they are on. Sparks wander between those who stand together
+//   an open hand               sparks run from who asks to who is asked, with a loop where they are
 //   beads round your own one   the nearest others, each in its direction. Closer is bigger. A thorn: that one is aiming at you
 //   small figures overhead     the ways somebody knows. A second and a third stroke: finer. A new one rises out of them, big, and shrinks into place
-//   a pillar of light          up: somebody grew. Going out: somebody fell
+//   rings round a body         climbing: somebody grew. Running out over the ground: somebody fell (from far away also a tall light)
 //   the wide circle            how much of the city is left
 //
 // Rule: signs read and never change anything. In calm mode nothing beats, runs or shoots up.
 import {OUT} from './ways.mjs'
 import {wheel} from './far.mjs'
-const {sin,cos,hypot,min,max,PI,ceil,abs}=Math
+const {sin,cos,hypot,min,max,PI,ceil,abs,floor}=Math
 const plus=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],mix=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k]
 const clamp=x=>max(0,min(1,x)),ease=t=>{const a=clamp(t);return a*a*(3-2*a)},far=(a,b)=>hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
 export const HERE=3 // m before the lens the marks of a lock hang
@@ -34,6 +34,27 @@ export const FIGURES=Object.freeze({
   step:[arc(-.65,-.5,.24,0,6.29,6),[[-.3,-.22],[.25,.2]],arc(.6,.5,.34,0,6.29,7)],
   well:[Array.from({length:15},(_,i)=>{const a=i*.75,r=.95*(1-i/16);return [r*cos(a),r*sin(a)]})]
 })
+// Two who stand together: sparks wander from one to the other. Never a line, and nothing close to a body: a line out of a hip looks like a blade.
+export function thread({line},way,l,w,c,k,t=0,phone=false){
+  const free=l-6;if(free<=0)return;const n=min(phone?7:14,max(1,floor(free/3.5)))
+  for(let i=0;i<n;i++){const u=(3+free*((i+t*.6)%n)/n)/l,e=min(u+.4/l,1-3/l);line(way(u),way(e),w*1.3,c,k*(.5+.8*sin(PI*u)))}
+}
+// A hand held out, or two who strike the same one: a short run of sparks goes over there. The runners are as long as a finger, whatever the way.
+export function asks({line},a,b,run,c,k){
+  const l=far(a,b);if(l<7)return
+  for(let i=0;i<7;i++){const s=l*run*.94-i*.9;if(s<3||s>l-1)continue;line(mix(a,b,s/l),mix(a,b,(s+.35)/l),.1*(1-i*.1),c,k*(1-i*.13))}
+}
+// Somebody learned something: two rings climb round the body and close above the head. Never a pole: a pole beside a hand looks like a blade.
+export function rising({curve},at,u,w,c){
+  const k=1-u,ring=(y,r)=>curve(q=>[at[0]+r*cos(q*6.283),at[1]+y,at[2]+r*sin(q*6.283)],18,w*k,c,1.5*k)
+  ring(-1+3.6*ease(u),1.15-.6*ease(u));if(u>.15)ring(-1+3.6*ease(u-.15),1.15-.6*ease(u-.15))
+}
+// Somebody fell: a ring runs out over the ground. The tall light says so to those far away, and whoever is near does not see a stick.
+export function fallen({line,curve},at,u,d,c){
+  const k=1-ease(u),tall=clamp((d-45)/40)
+  if(tall>0)line(at,plus(at,[0,60*k,0]),max(.16,d*.004)*k,c,1.1*k*tall)
+  curve(q=>[at[0]+(3+10*ease(u))*cos(q*6.283),at[1],at[2]+(3+10*ease(u))*sin(q*6.283)],22,.16*k,c,1.3*k)
+}
 export function makeSigns({many=30,calm=false,phone=false}={}){
   const seen=Array.from({length:many},()=>({hue:null,left:1})),shows=[] // shows: things that last a moment
   const add=e=>{shows.push(e);if(shows.length>24)shows.shift()}
@@ -63,7 +84,7 @@ export function makeSigns({many=30,calm=false,phone=false}={}){
       // Threads between those who stand together.
       for(const team of g.bond.teams()){const live=team.filter(i=>!s.f[i].out);for(let n=1;n<live.length;n++)for(let m=0;m<n;m++){if(live.length>3&&m!==n-1)continue
         const a=body(live[m]),b=body(live[n]),l=far(a,b),c=wheel(s.f[live[n]].side),d=min(far(a,eye),far(b,eye)),w=max(.05,d*.0008),bow=min(6,l*.08),way=u=>{const p=mix(a,b,u);p[1]+=bow*sin(PI*u);return p}
-        if(broadcast&&l>30)continue;curve(way,phone?6:10,w,c,broadcast?.19:.75);if(!broadcast&&!calm)for(let q=0;q<2;q++)bead(way((t*.45+q/2)%1),max(.16,w*2.4),c,.8)}}
+        if(broadcast&&l>30)continue;thread({line},way,l,w,c,broadcast?.19:.75,t,phone);if(!broadcast&&!calm)for(let q=0;q<2;q++)bead(way((t*.45+q/2)%1),max(.16,w*2.4),c,.8)}}
       const me=follow>=0&&!s.f[follow]?.out?s.f[follow]:null
       if(me&&!broadcast){const at=body(follow),others=s.f.filter(f=>f!==me&&!f.out).map(f=>({f,d:far(body(f.i),at)})).sort((a,b)=>a.d-b.d).slice(0,phone?4:7)
         for(const {f,d} of others){if(d<9)continue;const p=body(f.i),v=[(p[0]-at[0])/d,(p[1]-at[1])/d,(p[2]-at[2])/d],q=plus(at,v,3),big=.09+.17*clamp(1-d/130),c=wheel(f.side),aims=f.target===follow&&f.side!==me.side
@@ -74,10 +95,10 @@ export function makeSigns({many=30,calm=false,phone=false}={}){
         ways.forEach((way,n)=>figure(plus(at,r,(n-(ways.length-1)/2)*size*2.7),way,size,w,f.i===follow?1.25:.7,g.grow.knows(f.i,way)))
         const burn=g.grow.who[f.i].kindle;if(burn){const u=burn.age/.7;curve(q=>tilted(body(f.i),1.5+.5*u,q*2*PI*u),16,.07,IVORY,1.8);figure(plus(at,up,size*3),burn.way,size*(1+u),IVORY,.6+u)}}
       for(const e of shows){e.age+=dt;const u=e.age/e.long,at=body(e.by);if(u>=1||!at)continue
-        if(e.kind==='hand'){const b=body(e.to),k=ease(u*2.2),p=mix(at,b,k*.94),c=wheel(s.f[e.by].side);line(at,p,.09,c,1.2*(1-u*.6));curve(q=>plus(plus(p,r,.7*cos(q*5+.6)),up,.7*sin(q*5+.6)),8,.09,c,1.6*(1-u*.6))}
-        else if(e.kind==='grow'){const k=1-u,d=far(at,eye),big=1+1.1*ease(1-abs(u*2-1)),c=wheel(e.by),h=calm?4:16*ease(u*1.5),w=max(.1,d*.003);line(at,plus(at,[0,h,0]),w*2.2*k,c,.5*k);line(at,plus(at,[0,h*.8,0]),w*.7*k,IVORY,1.3*k);figure(plus(at,up,2.6+max(.3,d*.02)+.8*ease(u)),e.way,max(.34,d*.011)*big,IVORY,1.6*k,e.level)}
-        else if(e.kind==='fall'){const k=1-ease(u),c=wheel(e.by);line(at,plus(at,[0,60*k,0]),max(.16,far(at,eye)*.004)*k,c,1.1*k);curve(q=>[at[0]+(3+10*ease(u))*cos(q*6.283),at[1],at[2]+(3+10*ease(u))*sin(q*6.283)],22,.16*k,c,1.3*k)}
-        else if(e.kind==='pair'&&e.to>=0){const b=body(e.to),c=wheel(s.f[e.by].side),k=1-u;for(const q of [at,b])if(e.at>=0)line(q,body(e.at),.16*k,c,1.6*k)}}
+        if(e.kind==='hand'){const b=body(e.to),k=ease(u*2.2),p=mix(at,b,k*.94),c=wheel(s.f[e.by].side);asks({line},at,b,k,c,1.6*(1-u*.6));curve(q=>plus(plus(p,r,.7*cos(q*5+.6)),up,.7*sin(q*5+.6)),8,.09,c,1.6*(1-u*.6))}
+        else if(e.kind==='grow'){const k=1-u,d=far(at,eye),big=1+1.1*ease(1-abs(u*2-1)),c=wheel(e.by);rising({curve},at,calm?.5:u,max(.07,d*.002),c);figure(plus(at,up,2.6+max(.3,d*.02)+.8*ease(u)),e.way,max(.34,d*.011)*big,IVORY,1.6*k,e.level)}
+        else if(e.kind==='fall')fallen({line,curve},at,u,far(at,eye),wheel(e.by))
+        else if(e.kind==='pair'&&e.to>=0){const b=body(e.to),c=wheel(s.f[e.by].side),k=1-u;for(const q of [at,b])if(e.at>=0)asks({line},q,body(e.at),1.6*u,c,1.8*k)}}
       for(let n=shows.length-1;n>=0;n--)if(shows[n].age>=shows[n].long)shows.splice(n,1)
       circle(view,g.ring(),eye,t,{line,curve})
     }}

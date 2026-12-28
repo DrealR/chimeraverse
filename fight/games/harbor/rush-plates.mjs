@@ -4,6 +4,7 @@
 import {selectCast,castClose} from './enamel.mjs'
 import {drawPilot,suits} from './rush-body.mjs'
 import {marks,shed} from '../wreck/look.mjs'
+import {extension} from '../blades/ignition.mjs'
 import {forms} from './rush-dies.mjs'
 import {aim} from './rush-frames.mjs'
 const {max,min,hypot}=Math
@@ -53,11 +54,13 @@ export function dress(h,a,time,lod=1,dense=false){
    if(!b.lit)continue
    const axis=aim(b.base,b.tip,r.angle),w=(b.live?.044:.036)*r.scale
    if(!(axis.d>.001))continue
-   h.stamp('prism','beacon',0xfffbea,axis,w,axis.d,w) // the white heart; its colour is light, and light is drawn round it
+   const open=extension(b),long=axis.d*open
+   if(open>.03)h.stamp('prism','beacon',0xfffbea,axis,w,long,w,0,(long-axis.d)*.5) // the white heart grows out of the hilt; off means the hilt alone
    // The hilt: a collar the blade leaves by, a ribbed grip in the hand, a cap at the end.
    const g=.106*r.scale,y=-axis.d*.5
    h.stamp('flange','chrome',0x5b6676,axis,g*2.1,.10*r.scale,g*2.1,0,y+.03*r.scale)
-   h.stamp('seal','beacon',p.lit,axis,g*1.55,.035*r.scale,g*1.55,0,y+.09*r.scale)
+   if(open)h.stamp('seal','beacon',p.lit,axis,g*1.55,.035*r.scale,g*1.55,0,y+.09*r.scale)
+   else h.stamp('seal','chrome',0x202b38,axis,g*1.5,.018*r.scale,g*1.5,0,y+.073*r.scale)
    if(lod<2){
      h.stamp('prism','chrome',0x1c232d,axis,g*1.25,.40*r.scale,g*1.25,0,y-.22*r.scale)
      for(let k=0;k<4;k++)h.stamp('flange','chrome',0x8a95a3,axis,g*1.5,.028*r.scale,g*1.5,0,y-(.10+.075*k)*r.scale)
@@ -108,7 +111,7 @@ const fragment=prefix+[
  '  float lamp=.32+.68*smoothstep(-.34,.74,dot(n,normalize(v+vec3(-.6,.77,.5))));',
  '  tint+=wet*(min(tint,vec3(1.55))*vec3(2.1,1.8,1.26)+lamp*(hue*1.65+vec3(.12,.24,.29))+edge*vec3(.32,1.46,1.75));',
  '  if(coat>2.5)tint+=wet*(vec3(.45,1.26,1.46)+min(hue,vec3(1.))*1.5);',
- '  col=vec4(tint,1.);',
+ '  col=vec4(tint,0.);',
  '}'
 ].join('\n')
 function makeShader(gl,p,kind,s){

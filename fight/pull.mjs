@@ -101,6 +101,17 @@ export function hands({v,want,to=want,n,full,dt,air,light,sink,k,boost,hold=0}){
 const fresh=()=>({way:0,won:0,got:0,told:false,owed:0,v:null,by:-1,lead:null,hand:null,aside:0,low:1/0,hot:0,since:-1,from:0,rose:false,out:false,near:-1,last:0,fold:0,falls:0,pays:0,came:0,tired:false,dive:false,down:0})
 export const DROP=Object.freeze({tap:.2,leans:9,grips:.5}) // s: shorter than this is a tap, longer is coming down slowly. m/s2: how much the stick leans a free fall. Who is at grips with somebody does not let go
 // All it remembers lies in G[i].pull and in S: way (m/s the way carries), glow (0 to 1), fall (who is falling, and how fast), line (what lies ahead). So a moment can be put back whole.
+// This is the same thermometer in free flight and aboard Planet Tour.
+// q.h and v are metres and metres per second in the local planet frame.
+export function entryHeat(S,i,m,q,v,vn,k,flies_,wet,lit,dt){
+  // A high entry stays hot through the dense layer. A low drop starts cold.
+  if(-vn>FALLS.comes&&q.h>q.w.air*(FALLS.line+FALLS.soft))m.hot=1
+  else if(-vn<FALLS.comes*.5||wet||q.h<8)m.hot=0
+  const entry=m.hot?1:ease((v-240)/240),warm=lit&&!wet?entry*heat(q.w,q.h,v,m.hot?1:flies_?Math.pow((1-carry(q.w,q.h)),2):k)/100:0
+  if(wet)S.glow[i]=0
+  S.glow[i]+=(warm-S.glow[i])*(1-exp(-dt*(warm>S.glow[i]?FALLS.warms:FALLS.cools)));if(S.glow[i]<.002)S.glow[i]=0
+}
+
 export function pullOf({s,G,S,T,worlds,home,say,real,steered,velocity}){
   const here=worlds[home],n_=s.f.length;S.glow=s.f.map(()=>0);S.fall=s.f.map(()=>null);S.line=s.f.map(()=>null);S.pulled=s.f.map(()=>0);S.holds=s.f.map(()=>0);S.drops=s.f.map(()=>0);if(!S.way)S.way=s.f.map(()=>0)
   const of=f=>G[f.i].pull??=fresh(),busy=f=>f.within>=0||s.aloft,alive=w=>!(w.R<=0)&&!s.broken?.[worlds.indexOf(w)]
@@ -226,12 +237,7 @@ export function pullOf({s,G,S,T,worlds,home,say,real,steered,velocity}){
       if(limp||dive||flies_||tipping||f.out)m.falls=0;else if(-vn>FALLS.catches&&q.h>q.w.air*FALLS.line)m.falls=max(m.falls,-vn);else if(m.falls&&v<60){say('caught',f.x,{by:i,speed:m.falls,world:q.w.name,high:q.h});m.falls=0};S.drops[i]=m.falls
       if(q.w.door&&q.h<1.5){f.x=add(f.x,q.n,1.5-q.h);if(vn<0){f.p=add(f.p,q.n,-dot(f.p,q.n));f.v=velocity(f)}} // it is as solid as the others, also for whom its door does not open
       // the heat of the air
-      // A high entry stays hot through the dense layer. A low drop starts cold.
-      if(-vn>FALLS.comes&&q.h>q.w.air*(FALLS.line+FALLS.soft))m.hot=1
-      else if(-vn<FALLS.comes*.5||inWater(f)||q.h<8)m.hot=0
-      const wet=inWater(f),entry=m.hot?1:ease((v-240)/240),warm=alive(q.w)&&!wet?entry*heat(q.w,q.h,v,m.hot?1:flies_?Math.pow((1-carry(q.w,q.h)),2):k)/100:0
-      if(wet)S.glow[i]=0
-      S.glow[i]+=(warm-S.glow[i])*(1-exp(-dt*(warm>S.glow[i]?FALLS.warms:FALLS.cools)));if(S.glow[i]<.002)S.glow[i]=0
+      entryHeat(S,i,m,q,v,vn,k,flies_,inWater(f),alive(q.w),dt)
       m.v=f.v
     }
     // everything loose out there falls by the same law

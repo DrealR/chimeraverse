@@ -15,6 +15,19 @@ const rules=[
   ['fight/size-rattle',()=>import('../fight/size-rattle/laws.mjs'),()=>import('../fight/size-rattle/cases.mjs'),new URL('../fight/size-rattle/src/lib.rt',import.meta.url)],
   ['fight/true-reach-rattle',()=>import('../fight/true-reach-rattle/laws.mjs'),()=>import('../fight/true-reach-rattle/cases.mjs'),new URL('../fight/true-reach-rattle/src/lib.rt',import.meta.url)],
   ['fight/up-always-rattle',()=>import('../fight/up-always-rattle/laws.mjs'),()=>import('../fight/up-always-rattle/cases.mjs'),new URL('../fight/up-always-rattle/src/lib.rt',import.meta.url)],
+  ['fight/games/first-rule',()=>import('../fight/games/first-rule/laws.mjs'),()=>import('../fight/games/first-rule/cases.mjs'),new URL('../fight/games/first-rule/src/lib.rt',import.meta.url)],
+  ['fight/games/replay-check',()=>import('../fight/games/replay-check/laws.mjs'),()=>import('../fight/games/replay-check/cases.mjs'),new URL('../fight/games/replay-check/src/lib.rt',import.meta.url)],
+  ['fight/games/tour-rattle',()=>import('../fight/games/tour-rattle/laws.mjs'),()=>import('../fight/games/tour-rattle/cases.mjs'),new URL('../fight/games/tour-rattle/src/lib.rt',import.meta.url)],
+  ['fight/games/harbor/angle-rule',()=>import('../fight/games/harbor/angle-rule/laws.mjs'),()=>import('../fight/games/harbor/angle-rule/cases.mjs'),new URL('../fight/games/harbor/angle-rule/src/lib.rt',import.meta.url)],
+  ['fight/games/harbor/boulevard-rule',()=>import('../fight/games/harbor/boulevard-rule/laws.mjs'),()=>import('../fight/games/harbor/boulevard-rule/cases.mjs'),new URL('../fight/games/harbor/boulevard-rule/src/lib.rt',import.meta.url)],
+  ['fight/games/harbor/counter-rule',()=>import('../fight/games/harbor/counter-rule/laws.mjs'),()=>import('../fight/games/harbor/counter-rule/cases.mjs'),new URL('../fight/games/harbor/counter-rule/src/lib.rt',import.meta.url)],
+  ['fight/games/harbor/hinge-rule',()=>import('../fight/games/harbor/hinge-rule/laws.mjs'),()=>import('../fight/games/harbor/hinge-rule/cases.mjs'),new URL('../fight/games/harbor/hinge-rule/src/lib.rt',import.meta.url)],
+  ['fight/games/harbor/pursuit-rule',()=>import('../fight/games/harbor/pursuit-rule/laws.mjs'),()=>import('../fight/games/harbor/pursuit-rule/cases.mjs'),new URL('../fight/games/harbor/pursuit-rule/src/lib.rt',import.meta.url)],
+  ['fight/games/harbor/sole-check',()=>import('../fight/games/harbor/sole-check/laws.mjs'),()=>import('../fight/games/harbor/sole-check/cases.mjs'),new URL('../fight/games/harbor/sole-check/src/lib.rt',import.meta.url)],
+  ['fight/games/moving/flash-check',()=>import('../fight/games/moving/flash-check/laws.mjs'),()=>import('../fight/games/moving/flash-check/cases.mjs'),new URL('../fight/games/moving/flash-check/src/lib.rt',import.meta.url)],
+  ['fight/games/moving/flight-check',()=>import('../fight/games/moving/flight-check/laws.mjs'),()=>import('../fight/games/moving/flight-check/cases.mjs'),new URL('../fight/games/moving/flight-check/src/lib.rt',import.meta.url)],
+  ['fight/games/moving/flight-rattle',()=>import('../fight/games/moving/flight-rattle/laws.mjs'),()=>import('../fight/games/moving/flight-rattle/cases.mjs'),new URL('../fight/games/moving/flight-rattle/src/lib.rt',import.meta.url)],
+  ['fight/games/moving/gait-check',()=>import('../fight/games/moving/gait-check/laws.mjs'),()=>import('../fight/games/moving/gait-check/cases.mjs'),new URL('../fight/games/moving/gait-check/src/lib.rt',import.meta.url)],
   ['city/join/rattle',()=>import('../city/join/rattle/laws.mjs'),()=>import('../city/join/rattle/cases.mjs'),new URL('../city/join/rattle/src/lib.rt',import.meta.url)],
   ['fight/air-rattle',()=>import('../fight/air-rattle/laws.mjs'),()=>import('../fight/air-rattle/cases.mjs'),new URL('../fight/air-rattle/src/lib.rt',import.meta.url)],
   ['fight/awaken-rattle',()=>import('../fight/awaken-rattle/laws.mjs'),()=>import('../fight/awaken-rattle/cases.mjs'),new URL('../fight/awaken-rattle/src/lib.rt',import.meta.url)],
@@ -114,4 +127,33 @@ test('the reader of the written rules knows its words, and stops at everything e
   assert.equal(says('(x & 2) ≡ 2 → result ≡ 5').check(3,0,5),true);assert.equal(says('(x & 2) ≡ 2 → result ≡ 5').check(3,0,4),false);assert.equal(says('(x & 2) ≡ 2 → result ≡ 5').check(1,0,4),null)
   assert.equal(says('x > 3 → y ≥ 2 → result ≤ 5').check(4,2,6),false);assert.equal(says('x > 3 → y ≥ 2 → result ≤ 5').check(3,2,6),null);assert.equal(says('x > 3 → y ≥ 2 → result ≤ 5').check(4,1,6),null)
   assert.throws(()=>says('x > 3 → result ≥ 1'))
+})
+
+test('a grouped choice shares the same guard and rejects malformed clauses',()=>{
+  const source=`/* a note
+   about this rule */
+#[total]
+pub fn pick(x: u8, y: u8) -> u8
+    ensures first { x ≠ 0 ∧ (y ≡ 1 ∨ y ≡ 3) → result ≡ 1 }
+{
+    if x != 0 && (y == 1 || y == 3) { 1 } else { 0 }
+}`
+  const rule=contracts(source).pick,[law]=rule
+  let hits=0
+  for(let x=0;x<=255;x++)for(let y=0;y<=255;y++){
+    const target=x!==0&&(y===1||y===3)
+    assert.equal(rule.answer(x,y),+target)
+    assert.equal(law.check(x,y,1),target?true:null)
+    assert.equal(law.check(x,y,0),target?false:null)
+    if(target)hits++
+  }
+  assert.equal(hits,510)
+  for(const bad of [
+    source.replace('(y ≡ 1 ∨ y ≡ 3)','y ≡ 1 ∨ y ≡ 3'),
+    source.replace('y ≡ 3','unknown ≡ 3'),
+    source.replace('result ≡ 1','result ≠ 0'),
+    source.replace('x ≠ 0','result ≠ 0'),
+    source.replace('a note','/* nested */'),
+    source.replace('rule */','rule')
+  ])assert.throws(()=>contracts(bad))
 })

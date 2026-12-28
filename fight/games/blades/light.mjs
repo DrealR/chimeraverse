@@ -45,19 +45,47 @@ export function flare(m,target,time){
  else if(m.up||m.k>.35||time-(m.from??-9)>=REST){if(!m.up&&m.k<=.35)m.from=time;m.up=true;m.k=min(target,m.k+dt*20+.001)}
  return m.k
 }
+/** Is somebody coming? Within arm's length always; from further only who is after me or whom I am after, and only when the way left is under a second. */
+export function coming(f,all){
+ for(const o of all){
+  if(o===f||o.i===f.i||o.out||o.side===f.side)continue
+  const d=sub(o.x,f.x),far=len(d);if(far<5)return true
+  if(o.target!==f.i&&f.target!==o.i)continue
+  if(far<9)return true
+  const closing=-dot(d,sub(o.v,f.v))/far;if(closing>2&&far-6<closing*.95)return true
+ }
+ return false
+}
+/** A blade is switched on and off. It comes out in a sixth of a second and goes in a little slower, and the blades of one body follow each other. `m` keeps {o,t,at}. */
+export function kindle(m,want,time,k=0){
+ const dt=clamp(time-(m.t??time),0,.1);m.t=time;if(m.o===undefined){m.o=want?1:0;m.want=want}
+ if(want!==m.want){m.want=want;m.at=time+k*.035}
+ if(time>=(m.at??0))m.o=clamp(m.o+(want?dt/.16:-dt/.26))
+ return m.o
+}
+/** A pale colour in its deep form, for the light round the heart. */
+export const deep=c=>{const p=pure(c),l=min(...p);return p.map(v=>max(.02,(v-l*.8)/(1-l*.8)))}
 /** One blade. `pen` is the stage's own: glow, and lamp when there is one. n = how many blades this body holds, so ten do not burn a hole in the picture. */
-export function drawLight(pen,{base,tip,body,hue,eye,time,size=1,hot=false,n=1,d=0,wet=0,calm=false,phone=false,hero=false,lamp=false,memory}){
- if(d>FAR)return
+export function drawLight(pen,{base,tip,body,hue,eye,time,size=1,hot=false,n=1,d=0,wet=0,calm=false,phone=false,hero=false,lamp=false,memory,open=1}){
+ // A different camera can be right beside a subject 200 m from the main one.
+ // Keep the compact colour strokes there. No long-distance trails or lamp.
+ const remote=d>FAR
+ if((remote&&!hero)||!(open>.03))return
+ if(open<1)tip=add(base,sub(tip,base),smooth(open))
  const way=sub(tip,base),l=len(way);if(!(l>.05))return
  // The hot core is never culled. On the far side of the field the
  // light shell already covers the arc. Spend the trail on the duel.
- const spare=!hero&&!lamp&&d>42*max(1,size)
- const c=pure(hue),to=sub(eye,base),far=len(to)||1,near=tint(to,min(.09*size,far*.1)/far),a=add(base,near),z=add(tip,near)
- const crowd=1/sqrt(n),wide=(.082+(hot?.014:0))*size*(1+.5*wet)*max(1,min(2.4,d/60)),air=(1+wet*1.6)*crowd // far off a blade keeps the width of a line you can see
+ const spare=remote||!hero&&!lamp&&d>42*max(1,size)
+ const c=pure(hue),to=sub(eye,base),far=len(to)||1,near=tint(to,remote?0:min(.09*size,far*.1)/far),a=add(base,near),z=add(tip,near)
+ const crowd=1/sqrt(n),wide=(.082+(hot?.014:0))*size*(1+.5*wet)*(remote?1:max(1,min(2.4,d/60))),air=(1+wet*1.6)*crowd // far off a blade keeps the width of a line you can see
  if(!spare&&d<NEAR*1.6)pen.glow(a,z,wide*10,0,...tint(c,(hot?.20:.11)*air))
- pen.glow(a,z,wide*3.8,0,...tint(c,(hot?.78:.48)*air))
- pen.glow(a,z,wide,9,...tint(c,hot?2.7:2.15),1)
- if(lamp)pen.lamp?.(add(a,sub(z,a),.55),(hot?58:30)*size*crowd*(1+wet),c)
+ // The colour lives round the heart. Ten blades in one body share the wide haze, never this: without it a blade is a white stick.
+ const shell=deep(hue),n4=1/Math.sqrt(n),heart=n>3?c.map((v,k)=>v*.22+shell[k]*.85):c,end=add(a,sub(z,a),1-min(.3,wide*1.6/l))
+ pen.glow(a,z,wide*3.8,0,...tint(shell,(hot?.95:.66)*(1+wet*1.6)*n4))
+ pen.glow(a,z,wide*1.9,0,...tint(shell,(hot?1.5:1.15)*n4))
+ pen.glow(a,end,wide*.62,9,...tint(heart,hot?2.7:2.15),1)
+ if(!spare){pen.glow(end,z,wide*.36,9,...tint(heart,hot?2.5:1.9),1);pen.glow(a,add(a,sub(z,a),min(.12,.16*size/l)),wide*2.6,0,...tint(shell,.8*n4))} // it ends in a point, and burns where it leaves the hand
+ if(lamp&&!remote)pen.lamp?.(add(a,sub(z,a),.55),(hot?58:30)*size*crowd*(1+wet),c)
  if(!memory)return
  if(spare){memory.length=0;return}
  remember(memory,time,body,base,tip)

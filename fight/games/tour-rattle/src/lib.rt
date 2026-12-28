@@ -1,0 +1,110 @@
+// World-to-world tour phase and voluntary fight-convergence laws. Keeper: Deji.
+// Pure two-byte Rattle laws:
+//   tour_phase(stage: u8, height: u8) -> u8
+//   converge_choice(signal: u8, busy: u8) -> u8
+//
+// tour_phase(stage, height):
+//   stage 0: fighting on a world
+//     height < 200 -> 0 (in-world fight)
+//     height >= 200 -> 1 (chased out of air -> ascent)
+//   stage 1: leaving a world after last blow or breakout
+//     height < 200 -> 1 (climbing out of air)
+//     height >= 200 -> 2 (cleared air -> open space transit)
+//   stage 2: open-space transit along world-to-world arch
+//     height < 220 -> 2 (mid-transit: fight continues, pack catches up)
+//     height >= 220 -> 3 (past next world's sky -> descent)
+//   stage 3: descending through next world's sky
+//     height > 40 -> 3 (still descending)
+//     height <= 40 -> 4 (landed on next world, zero cut)
+//   stage 4: mid-fight sky breakout pair
+//     height < 200 -> 1 (climbing out of air)
+//     height >= 200 -> 2 (open-space transit)
+//   stage >= 5: lone body adrift in space
+//     always -> 5 (beacon lock onto nearest world or active arch: never lost)
+#[total]
+pub fn tour_phase(stage: u8, height: u8) -> u8
+    ensures bound { result ≤ 5 }
+    ensures world_stays { stage ≡ 0 → height < 200 → result ≡ 0 }
+    ensures world_breaks_out { stage ≡ 0 → 199 < height → result ≡ 1 }
+    ensures ascent_climbs { stage ≡ 1 → height < 200 → result ≡ 1 }
+    ensures ascent_clears { stage ≡ 1 → 199 < height → result ≡ 2 }
+    ensures transit_flies { stage ≡ 2 → height < 220 → result ≡ 2 }
+    ensures transit_enters { stage ≡ 2 → 219 < height → result ≡ 3 }
+    ensures descent_falls { stage ≡ 3 → 40 < height → result ≡ 3 }
+    ensures descent_lands { stage ≡ 3 → height ≤ 40 → result ≡ 4 }
+    ensures breakout_climbs { stage ≡ 4 → height < 200 → result ≡ 1 }
+    ensures breakout_clears { stage ≡ 4 → 199 < height → result ≡ 2 }
+    ensures lone_finds_way { 4 < stage → result ≡ 5 }
+{
+    if stage == 0 {
+        if height < 200 {
+            0
+        } else {
+            1
+        }
+    } else {
+        if stage == 1 {
+            if height < 200 {
+                1
+            } else {
+                2
+            }
+        } else {
+            if stage == 2 {
+                if height < 220 {
+                    2
+                } else {
+                    3
+                }
+            } else {
+                if stage == 3 {
+                    if height > 40 {
+                        3
+                    } else {
+                        4
+                    }
+                } else {
+                    if stage == 4 {
+                        if height < 200 {
+                            1
+                        } else {
+                            2
+                        }
+                    } else {
+                        5
+                    }
+                }
+            }
+        }
+    }
+}
+
+// converge_choice(signal, busy):
+//   signal: perceived sight + sound strength of a nearby fight (0..255)
+//   busy: current commitment / reluctance / refusal (0..255)
+//   Nobody is pulled to a fight they cannot hear or see (signal < 64 -> 0),
+//   nor pulled while grappled/down/refusing (busy >= 200 -> 0),
+//   nor pulled when their own fight outweighs the nearby signal (signal <= busy -> 0).
+//   Otherwise returns strictly voluntary steering weight (signal - busy).
+#[total]
+pub fn converge_choice(signal: u8, busy: u8) -> u8
+    ensures no_more_than_signal { result ≤ signal }
+    ensures unheard_ignored { signal < 64 → result ≡ 0 }
+    ensures busy_stays { 199 < busy → result ≡ 0 }
+    ensures own_fight_wins { signal ≤ busy → result ≡ 0 }
+    ensures voluntary_turn { 63 < signal → busy < 200 → busy < signal → result ≡ signal - busy }
+{
+    if signal < 64 {
+        0
+    } else {
+        if busy > 199 {
+            0
+        } else {
+            if signal > busy {
+                signal - busy
+            } else {
+                0
+            }
+        }
+    }
+}

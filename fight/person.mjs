@@ -2,6 +2,7 @@
 // clock in beat.mjs, and skin, face, hair and cloth are worked out only when a new one is drawn.
 // Rule: when a pose changes, where the smear goes, and where a lost plate lies. Mass: the skin, hair and cloth in flesh/.
 import {makePuppet} from './flesh.mjs'
+import {freeInFlight} from './games/harbor/free-air.mjs'
 import {makeLoose} from './figure.mjs'
 import {STEP} from './arena.mjs'
 import {DRAW} from './clashes.mjs'
@@ -43,7 +44,7 @@ export function bears(s,i){
   const hand=k=>p.map((v,n)=>v+right[n]/l*k);return {a:hand(-.85),b:hand(.85),load:Math.min(1,Math.max(.12,heft(q.mass))+.25*Math.min(1,f.hold.force/16e5))}
 }
 // grip: the free hand stays on what it holds. Off unless asked for.
-export function makePerson(i,full,{calm=false,mastery=MASTERY,grip=false,kind,flow:flowing=true,run:running=true}={}){
+export function makePerson(i,full,{calm=false,mastery=MASTERY,grip=false,kind,flow:flowing=true,run:running=true,airborne=false}={}){
   let wish=null,wished=0 // a place the free hand goes to for a moment, though it holds nothing yet
   const p=makePuppet(i,full,kind),off=makeLoose(full),clock=Beat.clock(),trail=Beat.ribbon(),{pose,rig}=p,head={at:[0,0,0],q:[0,0,0,1],up:marks(p.kind).eye[1],own:true},held={bone:Float64Array.from(pose.bone),hand:[0,0,0],tip:[0,0,0]},shape={},open=OPEN.includes(p.kind)
   // One slow wave through the whole body, laid over its true pose (flow.mjs). `flow:false` leaves the pose as it is.
@@ -69,7 +70,8 @@ export function makePerson(i,full,{calm=false,mastery=MASTERY,grip=false,kind,fl
       trail.put(s.tick,now_.hand,now_.tip)
       const now=Beat.follow(clock,s,i,{mastery,input,turn:[...pose.q]})
       // Rule: a blow, a guard and a run are held between beats. Flying is not: water does not tick. The clock counts on all the same, and the answer is still whether it struck.
-      const streams=!!flow&&clock.kind==='fly'&&!f.onFoot;if(!now&&!calm&&!streams&&!walks?.look.on&&!kneels?.look.on)return false // a run neither: between two beats the ground goes on under a foot that stands
+      const drifting=airborne&&!calm&&!!flow&&freeInFlight(F,!!at||!!lift||F.arms?.calls>=0||s.aloft||clock.marks.at(-1)>=s.tick-3)
+      const streams=drifting||!!flow&&clock.kind==='fly'&&!f.onFoot;if(!now&&!calm&&!streams&&!walks?.look.on&&!kneels?.look.on)return false // a run neither: between two beats the ground goes on under a foot that stands
       held.bone.set(now_.bone);nod.lay(held.bone);for(let k=0;k<3;k++){held.hand[k]=now_.hand[k];held.tip[k]=now_.tip[k]}if(flow){held.fingers=flow.look.fingers;held.toes=flow.look.toes};held.legs=walks?.look.legs??0;if(walks?.look.on&&now_.look){held.toes=now_.look.toes;held.fingers=now_.look.fingers}
       fresh=true;drawn=s.tick;return now||calm
     },

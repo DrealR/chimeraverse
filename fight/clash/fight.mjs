@@ -7,6 +7,8 @@ import * as law from './struggle.law.mjs'
 const {hypot,min,max,exp,floor,ceil,sqrt,abs}=Math,clip=(v,a,b)=>max(a,min(b,v))
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],len=a=>hypot(a[0],a[1],a[2]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit=a=>{const l=len(a);return l>1e-9?[a[0]/l,a[1]/l,a[2]/l]:[0,1,0]}
 export const IDLE=.35,DRAWS=16,SAFE=2.5 // s nobody pushes until it goes off by itself; m around the light from which loose stones come; s after a blast that nobody can be put out
+export const SHOVE={lead:22,power:14,most:16,follow:.75,room:9} // m/s a braced body gives ground when the light stands all the way over to it, and when the other push is all there is; the most; the share of it the winner comes after them with; m the winner keeps from the light
+export const WIDE=2.4,HAND=3.5,PASS=.8,DUE=3e4,THROWS=2e6,LIGHT=1200,BODY=.9,MOST=2.4e6 // m from the middle of the light a body is in it; m in front of a hand that belong to it; s that count as one blow; J of wound at a time; J that take somebody off their feet; m/s, the speed of light here
 const WATT=13e6                          // W of light that was on its way (pour.law.mjs, TAIL)
 export function makeFight(w){
   const {s,CELL,grid,free,mid,solid,tough,weight,room,velocity,chip,shock,say,BITE,wound}=w,{X,Y,Z}=grid,L=s.loose
@@ -26,10 +28,27 @@ export function makeFight(w){
     const z=q.it.s,d=sub(f.x,z.at),l=len(d);if(w.solid(add(f.x,unit(d),1.8)))return 0
     const F=q.fight,p=F.press,side=z.lean.find(e=>e.id===f.i)?.side;return clip(3*(law.clearsAt(z.size)-l),0,26)+(p&&p.side!==side?12*p.hard*exp(-p.ago/.16):0)
   }
+  // Braced (a match that asks for it): whoever is behind gives ground the whole time, by how far the light stands on their side and how much weaker they push. The one ahead comes after them, so nobody slides out of a clash.
+  function shove(q,k){const F=q.fight,all=F.power[0]+F.power[1],less=all>0?(F.power[1-k]-F.power[k])/all:0;return clip(SHOVE.lead*(k?F.lead:-F.lead)+SHOVE.power*less,0,SHOVE.most)}
+  function gives(q,f){
+    const old=back(q,f);if(!w.braced)return old
+    const z=q.it.s,k=z.lean.find(e=>e.id===f.i)?.side;if(k!==0&&k!==1)return old
+    const d=sub(f.x,z.at),far=len(d),mine=shove(q,k);if(mine>0)return w.solid(add(f.x,unit(d),1.8))?0:max(old,mine)
+    return old>0?old:far>law.clearsAt(z.size)+SHOVE.room?-SHOVE.follow*shove(q,1-k):0
+  }
   function crack(f,J){if(stands(f))shock([f.x[0],max(.5,f.x[1]-2.2),f.x[2]],J,f.i)}
   function step(q,dt){
     const z=q.it.s,F=q.fight;if(z.over)return
-    const hands=on(q),news=law.struggle(F,hands.map(l=>{const f=s.f[l.id];return {id:l.id,side:l.side,push:f.push,pour:f.pours===true,cue:l.cue,charge:f.charge}}),z.energy,dt)
+    // Braced: a side that nobody holds any more has lost, now. The light does not wait for somebody who was torn out of it.
+    if(w.braced&&q.left){
+      const held=on(q)
+      // An outside blow can remove both sides in the same step. Release
+      // the energy already in flight once, with neither side credited.
+      if(!held.length){F.lead=0;q.it.close('burst',null);return}
+      const k=[0,1].filter(k=>!held.some(l=>l.side===k))
+      if(k.length===1){F.lead=k[0]?law.REACH:-law.REACH;q.it.close('reached',k[0]);return}
+    }
+    const hands=on(q),news=law.struggle(F,hands.map(l=>{const f=s.f[l.id];return {id:l.id,side:l.side,push:f.push,lost:F.lost?.[l.id]??0,pour:f.pours===true,cue:l.cue,charge:f.charge}}),z.energy,dt)
     // Where it stands: on the line between them, and a little to where they lean.
     const a=middle(q,0),b=middle(q,1),d=sub(b,a),n=unit(d);let lean=[0,0,0];for(const l of hands)if(l.tilt>0)lean=add(lean,l.to,4*l.tilt)
     lean=add(lean,n,-dot(lean,n));const e=exp(-dt/.18),o=exp(-dt/.25);F.tip=F.tip.map((v,k)=>lean[k]+(v-lean[k])*e);F.off=F.off.map(v=>v*o);q.it.hold(add(add(add(a,d,.5+.5*F.lead),F.off),F.tip),dt)
@@ -51,10 +70,33 @@ export function makeFight(w){
       const u=clip((l-R-(i%5)*.6)*2.5,-14,24)/l,h=hypot(x,z)||1,t=(12+16*k)/h;L.v[j+1]+=lift
       L.v[j]+=(x*u-z*t-L.v[j])*e;L.v[j+1]+=(y*u-L.v[j+1])*e;L.v[j+2]+=(z*u+x*t-L.v[j+2])*e}
   }
+  // Whoever walks into the light is hit by it. Their body takes its share out of every piece that passes (seam.mjs counts it), the push goes the way the light flies,
+  // the wound is the law of any other beam, and what they took is missing at the front. A friend's light does no harm, and it pushes all the same.
+  function shade(q,dt){
+    const F=q.fight,at=q.it.s.at,lost=F.lost??={},all=s.f.filter(f=>!f.out&&f.seam!==q&&!(f.within>=0)&&!q.it.s.lean.some(l=>l.id===f.i&&l.on));for(const k in lost)lost[k]*=exp(-dt/.12)
+    // The ball where they meet is thick with light: what runs through a body in it is density times the speed of light, a quarter of it each way.
+    const z=q.it.s,R=max(1.5,z.size);for(const f of all){const v=sub(f.x,z.at),far=len(v);if(z.over||far>R+BODY||!(z.energy>1e5))continue
+      const J=q.it.soak(min(MOST,z.energy*LIGHT/4*2.2*dt/(4.19*R*R*R)));caught(q,f,(z.lean.find(l=>l.on&&l.side!==z.lean.find(l=>s.f[l.id].side===f.side)?.side)??z.lean[0]).id,J,unit(add(far>.05?unit(v):[0,1,0],[0,1,0],.2)))}
+    if(!all.length)return null
+    return (l,p,reach)=>{
+      const met=[];for(const f of all){const v=sub(f.x,p.x),u=dot(v,p.d);if(u<0||u>=reach||p.gone+u<HAND)continue;const off=len(add(v,p.d,-u)),r=WIDE*max(1,f.size??1);if(off<r)met.push([u,f,min(.9,1.3*(1-Math.pow((off/r),2)))])}
+      if(!met.length)return 0
+      let left=1;for(const [,f,k] of met.sort((a,b)=>a[0]-b[0]||a[1].i-b[1].i)){caught(q,f,l.id,p.e*left*k,p.d);left*=1-k}
+      lost[l.id]=min(.9,(lost[l.id]??0)+(1-left)*(1-exp(-dt/.12)));return 1-left
+    }
+  }
+  function caught(q,f,by,J,d){
+    const F=q.fight,all=F.caught??={};let c=all[f.i];if(!c||s.time-c.last>.25||s.time-c.from>PASS)c=all[f.i]={J:0,from:s.time,last:s.time,due:0,down:false}
+    const was=wound(c.J,BITE);c.J+=J;c.last=s.time;c.due+=wound(c.J,BITE)-was
+    // A twentieth of it goes into the body as speed, the same share as in the blast at the end.
+    const v0=max(0,dot(f.v,d)),dv=min(law.TOP-min(law.TOP,v0),sqrt(v0*v0+2*J*law.THROWN*(f.guard>=0?.3:1)/f.mass)-v0);f.p=add(f.p,d,f.mass*dv);f.v=velocity(f)
+    if(c.due>DUE||!c.told&&c.due>4e3){const n=chip(f,c.due*(f.guard>=0?.25:1),sub(f.x,d.map(v=>v*3)),by);if(!c.told||c.due>DUE){say('burn',[...f.x],{by,to:f.i,energy:c.J,chips:n},d);c.told=true}c.due=0}
+    if(c.J>THROWS&&!c.down&&!(f.guard>=0)){c.down=true;f.act=null;f.down=max(f.down,.5)}
+  }
   // ---- the end
   function bang(q){
     const e=q.it.s.over,F=q.fight,at=e.at,lose=law.lost(F),{shock:S,light}=law.parts(e.energy),reach=law.reachOf(S);let bodies=0,to=-1,by=-1
-    const held=on(q);for(const l of held)if(lose===null?by<0:l.side!==lose){by=l.id;break}
+    const torn=q.left?.filter(g=>s.time-g.at<.3&&!s.f[g.id].out).map(g=>g.id)??[],held=torn.length?q.it.s.lean.filter(l=>l.on&&s.f[l.id].seam===q||l.side===lose&&torn.includes(l.id)):on(q);for(const l of held)if(lose===null?by<0:l.side!==lose){by=l.id;break}
     for(const f of s.f){if(f.out||f.within>=0)continue
       const l=held.find(l=>l.id===f.i),d=sub(f.x,at),far=len(d);if(!l&&far>2*reach)continue
       const J=l?law.bodyGets(S,l.side,lose,f.mass):law.othersGet(S,far,f.mass),hit=l&&(lose===null||l.side===lose),way=unit(add(unit(d),[0,1,0],hit?.32:.12)),v0=dot(f.v,way),dv=sqrt(v0*v0+2*J/f.mass)-v0
@@ -96,5 +138,5 @@ export function makeFight(w){
     const F=q.fight;if(!F)return null;const z=q.it.s,p=F.press
     return {power:[...F.power],lead:F.lead,step:F.step,part:F.part,energy:F.blast?.energy??z.energy,full:law.FULL,to:F.blast||z.over?null:law.until(F,z.energy),jolt:F.jolt,press:p?{side:p.side,by:p.by,hard:p.hard,ago:p.ago}:null,drawn:F.drawn,blast:F.blast?{...F.blast,ago:q.gone}:null}
   }
-  return {begin,pays,more,back,step,bang,wave,leans,look,clear(){s.blasts=[]}}
+  return {begin,pays,more,back:gives,shade,step,bang,wave,leans,look,clear(){s.blasts=[]}}
 }

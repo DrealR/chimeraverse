@@ -129,7 +129,30 @@ fight('two beams meet, and holding is the push: whoever goes on pushing drives t
 fight('a meeting is paid from the same light: who runs dry loses it, and two who only hold with enough left stay in the middle',()=>{const r=meet({wind:60,push:900},{wind:60,push:900},{fill:[FULL,1.2e7]}),e=meet({wind:290,push:900},{wind:290,late:150,push:900});assert.ok(r.open>60&&r.last>.8,`${r.open} ${r.last}`);assert.ok(Math.abs(e.last-.5)<.05,String(e.last))})
 const film=(seed,more,look)=>{const a=arena({seed,minds:[true,true],whole:true,might:true,grabs:true,dives:true,drops:true,covers:true,things:true,force:true,...more}),h=createHash('sha1'),n={};for(let t=0;t<120*30;t++){a.step([]);for(const e of a.s.events)n[e.type]=(n[e.type]??0)+1;if(t%30===0)h.update(JSON.stringify(a.s.f.map(f=>[f.x,f.p,f.charge])));look?.(a.s,t)}return [h.digest('hex'),n]}
 fight('machines wind up and pour too, the book closes, and the same seed is the same fight',()=>{let n=0;for(const seed of [1,2,3]){const [a,e]=film(seed,{pours:true},s=>{const b=s.pours,on=s.f.reduce((n,f)=>n+(f.pour?.held??0),0);near(b.paid,b.sent+b.back+b.lost+on,2);for(const f of s.f)assert.ok(f.charge>=0&&f.load>=0&&f.load<=1)});n+=e.poured??0;assert.equal(a,film(seed,{pours:true})[0])}assert.ok(n>0,'no machine poured')})
-fight('no more than three burns in a second from one pour',()=>{for(const play of [held(900),wound(300)]){const q=scene(play,900,full),t=q.got('burn').map(e=>e.t);for(let i=3;i<t.length;i++)assert.ok(t[i]-t[i-3]>=117,`${t.slice(i-3,i+1)}`)}})
+// The .36 s rule governs emission. A moving target can meet two pieces
+// closer together. Judge the actual light seen on screen, and independently
+// preserve every paid hit, the energy, and the end of the loaded beam.
+fight('a closing target keeps all beam contacts, with at most three bright starts in any second',async()=>{
+  const {makePour}=await import('./pour.page.mjs')
+  for(const [play,count,paid] of [[held(900),14,39994580.25438708],[wound(300),5,34000000]]){
+    const glow=makePour({puppets:[],tint:()=>[1,.5,.2]}),starts=[],launches=[],seen=new Set()
+    const q=scene(play,900,full,{every(a,t){
+      for(const b of a.s.beams)if(!seen.has(b)){seen.add(b);launches.push(t)}
+      for(const e of a.s.events)if(e.type==='burn'&&glow.hear(e,a.s,0,false))starts.push(t)
+    }})
+    const hits=q.got('burn')
+    assert.equal(hits.length,count)
+    near(q.book.sent,paid,.1)
+    near(hits.reduce((j,v)=>j+v.energy,0),law.GAIN*q.book.sent,.1)
+    if(count===14){
+      assert.deepEqual(hits.slice(5,9).map(e=>e.t),[326,364,400,439])
+      // The last length is the remainder when the beam runs out.
+      for(let i=2;i<launches.length-1;i++)assert.ok(launches[i]-launches[i-1]>=Math.floor(law.PULSE*120))
+    }
+    assert.ok(starts.length>=3&&starts.length<hits.length)
+    for(let i=3;i<starts.length;i++)assert.ok(starts[i]-starts[i-3]>=120,starts.slice(i-3,i+1).join(','))
+  }
+})
 fight('the numbers here are the numbers of the fight',()=>{assert.equal(law.PRICE,price.beam);assert.equal(law.DRAW,DRAW)})
 // ---- the page's side: it looks and never touches
 fight('the picture never changes the fight, puts both hands round the light, and dims the body by just what they hold',async()=>{

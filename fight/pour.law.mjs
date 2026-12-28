@@ -18,7 +18,7 @@ export const FEED=7e6   // W that a full body adds to a push where two beams mee
 export const TAIL=1.3e7   // W of what was already on its way when they met. It goes in whether you push or not, and then it is gone
 export const PACE=360,DART=800 // m/s: the big one is heavy and you see it come. The small one is quick
 export const SLIDE=42,RIVAL=1.3e7 // m/s the meeting place goes at most, and the W between two pushes that make it go that fast
-export const PULSE=.36    // s between two landings of one pour, so never more than three flashes a second
+export const PULSE=.36    // s between full lengths leaving the hands. joins in pour.light limits visible flashes on arrival.
 export const TURN=1.15    // rad/s that hands can follow somebody while it pours
 export const SLOW=.22     // of your walking speed while it pours
 export const QUICK=1.5    // a small blast needs that much less time to gather than the beam of before

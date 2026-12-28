@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="en" data-you="reemy"><head><meta charset="utf-8"><link rel="icon" href="../title/icon.svg"><title>Fight above Spark City</title>
+<html lang="en" data-you="reemy"><head><meta charset="utf-8">
+<link rel="icon" href="../title/icon.svg"><title>Fight above Spark City</title>
 <meta name="description" content="A playable sky fight through a city that really breaks. Drag to strike, fly with W A S D, fire a beam or open a gravity well, and fly to another world without a cut.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -133,10 +134,10 @@ body.stilled :is(#acts,#crier,#whisper,#padbar){visibility:hidden}
 html.arriving body :is(#top,#mid,#mark,#stray,#hurts,#faint,#caption,#util,#free,#mode,#backbar,#whisper,#chat,#padbars,#padcall,#low,#door,#placeline,.reins){visibility:hidden!important;opacity:0!important;pointer-events:none!important}
 #stillcity{position:absolute;inset:0;z-index:4;width:100%;height:100%;pointer-events:none;transition:opacity .45s linear}
 </style><script>if(/[?&]enter\b/.test(location.search)){const d=document.documentElement;d.classList.add('arriving');}</script><style>/* A clear picture. Nothing is taken away: it is only not seen, so Tab and a screen reader still find it, and it comes back when they stand on it. */
-body.clear :is(#top,#top2,#free,#util,#acts,#gauge,#mode,#mark,#stray,.seebar,#padbars,#hints2,#padcall,#giftcard,.reins-row,.reins-dot,.beam-dot,#golive){transition:opacity .22s!important}
+body.clear :is(#top,#top2,#free,#util,#acts,#gauge,#mode,#mark,#stray,.seebar,#padbars,#hints2,#padcall,#giftcard,.reins-row,.reins-dot,.beam-dot){transition:opacity .22s!important}
 body.clear :is(#free,#util):not(:focus-within),body.clear:not(.clear-powers) .reins-row:not(:focus-within),body.clear:not(.clear-powers,.clear-thumbs) #acts:not(:focus-within),
 body.clear:not(.clear-bars) :is(#top,#top2,#mark,#stray),body.clear:not(.clear-bars,.clear-powers) :is(.reins-dot,.beam-dot),
-body.clear:not(.clear-powers) :is(#padbars,#hints2,#giftcard),body.clear.pad #acts:not(:focus-within),body.clear :is(#gauge,#mode,#padcall,#mid),body.clear:not(.clear-page) #golive:not(:focus-visible,[data-how=sending],[data-how=trying]){opacity:0!important;pointer-events:none!important}
+body.clear:not(.clear-powers) :is(#padbars,#hints2,#giftcard),body.clear.pad #acts:not(:focus-within),body.clear :is(#gauge,#mode,#padcall,#mid){opacity:0!important;pointer-events:none!important}
 body.clear :is(#free,#util):not(:focus-within) *,body.clear:not(.clear-powers) .reins-row:not(:focus-within) *,body.clear:not(.clear-powers,.clear-thumbs) #acts:not(:focus-within) *{pointer-events:none!important}
 body.clear .reins:has(.reins-sheet:not([hidden])) .reins-row{opacity:1!important}body.clear .reins:has(.reins-sheet:not([hidden])) .reins-row *{pointer-events:auto!important} /* its page is open: the way to close it is there too */
 /* The moves beside a controller: only the one that just went out, for as long as it is lit, and the way out when somebody has you. With L2 held the whole row is there instead. */

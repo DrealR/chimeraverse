@@ -134,7 +134,7 @@ export function makeBreaker(w){
     const g=o.guard>=0,took=takes(e,bodyTakes(e.energy)*(g?.5:1),'bodies'),side=len(off)>.3?unit(off):unit(cross(e.dir,abs(e.dir[1])<.9?[0,1,0]:[1,0,0]))
     o.p=add(add(o.p,e.dir,o.mass*(g?34:78)),side,o.mass*(g?16:34));o.down=g?max(o.down,.2):max(o.down,1);o.act=null;o.draw=null
     const chips=chip(o,BITE*(g?.45:1.5)*(.5+.5*share(e.J)),e.from,e.by,'light');shock(o.x,3e5,e.by)
-    say('burn',o.x,{by:e.by,to:o.i,energy:took,chips,from:[...e.from],last:true});say('through',o.x,{what:'body',by:e.by,to:o.i,took,left:e.energy,dir:[...e.dir],guard:g,strength:min(1,took/6e6)})
+    say('burn',o.x,{by:e.by,to:o.i,energy:took,chips,from:[...e.from],last:true},e.dir);say('through',o.x,{what:'body',by:e.by,to:o.i,took,left:e.energy,dir:[...e.dir],guard:g,strength:min(1,took/6e6)})
   }
   // The town opens where it passes. Every block of the road goes into the air and none is lost.
   function town(e,was){
