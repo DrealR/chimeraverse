@@ -2,7 +2,7 @@
 // start and finish between two film frames, so remember its world point here.
 import {flash} from './flash-check/laws.mjs'
 import {wrist_phase} from './arc-rule/laws.mjs'
-import {chain} from '../../games/harbor/rush-motion.mjs'
+import {chain} from '../harbor/rush-motion.mjs'
 const {hypot,min,max,abs,sqrt}=Math
 const prints=new WeakMap(),starts=new WeakMap()
 const valid=p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)
@@ -325,10 +325,11 @@ function remember(f,r,kind,now){
    }
  }
 }
-export function finishBlade(f,r,kind,now,opponent){
+export function finishBlade(f,r,kind,now,opponent,reach){
  if(f.out||!r?.beams?.length){history.delete(f);return}
  const h=history.get(f),dt=h?now-h.time:0
- if(h&&dt>=0&&dt<.18){
+ const counted=Number.isFinite(reach)&&reach>=-.05&&reach<=.05
+ if(!counted&&h&&dt>=0&&dt<.18){
    const swing=f.act?.kind==='strike'
    const alpha=1-Math.exp(-(swing?38:22)*dt),omega=swing?21:13,rate=swing?14:9
    if(kind===1&&h.dir)restoreStaff(r,h,dt,alpha,omega,rate)
@@ -343,6 +344,7 @@ export function finishBlade(f,r,kind,now,opponent){
       place(b,point(a.hand),turn(old.dir,unit(line),omega*dt,alpha),grip,len(line))
    }
  }
- strike(f,r,kind,now,opponent)
+ const age=now-prints.get(f)?.time
+ if(!counted||(age>=0&&age<=.052))strike(f,r,kind,now,opponent)
  remember(f,r,kind,now)
 }

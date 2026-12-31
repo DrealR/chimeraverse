@@ -81,10 +81,10 @@ export function* growPass(gl,{step=1,mirror=false,count=false,busy=()=>false}={}
       gl.bindFramebuffer(gl.FRAMEBUFFER,small.sets[0].f);use(P.march,{...U,...look,airRes:[w/Q.down,h/Q.down]},{airShade:map});quad()
       gl.bindFramebuffer(gl.FRAMEBUFFER,small.sets[1].f);use(P.soft,{...U,airRes:[small.w,small.h]},{airKnotA:small.sets[0].t[0],airKnotB:small.sets[0].t[1]});quad()
       return {U,look}},
-    draw({world,cam:c,near,color,depth,w,h,into,city=null,field=false,glass=1}){
+    draw({tide=null,ridge=null,world,cam:c,near,color,depth,w,h,into,city=null,field=false,glass=1}){
       const {U,look}=pass.shafts({world,cam:c,w,h});gl.bindFramebuffer(gl.FRAMEBUFFER,into);gl.viewport(0,0,w,h)
       if(city){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,city);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}
-      use(P.line,{...U,...look,airRes:[w,h],airNear:near,airShow:field?1:0,airGlass:glass,airWetN:wet.n,airWet:wet.at,airCityPx:city?[1/w,1/h]:[0,0]},{...pass.textures,airPicture:color,airDeep:depth,airCity:city??color});quad()}
+      use(P.line,{...U,...look,airRes:[w,h],airNear:near,airShow:field?1:0,airGlass:glass,uEstuary:tide?1:0,airWetN:wet.n,airWet:wet.at,airCityPx:city?[1/w,1/h]:[0,0]},{...pass.textures,airPicture:color,airDeep:depth,airCity:city??color,uTideMap:tide??color,uRidge:ridge??color});quad()}
   }
   return pass
 }

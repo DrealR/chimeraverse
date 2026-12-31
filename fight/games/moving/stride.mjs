@@ -1,7 +1,9 @@
 // The Games Keeper. Motion for the picture. Never write to the simulation.
 // Use metres between samples for stride, not elapsed match time times speed.
 // An outfit is bound to the body, so other cameras share the same pose.
+import {landingIn} from '../harbor/runner.mjs'
 import {walking} from './gait-check/laws.mjs'
+import {course,eager} from '../../own-bodies/first.mjs'
 const {max,min,abs,atan2,sin,cos,hypot,PI,floor,exp}=Math
 const tau=PI*2,cap=(x,k=1)=>min(k,max(-k,x)),follow=(a,b,k)=>a+(b-a)*k
 const arc=v=>atan2(sin(v),cos(v))
@@ -17,9 +19,10 @@ export function surface(grid,at,f){
 }
 export function motion(f,x,t,grid,m,kind=0){
  let b=rigs.get(f)
+ const e=eager(f),ex=e.v[0],ey=e.v[1],ez=e.v[2] // the body answers to what it is about to do
  const vx=f.v[0],vy=f.v[1],vz=f.v[2],run=hypot(vx,vz),car=m?.car??0,wing=m?.wing??0
- const shift=car+wing,travel=shift>.25&&run>.42,dx=travel?vx:f.face[0],dz=travel?vz:f.face[2]
- const goal=hypot(dx,dz)>.002?atan2(dx,dz):b?.yaw??0
+ const shift=car+wing,travel=shift>.25&&run>.42,dx=travel?ex:e.face[0],dz=travel?ez:e.face[2]
+ const goal=hypot(dx,dz)>.002?atan2(dx,dz)+(travel?0:course(f,t,atan2(dx,dz))):b?.yaw??0 // who flies fast points along the path, only the head stays with the foe
  const sp=surface(grid,x,f),up=sp==null?Infinity:x[1]-sp
  const supported=up<3.16&&up>=0&&abs(vy)<7&&!m?.hover
  const thwarted=!!(f.out||f.heldBy?.length||f.down>.05||f.within>=0)
@@ -27,21 +30,21 @@ export function motion(f,x,t,grid,m,kind=0){
  const fresh=!b||t<b.t||t-b.t>.28||hypot(x[0]-b.x,x[1]-b.y,x[2]-b.z)>max(28,1.8*max(run,abs(vy))*(t-b.t)+7)
  if(fresh){
    b={t,x:x[0],y:x[1],z:x[2],yaw:goal,footYaw:goal,bank:0,lean:0,brace:0,
-    pitch:0,roll:0,vx,vz,vy,dist:0,gait:0,pulse:0,load:0,flight:supported?0:1,
+    pitch:0,roll:0,vx,vz,vy,fall:vy,dist:0,gait:0,pulse:0,load:0,flight:supported?0:1,
     foot:walkingNow,hit:0,ang:0,walk:false,
     reach:0,pressed:0,lastAct:null,drift:0,axis:0,drag:0}
    rigs.set(f,b)
  }else if(b.t===t)return b
  const dt=max(0,min(.15,t-b.t)),slow=1-exp(-dt*9),quick=1-exp(-dt*23)
  const distance=hypot(x[0]-b.x,x[2]-b.z)
- const landed=supported&&b.flight>.45&&b.vy< -3
+ const landed=supported&&b.flight>.45&&b.fall< -3
  const last=b.yaw,advance=dt*(wing>0?6.5:car>.35?4.8:f.act?.live?21:12)
  b.yaw=followTurn(last,goal,1-exp(-dt*(f.act?.live?38:15)),advance)
  b.footYaw=followTurn(b.footYaw,b.yaw,slow,dt*9)
  b.ang=follow(b.ang,cap((b.yaw-last)/(dt||1),6),slow)
  b.flight=follow(b.flight,supported?0:1,quick)
- b.load=landed?min(1,-b.vy*.035):b.load*exp(-dt*10)
- b.vx=follow(b.vx,vx,quick);b.vz=follow(b.vz,vz,quick);b.vy=follow(b.vy,vy,quick)
+ b.load=landed?min(1,-b.fall*.035):b.load*exp(-dt*10)
+ b.vx=follow(b.vx,ex,quick);b.vz=follow(b.vz,ez,quick);b.fall=follow(b.fall,vy,quick);b.vy=e===f?b.fall:follow(b.vy,ey,quick)
  b.brace=follow(b.brace,f.guard>=0?1:0,quick)
  const speed=hypot(b.vx,b.vz),cut=cap((b.vx*cos(b.yaw)-b.vz*sin(b.yaw))/max(6,speed))
  const along=(b.vx*sin(b.yaw)+b.vz*cos(b.yaw))/max(8,speed)
@@ -76,7 +79,7 @@ export function motion(f,x,t,grid,m,kind=0){
  const breath=sin(3.4*t+f.i*2.29)
  // Drag lags behind the instantaneous direction of flight. Critically
  // damped return after a dive, sidestep or sharp change of direction.
- const target=cap((vx-b.vx)*cos(b.yaw)-(vz-b.vz)*sin(b.yaw),11)/11
+ const target=cap((ex-b.vx)*cos(b.yaw)-(ez-b.vz)*sin(b.yaw),11)/11
  const spring=16,delta=b.drift-target,c=b.axis+spring*delta,u=exp(-dt*spring)
  b.drift=target+(delta+dt*c)*u;b.axis=(b.axis-dt*spring*c)*u
  b.lean+=.25*b.drift
@@ -84,6 +87,7 @@ export function motion(f,x,t,grid,m,kind=0){
  b.roll=follow(b.roll,-(b.bank+.33*b.drift)*(.63*wing+.055*car+.19*(1-shift)),quick)
  b.pulse=breath
  b.hit=follow(b.hit,thwarted?1:0,thwarted?quick:slow)
+ b.landing=!m&&!thwarted&&vy< -12?landingIn(grid,x,f.v):Infinity
  b.t=t;b.x=x[0];b.y=x[1];b.z=x[2];b.dt=dt;b.floor=sp;b.reset=fresh
  return b
 }

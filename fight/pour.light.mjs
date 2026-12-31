@@ -5,6 +5,7 @@
 // Where two beams meet, thin blades turn and cut both lights into slices.
 import {LOAD,styleOf} from './pour.law.mjs'
 import {drawSparks} from './ray.light.mjs'
+import {ofPour,tailOf} from './one-width/one-width.mjs'
 const {min,max,sin,cos,hypot,sqrt,exp,PI,floor,round,abs,pow}=Math,TAU=2*PI
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],len=a=>hypot(a[0],a[1],a[2]),unit=a=>{const l=len(a);return l>1e-9?a.map(v=>v/l):[0,0,1]},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const clip=(v,a=0,b=1)=>max(a,min(b,v)),lit=(c,k)=>[c[0]*k,c[1]*k,c[2]*k],mix=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t),ease=t=>t*t*(3-2*t),frac=v=>v-floor(v),odd=n=>frac(sin(n*127.1+3.7)*43758.5453)
@@ -45,14 +46,14 @@ function coil(pen,{P,side,width,from,to,turn,t,eye,light}){
 // ---- pouring. from the palms along dir for `far` metres. flow: 1 while loaded light goes through it, thin after that. over: s since it stopped.
 export function drawPour(pen,{from,dir,far,flow,style,hue,eye,time=0,age=1,calm=false,over=0,stop=false}){
   const gone=clip(over/.22);if(gone>=1||!(far>.5))return
-  const t=calm?0:time,d=unit(dir),side=frame(d),wide=(.16+1.3*flow)*style.wide*(1-.7*gone),k=1-gone,long=min(far,420),start=long*gone*.9,P=s=>add(from,d,s)
+  const t=calm?0:time,d=unit(dir),side=frame(d),k=1-gone,long=min(far,420),slim=style.wide+(style.wide<.5?.10:0),wide=ofPour(flow,slim,long),start=tailOf(long*gone*.9,long,wide),P=s=>add(from,d,s)
   if(pen.light){ // round, and it lights the world (ray.light.mjs)
-    const full=flow>.62,w=(.75+1.15*pow(flow,1.15))*(style.wide+(style.wide<.5?.10:0))*(1-.75*gone),z=P(long),tip=len(sub(z,eye)),seen=.3+.7*clip((tip-5)/30)
-    pen.light({kind:full?'full':'held',from,dir:d,a:start,b:long,w,hue,k,open:min(1,(style.from==='hands'?.62:.12)/w),head:!stop&&!over&&long<419})
-    drawSparks(pen,{from,dir:d,a:start+1,b:long,w,hue,eye,time:t,n:calm?6:full?26:15,k})
+    const full=flow>.62,w=(.75+1.15*pow(flow,1.15))*slim,z=P(long),tip=len(sub(z,eye)),seen=.3+.7*clip((tip-5)/30)
+    pen.light({kind:full?'full':'held',from,dir:d,a:start,b:long,w,r:wide,hue,k,open:min(1,(style.from==='hands'?.62:.12)/w),head:!stop&&!over&&long<419})
+    drawSparks(pen,{from,dir:d,a:start+1,b:long,w:wide,hue,eye,time:t,n:calm?6:full?26:15,k})
     pen.glow(from,from,(.55+1.15*flow)*(style.from==='hands'?1.7:.8),0,...lit(hue,.7*k));pen.lamp(from,(26+36*flow)*k,hue);pen.lamp(z,(50+80*flow)*k*seen,hue);return
   }
-  const width=s=>min(wide,.16+(wide)*(1-exp(-s/2.6))),rough=s=>calm?1:1+.11*sin(s*.55-t*52)+.07*sin(s*1.7-t*118+1),stops=[0,.5,1.2,2.4,4,6,8.5,11.5,15,19,24,30,38,50,70,110,200,420].filter(s=>s<long-.4);stops.push(long)
+  const width=s=>min(wide,.16+s),rough=s=>calm?1:1+.11*sin(s*.55-t*52)+.07*sin(s*1.7-t*118+1),stops=[0,.5,1.2,2.4,4,6,8.5,11.5,15,19,24,30,38,50,70,110,200,420].filter(s=>s<long-.4);stops.push(long)
   const near=min(...[0,.25,.5,1].map(u=>len(sub(P(long*u),eye)))),tip=len(sub(P(long),eye)),seen=.3+.7*clip((tip-5)/30),bar=(a,b,u,v,c,k)=>pen.glow(P(a),P(b),max(u,v),u<v-1e-6?8-(1-max(.02,u/v))/2:u>v+1e-6?min(8.49,8+(1-max(.02,v/u))/2):8,...c,k)
   for(let i=1;i<stops.length;i++){const a=max(start,stops[i-1]),b=stops[i];if(b<=a)continue
     bar(a,b,width(a)*1.12*rough(a),width(b)*1.12*rough(b),lit(hue,.7*k),.42) // the skin: rough, and it runs forward

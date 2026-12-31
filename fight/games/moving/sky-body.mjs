@@ -1,7 +1,8 @@
+import {manner} from '../harbor/carriage.mjs'
 // The Games Keeper. Dynamic weight for the articulated Breakwater rigs.
 // Inputs come from the last physical step. Output lives only in pose space.
 import {tuck_free} from './flight-check/laws.mjs'
-import {chain,tide,clamp} from '../../games/harbor/rush-motion.mjs'
+import {chain,tide,clamp} from '../harbor/rush-motion.mjs'
 const {min,max,sin,cos,exp,hypot,atan2,abs}=Math
 const roll=x=>atan2(sin(x),cos(x))
 const blend=(v,w,k)=>v+(w-v)*k
@@ -15,6 +16,7 @@ const gear=[
 // different leading knee when the fighter changes its outside shoulder.
 export function approach(a,f,b,calm=false){
  const [rate,reach,stretch,attitude]=gear[a.kind]
+ const pose=manner(f,b,calm),k=pose?.strength??0
  const t=b.t,dt=b.dt,fx=sin(b.yaw),fz=cos(b.yaw)
  const speed=hypot(b.vx,b.vz),run=max(9,speed),along=(b.vx*fx+b.vz*fz)/run,across=(b.vx*fz-b.vz*fx)/run
  const stop=!!(f.down>.05||f.heldBy?.length||f.within>=0||f.out)
@@ -35,9 +37,9 @@ export function approach(a,f,b,calm=false){
  const drive=free*dash*(1-.5*m.brake)
  // Robots lead with the torso when diving, square up to fight and tuck
  // for a side slip. Do not make a fallen pilot steer back into a dive.
- const bankAngle=drive*(attitude+drop*.42)
+ const bankAngle=drive*((pose?blend(attitude,pose.lean,k):attitude)+drop*.42)
  m.pitch=blend(m.pitch,bankAngle*along-.27*m.brake*able,quick)
- m.roll=blend(m.roll,-bankAngle*across-.21*b.bank*free,quick)
+ m.roll=blend(m.roll,-bankAngle*across*(pose?blend(1,pose.bank,k):1)-.21*b.bank*free+(pose?.roll??0)*k*free,quick)
  m.thrust=blend(m.thrust,drive,slow)
  m.bank=blend(m.bank,b.bank*free,slow)
  m.skid=blend(m.skid,across*drive,slow)
@@ -45,11 +47,13 @@ export function approach(a,f,b,calm=false){
  const defaultSide=(a.pilot&1)?-1:1
  const outside=clamp(b.bank*1.48+defaultSide*.34,-1,1)
  const line=m.draw>.21?a.side:abs(outside)>.54?outside:defaultSide*.79
- m.lead=blend(m.lead,line,slow)
+ m.lead=blend(m.lead,a.fore?abs(line):pose?blend(line,pose.side,k):line,slow) // fore: one hand holds what they fight with, and that hand goes ahead
  m.lean=blend(m.lean,along,slow)
- m.fold=blend(m.fold,clamp(.78*m.brake+.35*wind+.24*b.hit+.43*max(0,-drop)),quick)
+ const fold=clamp(.78*m.brake+.35*wind+.24*b.hit+.43*max(0,-drop))
+ m.fold=blend(m.fold,pose?blend(fold,pose.fold,k):fold,quick)
  m.wave=sin(t*(3.07+.095*a.kind)+a.pilot*.89)
- m.armed=free*reach
+ if(pose)m.wave=blend(m.wave,pose.wave,k)
+ m.armed=free*(pose?blend(reach,pose.reach,k):reach)
  m.stretch=stretch
  m.free=free
  m.inAir=able

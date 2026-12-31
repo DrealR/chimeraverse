@@ -1,10 +1,12 @@
 import {emblems} from '../books/emblems.mjs'
+import {troupe} from '../books/troupe.mjs'
 // Fitted Breakwater armor on the game's original articulated mount points.
 // The three pictures reuse a single set of transforms. No combat inputs,
 // targeting, timekeeping or damage are decided here.
 import {selectCast,castClose} from './enamel.mjs'
 import {drawPilot,suits} from './rush-body.mjs'
-import {marks,shed,armorVisible} from '../wreck/look.mjs'
+import {marks,shed,armorVisible,visibleMetal} from '../wreck/look.mjs'
+import {wear,drawWare} from '../books/own-things.mjs'
 import {extension} from '../blades/ignition.mjs'
 import {forms} from './rush-dies.mjs'
 import {aim} from './rush-frames.mjs'
@@ -12,13 +14,14 @@ const {max,min,hypot}=Math
 const dye=c=>[(c>>>16&255)/255,(c>>>8&255)/255,(c&255)/255]
 const pigments=new Map()
 const paint=c=>{let v=pigments.get(c);if(!v){v=dye(c);pigments.set(c,v)}return v}
-const finishes={enamel:0,fast:0,flex:1,chrome:2,beacon:3,filament:4}
+const finishes={enamel:0,fast:0,flex:1,skin:1.2,chrome:2,beacon:3,filament:4}
 const COUNT=16
 function bin(){
   return {data:new Float32Array(32*COUNT),n:0}
 }
 // The 16 floats per instance hold the three scaled joint axes, origin,
 // pigment and surface. Large arrays remain local to the rendering context.
+import {printSuit} from '../first-light/iron.mjs'
 export function stamps(){
  const bins=new Map()
  function stamp(key,finish,color,g,w,h,d,x=0,y=0,z=0){
@@ -48,11 +51,12 @@ export function stamps(){
 }
 export function dress(h,a,time,lod=1,dense=false){
  const r=a.rig
- if(!dense)drawPilot(h,a,time,{lod,mid:true})
+ if(!dense)drawPilot(h,a,time,{lod,mid:true,empty:!!a.bare})
  if(!a.alive)return
- if(a.legend)emblems(h,a,time,lod)
+ if(a.legend){emblems(h,a,time,lod);return} // they hold their own things, never a hilt
+ if(a.ware){wear(h,a);return} // everybody but one holds a thing of their own
  const p=a.suit??suits[a.kind]
- for(const b of r.beams){
+ for(const b of a.lone?r.beams.slice(0,1):r.beams){
    if(!b.lit)continue
    const axis=aim(b.base,b.tip,r.angle),w=(b.live?.044:.036)*r.scale
    if(!(axis.d>.001))continue
@@ -88,10 +92,14 @@ const vertex=prefix+[
  '  pos=q+off;',
  '  vec3 l=max(vec3(.0000001),vec3(dot(x.xyz,x.xyz),dot(y.xyz,y.xyz),dot(z.xyz,z.xyz)));',
  '  N=normalize(T*(normal/l));',
- '  hue=ink.rgb*ink.rgb*bevel;coat=ink.w;',
+ // Skin turns red where it is thin or in shade; cloth and metal only turn dark.
+ '  hue=ink.rgb*ink.rgb*(abs(ink.w-1.2)<.05?pow(vec3(max(bevel,.001)),vec3(.62,1.3,1.42)):vec3(bevel));coat=ink.w;',
  '  gl_Position=vp*vec4(pos,1.);gl_Position.xy+=gl_Position.w*jit;',
  '}'
 ].join('\n')
+// The same shader for a figure sewn into one mesh: each corner knows its piece and looks its frame up.
+const sewn=vertex.replace(/ *layout\(location=[2-6]\)[^;]*;\n?/g,'').replace('uniform mat4 vp;','layout(location=2) in uint piece;layout(location=3) in float bevel;layout(std140) uniform Seats{vec4 seat[512];};\nuniform mat4 vp;')
+ .replace('void main(){','void main(){\n  int k=int(piece)*4;vec4 x=seat[k],y=seat[k+1],z=seat[k+2],ink=seat[k+3];')
 const fragment=prefix+[
  'in vec3 pos;in vec3 N;in vec3 hue;flat in float coat;',
  'uniform vec3 sun;uniform float mirror;',
@@ -148,7 +156,9 @@ function forge(gl){
     const row={vao,dynamic,n:indices.length,cap:0}
     geometries.set(key,row);return row
  }
- return {p,u,die,stamp:stamps(),last:null,draws:0}
+ let visitors=null
+ try{if(gl.uniformBlockBinding)visitors=troupe(gl,{vertex:sewn,fragment,make:makeShader,forms,stamps,dress})}catch(err){console.warn('The visitors are drawn piece by piece.',err)}
+ return {p,u,die,visitors,stamp:stamps(),last:null,draws:0}
 }
 const cache=new WeakMap()
 export function shop(gl){
@@ -161,13 +171,18 @@ export function shop(gl){
 }
 export function paintArmor(gl,list,VP,off,E,mirror,jit){
  const state=cache.get(gl)
- if(!state||!list.some(q=>q.rush))return
+ if(!state||!list.some(q=>q.rush||q.ware))return
  const {p,u,stamp:h}=state
  // Reuse the exact poses across the cameras, including a water reflection.
  if(state.last!==list){
-    h.reset()
+    h.reset();state.visitors?.reset()
     selectCast(gl,list)
-    for(const body of list)if(body.rush){const before=body.shed&&marks(h.bins);dress(h,body.rush,body.time,body.lod,body.dense);if(body.shed)shed(h.bins,before,body.shed)}
+    for(const body of list)if(body.rush){
+      const one=state.visitors&&body.rush.legend,before=(body.shed||one)&&marks(h.bins)
+      if(body.shed&&printSuit(h.bins,body.shed,body.distance>75||body.shed.t>7||body.shed.phone&&body.distance>32)){if(one)state.visitors.take(h.bins,before,body);continue}
+      dress(h,body.rush,body.time,body.lod,body.dense);if(body.shed)shed(h.bins,before,body.shed);if(one)state.visitors.take(h.bins,before,body)}
+    for(const body of list)if(body.ware)drawWare(h,body.ware)
+    state.visitors?.send()
     for(const [key,b] of h.bins){
        if(!b.n)continue
        const g=state.die(key)
@@ -180,7 +195,7 @@ export function paintArmor(gl,list,VP,off,E,mirror,jit){
     }
     gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);state.last=list
  }
- if(!list.some(q=>armorVisible(q,VP,off,mirror)))return
+ if(!list.some(q=>armorVisible(q,VP,off,mirror)||q.ware&&visibleMetal(q.x,VP,off,mirror)))return
  gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND)
  gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);castClose(gl,list,VP,off,E,mirror,jit);gl.useProgram(p)
  gl.uniformMatrix4fv(u.vp,false,VP);gl.uniform3fv(u.off,off);gl.uniform3fv(u.sun,E.uSun)
@@ -189,5 +204,6 @@ export function paintArmor(gl,list,VP,off,E,mirror,jit){
    const {vao,n}=state.die(key)
    gl.bindVertexArray(vao);gl.drawElementsInstanced(gl.TRIANGLES,n,gl.UNSIGNED_SHORT,0,b.n);state.draws++
  }
+ state.draws+=state.visitors?.draw(VP,off,E,mirror,jit)??0
  gl.bindVertexArray(null)
 }

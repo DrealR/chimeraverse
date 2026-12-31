@@ -1,0 +1,10 @@
+#[total]
+pub fn foot(surface: u8, under: u8) -> u8
+    ensures empty { surface ≡ 0 → result ≡ 0 }
+    ensures gap { under ≡ 0 → result ≡ 0 }
+    ensures load { 0 < surface → 0 < under → result ≡ 1 }
+{
+    if surface == 0 { 0 } else {
+        if under == 0 { 0 } else { 1 }
+    }
+}

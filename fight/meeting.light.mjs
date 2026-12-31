@@ -6,7 +6,9 @@
 // one white instant, a shell that runs outward over ground and water, and a cloud that stays and is lit from inside.
 //
 // It only draws. All it knows is one entry of the arena's look(). With `fight` in it it shows strength, step and the time left; without, it reads what was always there.
+import {storedDisc} from './clash/held.mjs'
 import {flower} from './sheet.mjs'
+import {WAY,seesOf,whiteOf} from './clash/cloud-way.mjs'
 const {min,max,abs,hypot,cbrt,sqrt,exp,sin,cos,PI,floor,ceil,pow}=Math,TAU=2*PI
 const clip=(v,a=0,b=1)=>max(a,min(b,v)),ease=v=>{const t=clip(v);return t*t*(3-2*t)},frac=v=>v-floor(v),odd=n=>frac(sin(n*12.9898+4.137)*43758.5453)
 const add=(a,b,k=1)=>a.map((v,i)=>v+b[i]*k),sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>hypot(...a),unit=a=>{const l=len(a);return l>1e-9?a.map(v=>v/l):[1,0,0]},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k)
@@ -23,9 +25,9 @@ const joules=q=>num(q.fight?.energy,-2e7*Math.log(max(1e-9,1-clip(q.heat??0,0,.9
 // Everything the picture needs of one meeting, and nothing of it but numbers. null: nobody presses against anybody.
 export function meetOf(q,{tint,calm=false,time=0,body=()=>null}){
   if(q.gone)return null
-  const f=flower(q,{after:0,body});if(!f)return null
+  const f=flower(q,{after:0,body})??storedDisc(q,body);if(!f)return null
   const g=q.fight??null,E=joules(q),step=g?.step??(q.warning>.62?3:q.warning>.28?2:1),part=clip(num(g?.part,.5)),power=g?.power?.every(Number.isFinite)?g.power.map(v=>clip(v)):[clip((1+f.lean)/2),clip((1-f.lean)/2)]
-  const near=min(...q.lines.map(l=>len(sub(body(l.id)??l.points[0],q.at)))),feed=max(.3,...q.lines.map(l=>.16+.62*clip(l.power/1.4e7,.15,1.2)))
+  const near=f.near??min(...q.lines.map(l=>len(sub(body(l.id)??l.points[0],q.at)))),feed=max(.3,...q.lines.map(l=>.16+.62*clip(l.power/1.4e7,.15,1.2)))
   // It opens a little too far and comes back, as a thing that was hit does.
   const born=clip((q.age??9)/.36),pops=born>=1?1:1+2.70158*pow(born-1,3)+1.70158*pow(born-1,2)
   const u=g&&step===3&&g.to!==null&&g.to!==undefined&&g.to<DRAWN?1-max(0,g.to)/DRAWN:0,in_=ease(u) // the last quarter of a second
@@ -36,9 +38,10 @@ export function meetOf(q,{tint,calm=false,time=0,body=()=>null}){
     shake:calm?0:.35+.30*(step-1)+.25*part,run:calm?0:time,energy:E}
 }
 // How a blast looks `t` seconds after it. White: the one instant. shell: how far the front is, m. cloud: how large, m. glow: how much light is left inside.
-export function blastOf({energy=2e7,reach=0},t,calm=false){
+export function blastOf({energy=2e7,reach=0,transfer=false},t,calm=false){
+  const rise=transfer?ease(t/.12):1
   const far=clip(reach||12*cbrt(energy/4e6),14,90),grow=1-exp(-t/.42)
-  return {white:calm?0:t<WHITE?1:exp(-(t-WHITE)/.05),shell:far*1.25*(1-exp(-t/.55))+1,edge:pow(clip(1-t/1.5),1.5),cloud:clip(far*.38,4,20)*(.25+.75*grow)*(1+.07*t),rise:.5*t+.22*t*t*exp(-t*.35),thick:ease(t/.10)*pow(clip(1-t/LASTS),1.3),glow:(calm?.6:1)*(3.4*exp(-t/.35)+2.0*exp(-t/1.6))}
+  return {white:calm?0:rise*(t<WHITE?1:exp(-(t-WHITE)/.05)),shell:far*1.25*(1-exp(-t/.55))+1,edge:rise*pow(clip(1-t/1.5),1.5),cloud:clip(far*.38,4,20)*(.25+.75*grow)*(1+.07*t),rise:.5*t+.22*t*t*exp(-t*.35),thick:ease(t/.10)*pow(clip(1-t/LASTS),1.3),glow:rise*(calm?.6:1)*(3.4*exp(-t/.35)+2.0*exp(-t/1.6))}
 }
 // The light torn out along the disc: threads that leave its edge, curve away toward the weaker side, turn, and fall as sparks.
 export function drawTorn(pen,m,{eye,time=0,calm=false}){
@@ -85,7 +88,7 @@ vec4 film(float t,float l){if(t<.06)return vec4(0.);vec3 p=o+d*t;float r=length(
  float A=1.-smoothstep(e*.90,e,x),lip=exp(-(x-e*.90)*(x-e*.90)*700.)*(.7+.6*q),fil=.18+smoothstep(.40,.74,n)*.45+smoothstep(.46,.78,q)*.85;vec3 N=normalize(vec3(-2.*bow*p.xy,1.));float edge=min(4.,1./max(.05,abs(dot(N,normalize(d)))));
  vec3 hue=dot(N,d)>0.?uC:uD;float w=uS.z/uS.x,hot=exp(-x*x/(w*w*2.2)),I=((.10+.95*fil)*A*(.42+.58*w/(w+x*x))+lip*1.1)*sqrt(edge);
  float white=clamp(hot*1.3+.5*fil*exp(-x*2.6),0.,1.);vec3 c=mix(hue,vec3(max(hue.r,max(hue.g,hue.b)))*1.15,white)*(I+hot*1.6)*clamp((l-t)/.25,0.,1.);return vec4(c,clamp(.8*hot+.48*I,0.,.9));}
-void main(){float l=away();o=uO;d=uF+uR*vN.x+uU*vN.y;bow=uS.y/uS.x;float dl=length(d);
+void main(){float l=away();o=uO;d=uF+uR*vN.x+uU*vN.y;bow=clamp(uS.y/max(uS.x,.001),-.36,.36)/max(uS.x,.001);float dl=length(d);
  // where this line of sight goes through the disc, twice at most; it trembles, so once more from there
  float A=bow*dot(d.xy,d.xy),B=2.*bow*dot(o.xy,d.xy)-d.z,C=bow*dot(o.xy,o.xy)-o.z,ta=-1.,tb=-1.;
  for(int i=0;i<2;i++){float ca=C+(i==0?0.:skin((o+d*ta).xy)),cb=C+(i==0?0.:skin((o+d*tb).xy));if(abs(A)<1e-5){ta=-ca/(abs(B)<1e-6?1e-6:B);tb=-1.;}else{float ha=B*B-4.*A*ca,hb=B*B-4.*A*cb;ta=ha<0.?-1.:(-B-sqrt(ha))/(2.*A);tb=hb<0.?-1.:(-B+sqrt(hb))/(2.*A);}}
@@ -100,19 +103,19 @@ void main(){float l=away();o=uO;d=uF+uR*vN.x+uU*vN.y;bow=uS.y/uS.x;float dl=leng
    vec3 hue=mix(uC,uD,smoothstep(-w*2.5,w*2.5,p.z));ring+=(mix(hue,vec3(max(hue.r,max(hue.g,hue.b))),.55)*exp(-m*m/(w*w))*1.7+hue*exp(-m*m/(w*w*22.))*.22)*q*uG.y*(t<l?1.:0.);}}
  vec3 c=a.rgb+b.rgb*(1.-a.a)+fog*.9+ring;c*=uG.x;c/=1.+.24*max(c.r,max(c.g,c.b));oC=vec4(c*uE.x,clamp((a.a+b.a*(1.-a.a))*uG.x,0.,.9));}`
 // What is left: the white instant, the thin skin of the front, and the cloud with the light inside. uS: cloud, front, how thick, light inside. uG: white, how much front, time, how much of the white is on the whole glass.
-export const BLAST_FS=top_+EYE+`uniform vec3 uO,uQ,uC,uD,uAx;uniform vec4 uS,uG;uniform vec2 uE;uniform int uSteps;
-float puff(vec3 p){float z=p.z*8.,a=floor(z),f=z-a;f=f*f*(3.-2.*f);vec2 o=vec2(.371,.713);return mix(textureLod(uNoise,p.xy+o*a,0.).r,textureLod(uNoise,p.xy+o*(a+1.),0.).r,f);}
+export const BLAST_FS=top_+EYE+`uniform vec3 uO,uQ,uC,uD,uAx;uniform vec4 uS,uG;uniform vec2 uE;uniform int uSteps;uniform vec2 uWhite;
+${WAY}float puff(vec3 p){float z=p.z*8.,a=floor(z),f=z-a;f=f*f*(3.-2.*f);vec2 o=vec2(.371,.713);return mix(textureLod(uNoise,p.xy+o*a,0.).r,textureLod(uNoise,p.xy+o*(a+1.),0.).r,f);}
 float vein;
 float thick(vec3 p){vec3 q=p/uS.x;float r=length(q*vec3(1.,1.1,1.));if(r>1.45)return 0.;float a=puff(q*.16+vec3(.1,-uG.z*.006,.3)),b=puff(q*.37+vec3(.6,-uG.z*.014,.1)),c=uSteps>12?puff(q*.85+vec3(.2,-uG.z*.02,.7)):.5;vein=smoothstep(.60,.34,b*.6+c*.4);return smoothstep(0.,.36,.98-r+(a-.5)*.75+(b-.5)*1.05+(c-.5)*.6);}
 void main(){float l=away();vec3 d=uF+uR*vN.x+uU*vN.y;float dl=length(d);vec3 o=uQ,sum=vec3(0.);float aa=dot(d,d),keep=1.;
- float R=uS.x*1.45,bb=dot(o,d),h=bb*bb-aa*(dot(o,o)-R*R);if(h>0.&&uS.z>.004){float s=sqrt(h),t0=max(.05,(-bb-s)/aa),t1=min(l,(-bb+s)/aa);if(t1>t0){float dt=(t1-t0)/float(uSteps),j=grain();for(int i=0;i<uSteps;i++){float t=t0+(float(i)+j)*dt;vec3 p=o+d*t;float q=thick(p);if(q<.01)continue;q*=clamp((l-t)/1.2,0.,1.);
+ float R=uS.x*1.45,bb=dot(o,d),h=bb*bb-aa*(dot(o,o)-R*R);if(h>0.&&uS.z>.004){float s=sqrt(h),t0=max(.05,(-bb-s)/aa),t1=min(l,(-bb+s)/aa);if(t1>t0){aim(d);float dt=(t1-t0)/float(uSteps),j=grain();for(int i=0;i<uSteps;i++){float t=t0+(float(i)+j)*dt;float way=clearOf(t);if(way<.004)continue;vec3 p=o+d*t;float q=thick(p);if(q<.01)continue;q*=clamp((l-t)/1.2,0.,1.)*way;
    float r=length(p)/uS.x,k=1.-exp(-q*dt*dl/uS.x*7.*uS.z);vec3 hue=mix(uC,uD,smoothstep(-.7,.7,dot(p,uAx)/uS.x+(q-.5)*.5+(puff(p/uS.x*.22+.4)-.5)*2.2)),in_=mix(hue,vec3(max(hue.r,max(hue.g,hue.b))),.45*exp(-r*r*5.))*uS.w*(1.6*exp(-r*r*4.5)+.35*exp(-r*1.4));
    vec3 c=in_*(.30+1.5*vein)*(1.2-.5*q)+vec3(.13,.125,.135)*(.45+.55*clamp(p.y/uS.x+.4,0.,1.));sum+=c*k*keep;keep*=1.-k;if(keep<.03)break;}}}
  float a=(1.-keep)*min(1.,uS.z*1.3);sum*=min(1.,uS.z*1.3);
  vec3 w=mix(uC,uD,.5);w=mix(w,vec3(max(w.r,max(w.g,w.b))),.7);
  // the front: a skin of pressed air, seen best where you look along it
  if(uG.y>.01){float b2=dot(uO,d),c2=dot(uO,uO)-uS.y*uS.y,h2=b2*b2-aa*c2;if(h2>0.){float s=sqrt(h2);for(int i=0;i<2;i++){float t=(-b2+(i==0?-s:s))/aa;if(t<.1||t>l)continue;vec3 n=(uO+d*t)/uS.y;float e=1.-abs(dot(n,d))/dl,z=textureLod(uNoise,n.xz*.9+n.y*vec2(.4,.7),0.).r*.7+textureLod(uNoise,n.zy*2.3+n.x*.6,0.).g*.5;sum+=mix(w,vec3(1.),.4)*(pow(e,7.)*.42*smoothstep(.25,.85,z)+.007)*uG.y*smoothstep(.1,3.,t*dl);}}}
- if(uG.x>.002){float t=max(0.,-dot(uO,d)/aa),m=length(uO+d*t),q=uS.x*.75+.5;sum+=w*uG.x*(2.6*exp(-m*m/(q*q))+.8*exp(-m/(q*5.)))*clamp(1.+(l-t)/(q*4.),.3,1.)+w*uG.x*uG.w;}
+ if(uG.x>.002){float t=max(0.,-dot(uO,d)/aa),m=length(uO+d*t),q=uWhite.x;sum+=w*uG.x*(2.6*exp(-m*m/(q*q))+.8*exp(-m/uWhite.y))*clamp(1.+(l-t)/(q*4.),.3,1.)+w*uG.x*uG.w;}
  oC=vec4(sum*uE.x,a);}`
 export const sources=Object.freeze({world:[VS,WORLD_FS],air:[VS,AIR_FS],disc:[VS,DISC_FS],blast:[VS,BLAST_FS]})
 
@@ -132,7 +135,7 @@ import {crestBox,heatGlass} from './games/harbor/beam-window.mjs'
 export const glassWhite=(fieldView,calm)=>fieldView?0:calm?.04:.55
 export function makeMeeting({phone=false}={}){
   let meets=[],now=0;const left=[],mine=new WeakSet,stats={meets:0,blasts:0,dots:0}
-  function paint(bag,list,gone,calm){
+  function paint(bag,list,gone,calm,folk){
     const {gl,W,H}=bag,k=kit(gl),gain=1/clip(bag.gain??1,.35,3),put=p=>{const a=add(p,bag.off),y=gl.worldBend?.drop?.(a[0],a[2])??0;return y?[a[0],a[1]-y,a[2]]:a},steps=phone?8:calm?14:18;let u
     if(bag.fieldView){
       list=list.filter(m=>crestBox(put(m.at),m.R,bag,boxOf))
@@ -152,7 +155,7 @@ export function makeMeeting({phone=false}={}){
       const box=boxOf(at,m.R*1.55,bag);if(!box||!(u=k.use(k.disc)))continue;const z=m.axis,[x,y]=frame(z),to=v=>[dot(v,x),dot(v,y),dot(v,z)];common(u);look(u,to);gl.uniform3fv(u.uO,to(at.map(v=>-v)));gl.uniform3fv(u.uC,m.one);gl.uniform3fv(u.uD,m.two);gl.uniform4f(u.uS,m.R,m.lean*.85*m.R,min(m.feed,m.R*.5),m.shake);gl.uniform4f(u.uG,m.light,m.ring,m.in,m.run%1000);gl.uniform2f(u.uE,gain,0);gl.uniform1i(u.uSteps,steps)
       gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.enable(gl.SCISSOR_TEST);gl.scissor(...box);quad();gl.disable(gl.SCISSOR_TEST);stats.dots+=box[2]*box[3]}
     for(const g of gone){const S=g.S,at=put(g.at),mid=put(add(g.at,[0,S.rise,0])),box=S.white>.01?[0,0,W,H]:boxOf(at,max(S.cloud*1.5+S.rise,S.edge>.01?S.shell*1.02:0),bag);if(!box||!(u=k.use(k.blast)))continue
-      common(u);look(u);gl.uniform3fv(u.uO,at.map(v=>-v));gl.uniform3fv(u.uQ,mid.map(v=>-v));gl.uniform3fv(u.uC,g.one);gl.uniform3fv(u.uD,g.two);gl.uniform3fv(u.uAx,g.axis);gl.uniform4f(u.uS,S.cloud,S.shell,S.thick,S.glow);gl.uniform4f(u.uG,S.white,S.edge,calm?0:g.t,glassWhite(bag.fieldView,calm));gl.uniform2f(u.uE,gain,0);gl.uniform1i(u.uSteps,phone?9:calm?16:22)
+      common(u);look(u);gl.uniform3fv(u.uO,at.map(v=>-v));gl.uniform3fv(u.uQ,mid.map(v=>-v));gl.uniform3fv(u.uC,g.one);gl.uniform3fv(u.uD,g.two);gl.uniform3fv(u.uAx,g.axis);gl.uniform4f(u.uS,S.cloud,S.shell,S.thick,S.glow);gl.uniform4f(u.uG,S.white,S.edge,calm?0:g.t,glassWhite(bag.fieldView,calm));gl.uniform2f(u.uE,gain,0);gl.uniform1i(u.uSteps,phone?9:calm?16:22);gl.uniform4fv(u.uSee,seesOf(folk,put));gl.uniform2fv(u.uWhite,whiteOf(S.cloud,len(at),bag.fieldView))
       gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.enable(gl.SCISSOR_TEST);gl.scissor(...box);quad();gl.disable(gl.SCISSOR_TEST);stats.dots+=box[2]*box[3]}
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,bag.into);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE)
   }
@@ -163,16 +166,17 @@ export function makeMeeting({phone=false}={}){
       const {pen,tint,time=0,after=q.gone,body=()=>null,eye=null,calm=false}=o
       if(q.gone){const b=q.fight?.blast??null,how=q.over?.how;if(!b&&!['burst','reached'].includes(how))return false
         const at=b?.at??q.over?.at??q.at,key=at.map(v=>v.toFixed(1)).join();if(!at.every(Number.isFinite))return false
-        if(!left.some(g=>g.key===key)){const ids=[0,1].map(k=>(q.who??[]).find(w=>w.side===k)?.id),hues=ids.map(i=>tint(i??0)),x=ids.map(i=>i===undefined?null:body(i));left.push({key,at:[...at],axis:x[0]&&x[1]?unit(sub(x[1],x[0])):[1,0,0],one:hues[0],two:hues[1],energy:num(b?.energy,num(q.over?.energy,joules(q))),reach:num(b?.reach,0),born:time-max(0,num(b?.ago,after))});while(left.length>FEW)left.shift()}
+        if(!left.some(g=>g.key===key)){const ids=[0,1].map(k=>(q.who??[]).find(w=>w.side===k)?.id),hues=ids.map(i=>tint(i??0)),x=ids.map(i=>i===undefined?null:body(i));left.push({key,transfer:q.fight?.front?.phase==='drive',at:[...at],axis:x[0]&&x[1]?unit(sub(x[1],x[0])):[1,0,0],one:hues[0],two:hues[1],energy:num(b?.energy,num(q.over?.energy,joules(q))),reach:num(b?.reach,0),born:time-max(0,num(b?.ago,after))});while(left.length>FEW)left.shift()}
         mine.add(q);return true}
       const m=meetOf(q,{tint,calm,time,body});if(!m||![...m.at,...m.axis,m.R,m.light].every(Number.isFinite))return false
+      if(q.fight?.front){const k=q.fight.front.disc;m.R*=k;m.light*=k;m.dark*=k;m.shake*=k}
       meets.push(m);mine.add(q);if(pen){drawTorn(pen,m,{eye,time,calm});pen.lamp?.(m.at,(120+90*m.step)*m.light,mix(m.one,m.two,.5))}return true},
     // The stream of whoever is losing goes thin and dim, and both run dry in the last quarter of a second.
     pressed(q){if(q.gone||!q.lines)return q.lines??[];const g=q.fight,p=g?.power,u=g?.step===3&&typeof g.to==='number'&&g.to<DRAWN?1-max(0,g.to)/DRAWN:0;return q.lines.map(was=>{const l=straight(was,q.at),mine=p?.[l.side],foe=p?.[1-l.side],worse=Number.isFinite(mine)&&Number.isFinite(foe)?clip((foe-mine)*2.5):0;return worse||u?{...l,power:l.power*(1-.35*worse)*(1-.7*u)}:l})},
     clear(){meets=[];left.length=0},
-    show(view,{time=0,calm=false,air=1}={}){
+    show(view,{time=0,calm=false,air=1,folk=null}={}){
       const first=view.old??view,list=meets.slice(0,FEW);meets=[];now=time;for(let i=left.length-1;i>=0;i--)if(time-left[i].born>LASTS||time<left[i].born-.5)left.splice(i,1)
       const gone=left.map(g=>({...g,t:max(0,now-g.born),S:blastOf(g,max(0,now-g.born),calm)}));stats.meets=list.length;stats.blasts=gone.length
-      if((list.length||gone.length)&&air>.02){const had=first.beams;first.beams=bag=>{had?.(bag);paint(bag,list,gone,calm)}}
+      if((list.length||gone.length)&&air>.02){const had=first.beams;first.beams=bag=>{had?.(bag);paint(bag,list,gone,calm,folk)}}
     }}
 }

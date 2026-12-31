@@ -3,6 +3,9 @@
 //
 // Rule: every joule in the light at the end goes off. Half is a blow: some of it goes into bodies as speed, some into stone, and the rest into air. The other half is light.
 // Rule: nobody is out from one clash (`f.safe`: their armour stays above the line until they have landed).
+import {front} from './takeover.light.mjs'
+import {start,advance} from './takeover.mjs'
+import {helpers,carried,follow} from './takeover.law.mjs'
 import * as law from './struggle.law.mjs'
 const {hypot,min,max,exp,floor,ceil,sqrt,abs}=Math,clip=(v,a,b)=>max(a,min(b,v))
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],len=a=>hypot(a[0],a[1],a[2]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit=a=>{const l=len(a);return l>1e-9?[a[0]/l,a[1]/l,a[2]/l]:[0,1,0]}
@@ -16,9 +19,12 @@ export function makeFight(w){
   const {s,CELL,grid,free,mid,solid,tough,weight,room,velocity,chip,shock,say,BITE,wound}=w,{X,Y,Z}=grid,L=s.loose
   s.blasts=[];s.blown={shock:0,light:0,bodies:0,stone:0,air:0,loose:0} // J, and how many blocks: every clash of this fight together
   const on=q=>q.it.s.lean.filter(l=>l.on&&s.f[l.id].seam===q),stands=f=>f.x[1]<3||!!solid(add(f.x,[0,-2.6,0]))
-  const middle=(q,k)=>{const l=on(q).filter(l=>l.side===k);if(l.length)q.fight.ends[k]=[0,1,2].map(n=>l.reduce((m,l)=>m+s.f[l.id].x[n],0)/l.length);return q.fight.ends[k]}
+  const middle=(q,k)=>{const F=q.fight
+    if(F.pair){const f=s.f[F.pair[k]];if(f.seam===q)F.ends[k]=[...f.x];return F.ends[k]}
+    const l=on(q).filter(l=>l.side===k);if(l.length)q.fight.ends[k]=[0,1,2].map(n=>l.reduce((m,l)=>m+s.f[l.id].x[n],0)/l.length);return q.fight.ends[k]}
   function begin(q){
     const F=q.fight={...law.fresh(),ends:[[0,0,0],[0,0,0]],off:[0,0,0],tip:[0,0,0],idle:0,drawn:0};q.it.s.keeps=true
+    if(w.takeover===1||w.takeover===2||w.takeover===3){q.it.s.contest=F;F.pair=on(q).map(l=>l.id);F.helpers={};F.at=[...q.it.s.at];carried(F,s)}
     // Where they met is where the first light was. It goes to the middle in the first half second: who threw first has not won anything yet.
     F.off=sub(q.it.s.at,add(middle(q,0),sub(middle(q,1),middle(q,0)),.5))
   }
@@ -48,12 +54,28 @@ export function makeFight(w){
       // the energy already in flight once, with neither side credited.
       if(!held.length){F.lead=0;q.it.close('burst',null);return}
       const k=[0,1].filter(k=>!held.some(l=>l.side===k))
-      if(k.length===1){F.lead=k[0]?law.REACH:-law.REACH;q.it.close('reached',k[0]);return}
+      if(k.length===1){
+        if(F.pair){
+          const v=F.velocity??[0,0,0],to=follow(F.at,add(F.at,v,dt),carried(F,s,dt),dt)
+          q.it.hold(to,dt);z.v=sub(to,F.at).map(x=>x/dt)
+          return start(w,q,k[0],dt)
+        }
+        F.lead=k[0]?law.REACH:-law.REACH;q.it.close('reached',k[0]);return}
     }
-    const hands=on(q),news=law.struggle(F,hands.map(l=>{const f=s.f[l.id];return {id:l.id,side:l.side,push:f.push,lost:F.lost?.[l.id]??0,pour:f.pours===true,cue:l.cue,charge:f.charge}}),z.energy,dt,together.has(s))
+    const hands=on(q),input=hands.map(l=>{const f=s.f[l.id];return {id:l.id,side:l.side,push:f.push,lost:F.lost?.[l.id]??0,pour:f.pours===true,cue:l.cue,charge:f.charge}})
+    const news=law.struggle(F,F.pair?helpers(F,input,dt):input,z.energy,dt,together.has(s))
     // Where it stands: on the line between them, and a little to where they lean.
     const a=middle(q,0),b=middle(q,1),d=sub(b,a),n=unit(d);let lean=[0,0,0];for(const l of hands)if(l.tilt>0)lean=add(lean,l.to,4*l.tilt)
-    lean=add(lean,n,-dot(lean,n));const e=exp(-dt/.18),o=exp(-dt/.25);F.tip=F.tip.map((v,k)=>lean[k]+(v-lean[k])*e);F.off=F.off.map(v=>v*o);q.it.hold(add(add(add(a,d,.5+.5*F.lead),F.off),F.tip),dt)
+    lean=add(lean,n,-dot(lean,n));const e=exp(-dt/.18),o=exp(-dt/.25);F.tip=F.tip.map((v,k)=>lean[k]+(v-lean[k])*e);F.off=F.off.map(v=>v*o);const want=add(add(add(a,d,.5+.5*F.lead),F.off),F.tip)
+    if(F.pair){
+      const to=follow(F.at,want,carried(F,s,dt),dt)
+      q.it.hold(to,dt);z.v=F.velocity=sub(to,F.at).map(x=>x/dt);F.at=to
+      for(const l of z.lean){
+        const power=l.on?max(l.lit,l.spent/dt):l.lit
+        l.flux=(l.flux??0)+(power-(l.flux??0))*min(1,dt/.08)
+        if(l.flux<1)l.flux=0
+      }
+    }else q.it.hold(want,dt)
     for(const e of news){
       if(e.type==='press'){const f=s.f[e.id];say('clash-press',z.at,{by:e.id,hard:e.hard});crack(f,1.4e4*e.hard)}
       else{say('clash-step',z.at,{by:hands[0]?.id??-1,...(hands[1]?{to:hands[1].id}:null),step:e.step,energy:z.energy});shock(z.at,9e4*e.step,-1)
@@ -61,8 +83,12 @@ export function makeFight(w){
     }
     F.drawn=clip(z.energy/law.FULL*1.4,0,1);draws(q,dt)
     F.idle=hands.some(l=>s.f[l.id].charge>1e4&&(F.hands[l.id]?.grip??0)>.03)?0:F.idle+dt
-    if(z.led>.3)return // they are leading it away together
-    if(law.over(F,z.energy)||F.idle>IDLE&&z.energy>=2e5)q.it.close(law.lost(F)===null?'burst':'reached',law.lost(F))
+    if(z.led>.3||F.until>s.time)return // they are leading it away together
+    if(law.over(F,z.energy)||F.idle>IDLE&&z.energy>=2e5){
+      const lost=law.lost(F)
+      if(F.pair&&lost!==null)return start(w,q,lost,dt)
+      q.it.close(lost===null?'burst':'reached',lost)
+    }
   }
   // Loose stones near the light come in and go round it, faster the more is in it.
   function draws(q,dt){
@@ -97,9 +123,12 @@ export function makeFight(w){
   }
   // ---- the end
   function bang(q){
-    const e=q.it.s.over,F=q.fight,at=e.at,lose=law.lost(F),{shock:S,light}=law.parts(e.energy),reach=law.reachOf(S);let bodies=0,to=-1,by=-1
-    const torn=q.left?.filter(g=>s.time-g.at<.3&&!s.f[g.id].out).map(g=>g.id)??[],held=torn.length?q.it.s.lean.filter(l=>l.on&&s.f[l.id].seam===q||l.side===lose&&torn.includes(l.id)):on(q);for(const l of held)if(lose===null?by<0:l.side!==lose){by=l.id;break}
+    const e=q.it.s.over,F=q.fight,at=e.at,run=F.run,lose=run?.lost??law.lost(F)
+    const {shock,light}=law.parts(run?.energy??e.energy),S=shock-(run?.paid??0),reach=law.reachOf(S)
+    let bodies=0,to=run?.targets.find(t=>t.id>=0)?.id??-1,by=run?.by??-1
+    const torn=q.left?.filter(g=>s.time-g.at<.3&&!s.f[g.id].out).map(g=>g.id)??[],held=torn.length?q.it.s.lean.filter(l=>l.on&&s.f[l.id].seam===q||l.side===lose&&torn.includes(l.id)):on(q);if(!run)for(const l of held)if(lose===null?by<0:l.side!==lose){by=l.id;break}
     for(const f of s.f){if(f.out||f.within>=0)continue
+      if(run&&(run.sources.some(a=>a.id===f.i)||run.targets.some(t=>t.id===f.i)||q.it.s.lean.some(l=>l.id===f.i)))continue
       const l=held.find(l=>l.id===f.i),d=sub(f.x,at),far=len(d);if(!l&&far>2*reach)continue
       const J=l?law.bodyGets(S,l.side,lose,f.mass):law.othersGet(S,far,f.mass),hit=l&&(lose===null||l.side===lose),way=unit(add(unit(d),[0,1,0],hit?.32:.12)),v0=dot(f.v,way),dv=sqrt(v0*v0+2*J/f.mass)-v0
       f.p=add(f.p,way,f.mass*dv);f.v=velocity(f);bodies+=J
@@ -133,12 +162,13 @@ export function makeFight(w){
   }
   // How a machine pushes. It keeps its hands on and presses on the breath, some sooner and some later. It never offers to end it: that is a person's to choose.
   function leans(q,f,l,easy){
+    if(q.fight.run&&l.side===q.fight.run.lost&&!q.fight.saved)return l.cue>=.75&&!q.fight.hands[f.i]?.down?1.7:1
     const nerve=clip(f.moods.force-.55,0,1),h=q.fight.hands[f.i],ready=h?.ready??1
     return h&&!h.down&&ready>(easy?.98:.96-.35*nerve)&&(l?.cue??0)>(easy?.85:.72-.3*nerve)?1.7:easy?1.15:1.35
   }
   function look(q){
     const F=q.fight;if(!F)return null;const z=q.it.s,p=F.press
-    return {power:[...F.power],lead:F.lead,step:F.step,part:F.part,energy:F.blast?.energy??z.energy,full:law.FULL,to:F.blast||z.over?null:law.until(F,z.energy),jolt:F.jolt,press:p?{side:p.side,by:p.by,hard:p.hard,ago:p.ago}:null,drawn:F.drawn,blast:F.blast?{...F.blast,ago:q.gone}:null}
+    return {...(F.pair?{front:front(q)}:null),power:[...F.power],lead:F.lead,step:F.step,part:F.part,energy:F.blast?.energy??z.energy,full:law.FULL,to:F.blast||z.over?null:law.until(F,z.energy),jolt:F.jolt,press:p?{side:p.side,by:p.by,hard:p.hard,ago:p.ago}:null,drawn:F.drawn,blast:F.blast?{...F.blast,ago:q.gone}:null}
   }
-  return {begin,pays,more,back:gives,shade,step,bang,wave,leans,look,clear(){s.blasts=[]}}
+  return {advance:(q,dt)=>advance(w,q,dt),begin,pays,more,back:gives,shade,step,bang,wave,leans,look,clear(){s.blasts=[]}}
 }

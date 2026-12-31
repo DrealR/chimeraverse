@@ -1,0 +1,17 @@
+// A clear middle lane through a gatehouse. Span is twice the distance
+// from the centreline in bays. Level zero is at the mouth of the arch.
+#[total]
+pub fn arch(span: u8, level: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures pier { 2 < span → result ≡ 0 }
+    ensures bridge { 2 < level → result ≡ 0 }
+    ensures runway { span ≤ 2 → level < 2 → result ≡ 1 }
+    ensures throat { span < 2 → level ≡ 2 → result ≡ 1 }
+    ensures shoulder { span ≡ 2 → level ≡ 2 → result ≡ 0 }
+{
+    if span > 2 { 0 } else {
+        if level < 2 { 1 } else {
+            if level == 2 { if span < 2 { 1 } else { 0 } } else { 0 }
+        }
+    }
+}

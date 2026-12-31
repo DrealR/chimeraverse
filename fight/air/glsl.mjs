@@ -1,3 +1,4 @@
+import {tideFS} from '../games/harbor/shoreline.mjs'
 // The air again, in the shader's words. `../air.mjs` holds the laws and says where each comes from.
 // Every name starts with air, every picture is read through airGet or airTex, so the reads can be counted by the shader itself.
 //
@@ -12,8 +13,8 @@ int airReads=0;
 #define airGet(s,c) texelFetch(s,c,0)
 #define airTex(s,c) textureLod(s,c,0.)
 #endif
-uniform vec2 airAim;uniform vec3 airSun,airSunCol,airMean,airDome,airHalo,airAway,airGround,airTint;
-uniform float airT,airPix,airPock,airBend;uniform vec2 airMid;
+${tideFS.replaceAll("textureLod(","airTex(").replaceAll(",0.).r",").r").replaceAll(",0.).g",").g")}uniform vec2 airAim;uniform vec3 airSun,airSunCol,airMean,airDome,airHalo,airAway,airGround,airTint;
+uniform float airT,airPix,airPock,airBend,airClear;uniform vec2 airMid;
 uniform sampler2D airShade;uniform vec3 airShadeA,airShadeB;uniform vec2 airShadeLo; // the sun map
 uniform sampler2D airKnotA${Q.knots>4?',airKnotB':''};uniform vec2 airPx;               // the shafts, small and soft
 uniform int airClouds,airRings,airTubes;
@@ -49,7 +50,7 @@ float airLit(vec3 p){ivec2 c=ivec2(floor((vec2(dot(p,airShadeA),dot(p,airShadeB)
 #endif
 
 // haze and shafts
-float airOver(float y0,float y1,float D){float u=(y1-y0)/${f(C.HAZE_HIGH)};return ${f(C.HAZE)}*D*exp(-y0/${f(C.HAZE_HIGH)})*(abs(u)<.01?1.-u*.5+u*u/6.:(1.-exp(-u))/u);}
+float airOver(float y0,float y1,float D){float u=(y1-y0)/${f(C.HAZE_HIGH)};return ${f(C.HAZE)}*airClear*D*exp(-y0/${f(C.HAZE_HIGH)})*(abs(u)<.01?1.-u*.5+u*u/6.:(1.-exp(-u))/u);}
 float airKeeps(vec3 eye,vec3 d,float s){return exp(-airOver(max(0.,eye.y),max(0.,eye.y+d.y*s),s));}
 void airShafts(vec3 eye,vec3 d,float jitter){float L=0.,T=0.,was=1.;for(int i=0;i<${Q.march};i++){float u=(float(i)+jitter)/${f(Q.march)},v=float(i+1)/${f(Q.march)},e=${f(C.REACH)}*v*v,now=airKeeps(eye,d,e),w=was-now;was=now;T+=w;L+=AIR_LIT(eye+d*(${f(C.REACH)}*u*u))*w;if((i+1)%${Q.march/Q.knots}==0)airKnow[i/${Q.march/Q.knots}]=T>0.?L/T:1.;}}
 float airShare(float t){float u=sqrt(clamp(t/${f(C.REACH)},0.,1.))*${f(Q.knots)}-1.;int i=clamp(int(floor(u)),0,${Q.knots-1});return mix(airKnow[i],airKnow[min(${Q.knots-1},i+1)],clamp(u-float(i),0.,1.));}
@@ -138,7 +139,7 @@ vec3 airWade(vec3 eye,vec3 d,inout float far,vec3 behind,out float mine){mine=fa
  mine=1.-airStep(${C.SHORE.map(v=>f(v)).join()},max(length(p.xz-airMid),t));float past=far-t,part=mine;if(far<${f(C.SKY)})mine=1.;else part=1.;far=t;if(part*mine<=0.)return behind;
  if(airWetN>0&&past<1.)foam=max(foam,airWetBy(p.xz)*1.1*exp(-past*5.));rough+=airPock;float F=airFresnel(min(1.,sqrt(max(c,0.)*max(c,0.)+.25*rough)),1.,${f(C.BENDS)});vec3 R=d+2.*max(c,0.)*n;R.y=abs(R.y)+.5*sqrt(rough)*(1.-min(1.,abs(d.y)*4.));R=normalize(R);
  vec3 sky=AIR_SKY(R);vec4 city=AIR_MIRROR(p,n,rough);float lit=AIR_LIT(p),glint=airGlitter(-d,slope,rough)*lit,spark=glint/(1.+glint/${f(C.LID)}),lace=airLace(foam,p,airPix*t),day=max(0.,dot(normalize(vec3(-calm.x,1.,-calm.y)),airSun))*lit;
- vec3 q=exp(-airLoses*past),inside=behind*q+deep*(1.-q),wet=inside*(1.-F)+(sky*(1.-city.a)+city.rgb)*F+spark*airSunCol;return mix(behind,mix(wet,${f(C.FROTHY)}*(airSunCol*day+up),lace),part);}
+ vec3 q=exp(-airLoses*past),inside=behind*q+deep*(1.-q),wet=inside*(1.-F)+(sky*(1.-city.a)+city.rgb)*F+spark*airSunCol;wet=river(wet,p.xz,slope,airPix*t,airT,airSunCol,d,airSun,city.a);wet=atTheBank(wet,p.xz,slope,airPix*t,airT,airSunCol);return mix(behind,mix(wet,${f(C.FROTHY)}*(airSunCol*day+up),lace),part);}
 
 // all of it, on one line. airKnow must hold the shafts of this line: airRemember(uv) reads them.
 vec3 airLine(vec3 color,vec3 eye,vec3 d,float far,float turn){

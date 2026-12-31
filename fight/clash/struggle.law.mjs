@@ -32,14 +32,14 @@ export const gripOf=push=>clip((push-.7)/.7,0,1)
 // The fractional power can round differently on two engines. For a
 // shared step, the same x to the three halves uses only * and sqrt.
 export function struggle(q,hands,energy,dt,shared=false){
-  const news=[],on=[0,0],glow=[1,1],here=[0,0];for(const h of hands)here[h.side]++
+  const news=[],on=[0,0],glow=[1,1],here=[0,0];for(const h of hands)if(!h.leaving)here[h.side]++
   for(const h of hands){
     const m=q.hands[h.id]??=hand(),down=h.push>=HARD,pour=!!h.pour,able=clip(h.charge/PRESS,0,1)
     m.ready=min(1,m.ready+dt/READY);m.gives=max(0,m.gives-dt/POURS);m.flash*=exp(-dt/.3)
-    if(able>.02&&(down&&!m.down||pour&&!m.pour)&&m.age>BEGINS){const hard=(shared?m.ready*sqrt(m.ready):Math.pow(m.ready,1.5))*meets(h.cue)*able;m.ready=0;m.gives=1;m.push=hard;m.flash=max(m.flash,hard);q.go+=(h.side?-1:1)*MOVE*hard;q.press={side:h.side,by:h.id,hard,ago:0,new:true};news.push({type:'press',id:h.id,side:h.side,hard})}
+    if(able>.02&&(down&&!m.down||pour&&!m.pour)&&m.age>BEGINS){const hard=(shared?m.ready*sqrt(m.ready):Math.pow(m.ready,1.5))*meets(h.cue)*able;m.ready=0;m.gives=1;m.push=hard;m.flash=max(m.flash,hard);q.go+=(h.side?-1:1)*MOVE*hard*(h.weight??1);q.press={side:h.side,by:h.id,hard,ago:0,new:true};news.push({type:'press',id:h.id,side:h.side,hard})}
     m.down=down;m.pour=pour;m.age+=dt // the press that began the beam is not one
     const g=gripOf(h.push)*(h.charge>1e4?1:0);if(g>=m.grip){m.grip=g;m.kept=KEEPS}else if((m.kept-=dt)<=0)m.grip+=(g-m.grip)*(1-exp(-dt/.25))
-    const k=1-(h.lost??0);on[h.side]+=m.grip*k;glow[h.side]*=1-clip((.55*m.grip+.45*m.flash)*k,0,1) // what somebody in the way took is not at the front
+    const k=(1-(h.lost??0))*(h.weight??1);on[h.side]+=m.grip*k;glow[h.side]*=1-clip((.55*m.grip+.45*m.flash)*k,0,1) // what somebody in the way took is not at the front
   }
   for(const id of Object.keys(q.hands))if(!hands.some(h=>String(h.id)===id))delete q.hands[id]
   const step=q.go*(1-exp(-dt/EASE));q.go-=step

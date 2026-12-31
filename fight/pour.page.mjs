@@ -65,7 +65,7 @@ export function makePour(w){ // w: puppets, tint, calm, touch
     }
     for(let i=hot.length-1;i>=0;i--){const h=hot[i],k=h.k*(1-(s.time-h.born)/2.8);if(k<=0||s.time<h.born)hot.splice(i,1);else drawHot(pen,{at:h.at,k,size:h.size,eye})}
     for(let i=left.length-1;i>=0;i--){const l=left[i],age=s.time-l.born;if(age>.5||age<0)left.splice(i,1);else drawLeave(pen,{from:l.at,dir:l.dir,age,k:l.k,hue:tint(l.by),eye,time,calm})}
-    for(const q of met){if(q.gone||pen.met?.(q))continue;front(pen,s,q,{at,eye,time})}
+    for(const q of met){if(q.gone||(q.fight?.front&&q.fight.front.phase!=='hold')||pen.met?.(q))continue;front(pen,s,q,{at,eye,time})}
     for(const q of s.lies??[]){const g=q.to>=0?at(q.to):null;drawLies(pen,{at:q.at,J:q.J,age:s.time-q.born,life:LIES.life,hue:tint(q.by),eye,time,calm,to:g&&add(g,[0,.35,0])})}
     drawSwells(pen,swells,{hue:tint,eye,time:s.time,calm})
   }

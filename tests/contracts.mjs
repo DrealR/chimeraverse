@@ -108,6 +108,14 @@ function promise(clause,inputs){
     function value(s){
       const bit=/^\(([a-zA-Z_]\w*) & (\d{1,3})\)$/.exec(s)
       if(bit){const left=term(bit[1]),right=term(bit[2]);return (a,b,r)=>left(a,b,r)&right(a,b,r)}
+      // Budgets count whole slices of a time gap, then scale the count.
+      const ratio=/^([a-zA-Z_]\w*) \/ ([1-9]\d{0,2})(?: \* ([1-9]\d{0,2}))?$/.exec(s)
+      if(ratio){
+        const [,name,d,n='1']=ratio
+        if(!inputs.has(name)||name==='result'||+d>255||+n>255||Math.floor(255/+d)*+n>255)throw Error('Unsafe byte ratio')
+        const gap=term(name),size=Number(d),count=Number(n)
+        return (a,b,r)=>Math.floor(gap(a,b,r)/size)*count
+      }
       const parts=s.split(' '),left=term(parts[0])
       if(parts.length===1)return left
       if(parts.length===5&&parts[1]==='+'&&parts[3]==='*'&&/^\d+$/.test(parts[0])&&inputs.has(parts[2])&&parts[2]!=='result'&&/^\d+$/.test(parts[4])){

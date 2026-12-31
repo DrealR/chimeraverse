@@ -1,5 +1,6 @@
 // Reusable die set. A jig carries a physical coordinate frame, not Euler
 // rotations. Every shell, pin and light remains attached in any camera view.
+import {figures} from '../books/figure-dies.mjs'
 const {sin,cos,PI,abs,max,min,sqrt,sign,pow}=Math
 const TAU=PI*2
 function die(rows,n=14,round=1,ridge=0,facet=0){
@@ -38,9 +39,9 @@ function die(rows,n=14,round=1,ridge=0,facet=0){
     const inv=1/(Math.hypot(vertices[i],vertices[i+1],vertices[i+2])||1)
     vertices[i]*=inv;vertices[i+1]*=inv;vertices[i+2]*=inv
   }
-  return {vertices,indices:new Uint16Array(indices)}
+  return {vertices,indices:new Uint16Array(indices),rings:n}
 }
-export const forms={
+export const machines={
  beam:()=>die([[-.5,1],[.5,1]],8,.17),
  petal:()=>die([[-.5,.61,.64,-.012,.51,.034],[-.481,.87,.81,0,.79,.026],[-.396,1,.974,0,1,.007],
     [-.18,.974,1,.03,1.07],[.23,.801,.854,.024,.98,-.033],[.404,.694,.761,.02,1.11,-.052],[.46,.483,.527,.022,.76,-.04]],14,.812,.102,.067),
@@ -58,3 +59,4 @@ export const forms={
  prism:()=>die([[-.5,1],[.49,1],[.5,.66]],8),
  thorn:()=>die([[-.5,1,1,0,.784],[-.34,.973,.923],[.19,.47,.613,0,1.11],[.5,.07,.11]],9,.61,.166,.08)
 }
+export const forms={...machines,...figures} // people: faces, hair, cloth and what they carry. No name may be used twice.

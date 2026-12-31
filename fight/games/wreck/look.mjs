@@ -1,6 +1,7 @@
 // How a machine that falls is seen: the last picture of it alive comes apart by law.mjs.
 // Reads the arena, never writes to it. Light and smoke stay calm: three bright bursts a second over the whole field.
 import {breakUp,poseInto,stateOf,wornOn,turn} from './law.mjs'
+import {scatter} from '../first-light/iron.mjs'
 import {put} from '../limbs/poses.mjs'
 const {sin,cos,min,max,floor,hypot}=Math
 const memo=new WeakMap(),local=new WeakMap(),BRIGHT=3,bursts=[]
@@ -34,7 +35,7 @@ export const reach=(f,g)=>{const m=recall(f);return g.s.time-m.time<FRESH?NEAR:L
 /** Alive: remember. Fallen: true while there is something to show of the last picture alive. */
 function keeps(f,g,entries,x){
  const m=recall(f),now=g.s.time
- if(!f.out){m.time=now;m.last=entries;m.x=[...x];m.wreck=m.plates=null;return null}
+ if(!f.out){m.time=now;m.last=entries;m.x=[...x];m.wreck=m.plates=null;m.savedSuit=false;m.stampAt=null;return null}
  if(!m.last?.length||now<m.time-.02||!m.wreck&&!m.plates&&now-m.time>.5){m.last=null;return null}
  return m
 }
@@ -61,10 +62,11 @@ export function fallen({f,g,list,from,hulls,view,distance=0,phone=false,x}){
  shine(view,m,t,distance,g.calm,phone);return true
 }
 /** A pilot keeps the frame; the painted armour comes off. The plates are known only when the armour is drawn, so this leaves a note for it. */
-export function sheds({f,g,entry,view,distance=0,phone=false,x}){
+export function sheds({f,g,entry,view,distance=0,phone=false,x,shell=null}){
  const m=keeps(f,g,f.out?null:[1],x);if(!m)return false
  m.base??=null;if(!m.plates){m.base=[m.x[0],m.x[1]-2.05,m.x[2]];m.how=how(f,m);m.floor=ground(g.s.grid,m.base);m.burst=bright(g.s.time,g.calm);m.big=null}
- const t=max(0,g.s.time-m.time);entry.shed={m,t};if(m.wreck)shine(view,m,t,distance,g.calm,phone);return true
+ if(shell&&!m.plates){scatter(m,shell);Object.assign(latest,{i:f.i,time:m.time,at:m.base,distance})}
+ const t=max(0,g.s.time-m.time);entry.shed={m,t,phone};if(m.wreck)shine(view,m,t,distance,g.calm,phone);return true
 }
 export const marks=bins=>{const o=new Map();for(const [k,b] of bins)o.set(k,b.n);return o}
 export function shed(bins,before,{m,t}){
@@ -92,7 +94,8 @@ export function shine(view,m,t,distance=0,calm=false,phone=false){
  if(t<.9){const u=t/.9,c=at(m.big,t),k=(m.burst?1:.3)*Math.pow((1-u),2),R=2.2+5.4*u
   glow(c,c,R,0,1.5*k,.82*k,.36*k);if(m.burst)glow(c,c,R*.36,0,1.5*k,1.35*k,1.05*k)}
  if(t<1.4&&!far){let left=phone||calm?4:12;for(const p of w.pieces){if(!p.alone||!left)continue;left--;const k=1-t/1.4;glow(at(p,t-.045),at(p,t),.085,9,1.9*k,.98*k,.34*k,.5*k)}}
- if(t<3.2&&!far)for(const p of w.pieces)if(!p.alone){const c=at(p,t),k=min(1,t*4)*(1-t/3.2)*(.86+.14*sin(t*8+p.k*2));glow(c,[c[0],c[1]+.7,c[2]],.5,0,.95*k,.4*k,.11*k)}
+ let heat=m.savedSuit?(calm||phone?3:7):Infinity
+ if(t<3.2&&!far)for(const p of w.pieces)if(!p.alone&&heat>0){heat--;const c=at(p,t),k=min(1,t*4)*(1-t/3.2)*(.86+.14*sin(t*8+p.k*2));glow(c,[c[0],c[1]+.7,c[2]],.5,0,.95*k,.4*k,.11*k)}
  const puffs=phone||calm||far?3:7
  for(let i=0;i<puffs;i++){const born=i*(1.5/puffs),age=t-born;if(!(age>0&&age<2.8))continue
   const c=at(m.big,born),k=.13*min(1,age*5)*(1-age/2.8);c[1]+=.5+1.6*age;glow(c,[c[0],c[1]+.2,c[2]],1+1.5*age,2,k,.95*k,.9*k)}

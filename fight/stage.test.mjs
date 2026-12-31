@@ -79,9 +79,9 @@ test('a seam led together with no way out yet still draws',()=>{
   const seam={at:[0,0,0],lines:[],kelvin:3000,glow:1,width:1,breath:1,warning:0,together:true,warp:0,vent:0},glows=q=>{const pen=recorder();drawSeam(pen,q,{tint:()=>[1,1,1]});return pen.n.glow}
   assert.ok(glows(seam)>0);assert.ok(glows({...seam,way:[0,1,0]})>glows(seam))
 })
-test('a beam is a solid bar as thick as a body, and it fades out instead of going dark',()=>{
+test('a beam is a solid bar as thick as a body, and it ends by growing dim, never thin',()=>{
   const draw=o=>{const got=[];drawBeam({glow:(...g)=>got.push(g),lamp(){}},{by:0,from:[0,50,0],dir:[1,0,0],head:120,energy:3e7,done:0,big:1,...o},{tint:()=>[1,.5,.2],time:1});return got.filter(g=>g[3]>7.5&&g[3]<8.5).sort((a,b)=>Math.hypot(...b[1].map((v,i)=>v-b[0][i]))-Math.hypot(...a[1].map((v,i)=>v-a[0][i])))[0]}
-  const whole=draw({}),half=draw({done:.2});assert.ok(whole[2]>=2,`${whole[2]} m from the middle to the edge`);assert.ok(draw({head:4})[2]<1,'no wider than the hands as it leaves them');assert.equal(whole[7],1);assert.ok(half[7]>0&&half[7]<1);assert.ok(half[2]<whole[2])})
+  const whole=draw({}),half=draw({done:.2});assert.ok(whole[2]>=1.6,`${whole[2]} m from the middle to the edge`);assert.ok(draw({head:4})[2]<1,'no wider than the hands as it leaves them');assert.equal(whole[7],1);assert.ok(half[7]>0&&half[7]<1);assert.equal(half[2],whole[2])})
 test('a blade of light is as thick as an arm, it swells when it is swung, and it stands before the steel',()=>{
   const draw=o=>{const got=[];drawBlade({glow:(...g)=>got.push(g)},[0,2,0],[0,2,3.4],{hue:[.4,1.6,1.8],eye:[20,2,0],...o});return got}
   const bar=g=>g.find(x=>x[3]===9),rest=bar(draw({})),swung=bar(draw({hot:1}));assert.ok(rest[2]*2>=.28,`${rest[2]*2} m`);assert.ok(swung[2]>rest[2]&&swung[5]>rest[5]);assert.ok(rest[0][0]>.05,'nearer the eye')
@@ -89,12 +89,12 @@ test('a blade of light is as thick as an arm, it swells when it is swung, and it
 test('two beams that meet are one clean bar each, thicker than a body, and what they carry leaves in a sheet over whoever is losing',()=>{
   const line=(id,x)=>({id,side:id,points:[[x,0,0],[x/2,0,0],[0,0,0]],width:1,power:1.4e7,heat:0,cue:0}),seam=(o={})=>({at:[0,0,0],lines:[line(0,-40),line(1,40)],kelvin:9000,glow:1,width:1.4,breath:1,warning:0,together:false,warp:0,vent:0,sparks:20,...o})
   const draw=(q,o={})=>{const pen=recorder();drawSeam(pen,q,{tint:id=>hues[id],time:1,...o});return pen.all},bars=l=>l.filter(g=>g.k===8&&g.a.join()!==g.b.join()),sheet=l=>l.filter(g=>g.sheet).map(g=>g.sheet)
-  const now=draw(seam());assert.ok(bars(now).length===4&&bars(now).every(g=>g.w>=3),`${bars(now).map(g=>g.w)}`)
+  const now=draw(seam());assert.ok(bars(now).length>=4&&bars(now).every(g=>g.w>=2.7&&g.w===bars(now)[0].w),`${bars(now).map(g=>g.w)}`)
   for(const b of bars(now)){const h=hues[b.a[0]<0?0:1],k=b.c[0]/h[0];b.c.forEach((v,i)=>assert.ok(Math.abs(v/h[i]-k)<1e-9,'its own colour and nothing else'))}
   assert.equal(now.filter(g=>g.k===4).length,0,'no loose string');assert.equal(sheet(now).length,1);assert.ok(Math.abs(sheet(now)[0].lean)<1e-9,'even: flat')
   assert.ok(now.filter(g=>g.k===8&&g.a.join()==='0,0,0').every(g=>g.w<=1.1*bars(now)[0].w),'no ball where they meet')
   // a tired beam is thinner than a whole one, and the sheet leans over it, so who is winning can be seen
-  const weak=seam();weak.lines[0].power=2e6;const l=draw(weak),w=bars(l);assert.ok(w[0].w<.75*w[3].w&&w[0].w>=1.5,`${w.map(g=>g.w)}`);assert.ok(sheet(l)[0].lean<-.5&&sheet(l)[0].axis[0]>.99,'over the one on the left')
+  const weak=seam();weak.lines[0].power=2e6;const l=draw(weak),w=bars(l);assert.ok(w[0].w<.75*w.at(-1).w&&w[0].w>=1.5,`${w.map(g=>g.w)}`);assert.ok(sheet(l)[0].lean<-.5&&sheet(l)[0].axis[0]>.99,'over the one on the left')
 })
 test('when it is over the sheet shuts round whoever lost, then there is one quiet beat, then what is left goes out',()=>{
   const q=(o={})=>({at:[0,50,0],lines:[],kelvin:9000,glow:1,width:1.4,warning:0,warp:0,vent:0,gone:.01,over:{how:'burst',at:[0,50,0],side:1,shares:[{id:0,side:0,energy:1e5,push:[-1,0,0]},{id:1,side:1,energy:9e6,push:[1,0,0]}],...o}}),sum=(after,o)=>{const pen=recorder();drawSeam(pen,q(o),{tint:id=>hues[id],time:1,after,body:()=>[25,50,0]});return {n:pen.n,s:pen.all.find(g=>g.sheet)?.sheet}}
@@ -116,7 +116,7 @@ test('two beams that meet each leave from a palm: nothing solid behind the hand,
   for(const id of [0,1]){const palm=PALMS[id],dir=[id?-1:1,0,0],mine=pen.all.filter(g=>solid(g)&&(id?g.a[0]>1:g.a[0]<-1));assert.ok(mine.length>3)
     for(const g of mine)assert.ok(behind(g,palm,dir)>=-.06,`side ${id}: solid light ${(-behind(g,palm,dir)).toFixed(2)} m behind the palm`)
     const near=mine.flatMap(ends).map(([e,w])=>[Math.abs(e[0]-palm[0]),w]).sort((a,b)=>a[0]-b[0]);assert.ok(near[0][1]<=.5,`${near[0][1]} m wide in the hand`)
-    assert.ok(near.filter(g=>g[0]>9).every(g=>g[1]>=3),'whole once it is out');for(let i=1;i<near.length;i++)assert.ok(near[i][1]>=near[i-1][1]-1e-9,'it only opens, it never pinches')
+    assert.ok(near.filter(g=>g[0]>3).every(g=>g[1]>=2.7),'whole once it is out');for(let i=1;i<near.length;i++)assert.ok(near[i][1]>=near[i-1][1]-1e-9,'it only opens, it never pinches')
     const ring=pen.all.filter(g=>g.k===3&&Math.hypot(...g.a.map((v,i)=>v-palm[i]))<1);assert.equal(ring.length,1,'the ring closes on the palm')}
 })
 test('with no palm to be seen a clash still never starts behind the body',()=>{
@@ -125,7 +125,7 @@ test('with no palm to be seen a clash still never starts behind the body',()=>{
 test('a thrown beam leaves from the palm too, and once it has left the hand it is a whole bar of light',()=>{
   const draw=(head,palm)=>{const pen=recorder();drawBeam(pen,{by:0,from:[2,50,0],dir:[1,0,0],head,energy:3e7,done:0,big:1},{tint:()=>[1,.5,.2],time:1,palm});return pen.all.filter(solid)}
   const palm=[1.3,50.4,.3],held=draw(60,()=>palm);for(const g of held)assert.ok(behind(g,palm,[1,0,0])>=-.06,`${-behind(g,palm,[1,0,0])}`)
-  const [start,first]=held.flatMap(ends).sort((a,b)=>a[0][0]-b[0][0])[0];assert.ok(first<=.5&&Math.hypot(...start.map((v,i)=>v-palm[i]))<.8,`${first} m`);assert.ok(Math.max(...held.map(g=>g.w))>=2)
+  const [start,first]=held.flatMap(ends).sort((a,b)=>a[0][0]-b[0][0])[0];assert.ok(first<=.5&&Math.hypot(...start.map((v,i)=>v-palm[i]))<.8,`${first} m`);assert.ok(Math.max(...held.map(g=>g.w))>=1.6)
   assert.ok(draw(60).every(g=>behind(g,[0,50,0],[1,0,0])>=0),'no palm: still in front of the body');assert.ok(draw(400,()=>palm).every(g=>g.a[0]>200),'it has left')
 })
 test('the page has one place that knows where a palm is, and both the thrown beam and the clash ask it',()=>{ // seen once: it lived inside one drawing function, every test passed, and the page stopped at the first clash

@@ -53,14 +53,22 @@ export function shares(f,busy=false){
   return f.swim?SWIM:FREE
 }
 
+// ------------------------------------------------------------- who is tired
+// Rule: a body with little light left breathes deeper and quicker, and so does one that has just thrown its blows. Light that comes
+// back and time that goes by take it away again. The fight never reads this: it is there so that whoever watches can see it.
+// At speed the whole body is busy flying, so it shows when somebody slows down.
+// Mass: LUNG joules in a full body. In a match of thirty half of them carry under a fifth of that nearly all the time, so tired begins
+// below it: SPENT and EASY are shares of a full body. It comes on in about a second and is gone in about REST.
+const LUNG=4e7,SPENT=.02,EASY=.13,REST=5,DEEP=3.4,QUICK=.85,DROOP=.05
+export const lack=f=>typeof f.charge==='number'&&f.charge>=0?1-ease(SPENT,EASY,f.charge/LUNG):0
 // ------------------------------------------------------------- the wave
 // Everything it remembers is a short row of numbers, one row for each step of the law, so when time goes back it is where it was.
-const [BEAT,BREATH,SLOW,SLOWER,SPEED,VX,VY,VZ,AX,AY,AZ,BX,BY,BZ,CX,CY,CZ,TX,TZ,TRUNK,ARMS,LEGS,FLOOR,STAND,WET,WAY,OPEN,LX,LZ,UX,UZ,ROLL,BANK,TAIL,DX,DZ]=Array.from({length:36},(_,k)=>k),ROW=36,KEPT=8192
+const [BEAT,BREATH,SLOW,SLOWER,SPEED,VX,VY,VZ,AX,AY,AZ,BX,BY,BZ,CX,CY,CZ,TX,TZ,TRUNK,ARMS,LEGS,FLOOR,STAND,WET,WAY,OPEN,LX,LZ,UX,UZ,ROLL,BANK,TAIL,DX,DZ,WORN]=Array.from({length:37},(_,k)=>k),ROW=37,KEPT=8192
 export function makeFlow(frame,{seed=1,name='',calm=false,armed=[false,true]}={}){ // armed: which hands hold a blade, left and right
   // Mass: everybody's own small ways, kept by name: a little quicker or slower, looser hips, one leg further behind the other.
   // 199 is chosen, so that three who are built alike lie far apart. Where the wave starts is thrown anew for every seat (`seed`).
   const B=build(frame),dice=k=>mixed(word(name)+seed*7919+k*104729),me=k=>mixed(word(name)+k*104729),own={beat:.90+.12*me(199),breath:.93+.14*me(2),arm:.88+.24*me(3),hip:.8+.4*me(4),legs:.18+.30*me(5),scull:.4+.5*me(6),after:.5+.9*me(199)}
-  const now=new Float32Array(ROW),kept=new Float32Array(ROW*KEPT),stamp=new Float64Array(KEPT).fill(NaN),bone=new Float64Array(16*7),hand=[0,0,0],tip=[0,0,0],look={fingers:0,toes:[0,0],beat:0}
+  const now=new Float32Array(ROW),kept=new Float32Array(ROW*KEPT),stamp=new Float64Array(KEPT).fill(NaN),bone=new Float64Array(16*7),hand=[0,0,0],tip=[0,0,0],look={fingers:0,toes:[0,0],beat:0,worn:0}
   const quiet=calm?1/3:1;let last=-1,known=false,home=null
   now[BEAT]=dice(7);now[BREATH]=dice(8);now[SLOW]=dice(9);now[SLOWER]=dice(10);now[TRUNK]=now[ARMS]=now[LEGS]=1
   const beatAt=(s,wet=0)=>beatOf(B,s,wet)
@@ -92,9 +100,10 @@ export function makeFlow(frame,{seed=1,name='',calm=false,armed=[false,true]}={}
       // The line it rolls about follows the way of the flight a little later: a dash may take that round in one step, and a body cannot follow so fast.
       if(flat>2)together([DX,DZ],[v[0]/flat,v[2]/flat],.10,2.2)
       const sp=now[SPEED],brake=max(0,-(now[AX]*v[0]+now[AY]*v[1]+now[AZ]*v[2])/(s+4))/(push+70);near(OPEN,brake,.12,GIVE*1.1)
+      const tired=max(lack(f),f.act?.live?1:0);near(WORN,tired,tired>now[WORN]?1.1:REST)
       // Rule: the beat is added up step by step, so a new speed changes how fast the wave runs and never where it is.
       const drift=1+.055*sin(TAU*now[SLOW])+.035*sin(TAU*now[SLOWER]),turn=(k,r)=>{const x=now[k]+r*dt;now[k]=x-Math.floor(x)}
-      turn(BEAT,beatAt(sp,now[WET])*own.beat*drift);turn(BREATH,.27*pow(B.heavy,-.25)*own.breath*(1+.45*ease(40,250,sp))*(2-drift));turn(SLOW,.071*own.breath);turn(SLOWER,.029*own.beat)
+      turn(BEAT,beatAt(sp,now[WET])*own.beat*drift);turn(BREATH,.27*pow(B.heavy,-.25)*own.breath*(1+.45*ease(40,250,sp))*(1+QUICK*now[WORN])*(2-drift));turn(SLOW,.071*own.breath);turn(SLOWER,.029*own.beat)
     }
     stamp[n]=tick;kept.set(now,n*ROW)
   }
@@ -102,7 +111,7 @@ export function makeFlow(frame,{seed=1,name='',calm=false,armed=[false,true]}={}
   // Lay the wave over a pose: `from` are its sixteen bones, `q` the way the whole body is turned. Gives new bones and leaves the old.
   function lay(from,q=[0,0,0,1],{left=false,armed:holding=armed}={}){
     bone.set(from);const p0=i=>[from[i*7],from[i*7+1],from[i*7+2]],q0=i=>[from[i*7+3],from[i*7+4],from[i*7+5],from[i*7+6]]
-    const air=1-soft(now[FLOOR]),trunk=soft(now[TRUNK])*quiet,arms=soft(now[ARMS])*quiet*(air+.12*(1-air)),legs=soft(now[LEGS])*quiet*air,stand=soft(now[STAND])*trunk*(1-air),s=now[SPEED],wet=now[WET],ph=TAU*now[BEAT],br=TAU*now[BREATH],breath=sin(br+.35*sin(br)),free=trunk*air
+    const air=1-soft(now[FLOOR]),trunk=soft(now[TRUNK])*quiet,arms=soft(now[ARMS])*quiet*(air+.12*(1-air)),legs=soft(now[LEGS])*quiet*air,stand=soft(now[STAND])*trunk*(1-air),s=now[SPEED],wet=now[WET],ph=TAU*now[BEAT],br=TAU*now[BREATH],worn=soft(clamp(now[WORN]))*(1-.75*ease(35,130,s)),breath=sin(br+.35*sin(br))*(1+DEEP*worn),free=trunk*air;look.worn=worn
     look.beat=now[BEAT];look.fingers=0;look.toes[0]=look.toes[1]=0
     if(trunk+arms+legs===0)return ends(q0,left)
     // the levels, each fading into the next
@@ -117,7 +126,7 @@ export function makeFlow(frame,{seed=1,name='',calm=false,armed=[false,true]}={}
     const rolls=b=>{const x=-b*now[DX],z=-b*now[DZ],a=hypot(x,z);if(a<1e-6)return [0,0,0,1];const ex=x/a,ez=z/a,had=Math.asin(clamp(XT[1],-1,1))*(XT[0]*ez-XT[2]*ex),k=min(1,least(a-max(0,had),.1)/a)*free;return whirl(x*k,0,z*k)},Bc=rolls(now[BANK]),Bp=rolls(now[TAIL]);let Rc=null,Rp=null
     if(trunk>0){
       const roll=.055*own.hip*sin(ph-.4)*(1-.5*line),yaw=.07*own.hip*sin(ph-1.1)*(1-.6*line),bend=cross(Y,lead).map(x=>x*.30*free)
-      Rp=mul(mul(Bp,T),turned(wave(1)*free,-yaw*free,-roll*free,bend.map(x=>x*.35)));Rc=mul(mul(Bc,T),turned(wave(0)*free-.032*breath*trunk,yaw*.8*free,roll*.7*free+.02*stand*sin(ph*0+TAU*now[SLOW]),bend))
+      Rp=mul(mul(Bp,T),turned(wave(1)*free,-yaw*free,-roll*free,bend.map(x=>x*.35)));Rc=mul(mul(Bc,T),turned(wave(0)*free+(DROOP*worn-.032*breath)*trunk,yaw*.8*free,roll*.7*free+.02*stand*sin(ph*0+TAU*now[SLOW]),bend))
       const belly=mul(mul(rolls((now[BANK]+now[TAIL])/2),T),turned((wave(0)+wave(1))*.5*free+.012*breath*trunk,0,0,bend.map(x=>x*.6))),p=spin(mul(Bp,T),...p0(0)),bob=.045*tread*sin(ph*1+own.scull)*free+.012*breath*free;p[0]+=Y[0]*bob;p[1]+=Y[1]*bob;p[2]+=Y[2]*bob
       if(air===0){p[0]=from[0];p[1]=from[1];p[2]=from[2]}
       put(0,p,air===0?q0(0):mul(Rp,q0(0)))

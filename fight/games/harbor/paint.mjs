@@ -1,7 +1,16 @@
+import {onOwnFeet} from './carriage.mjs'
+import {eyes} from '../../own-bodies/plated.mjs'
+import {ownBody} from '../../own-bodies/plated.mjs'
+import {ownPlates} from '../../own-bodies/plates.mjs'
+import {pushes} from '../../own-bodies/push.mjs'
+import {wheel} from '../far.mjs'
+import {cellAt} from '../camera.mjs'
+import {pressure,kickBack,bankBack} from '../../clash/strike.mjs'
 import {legend,carrying} from '../books/company.mjs'
+import {wield} from '../books/figures.mjs'
 // Original Harbor walkers and Rush silhouettes. Position, attack and momentum
 // come only from the arena. The paint path has no access to the input queue.
-import {drawLight,crossings,warm} from '../blades/light.mjs'
+import {drawLight,warm} from '../blades/light.mjs'
 import {extension,lightHands} from '../blades/ignition.mjs'
 import {approach,tuck,loaded,carry} from '../moving/sky-body.mjs'
 import {finishBlade} from '../moving/connection.mjs'
@@ -10,15 +19,19 @@ import {sizeOf,tall} from '../../size.mjs'
 import {bank,lookDown,fit} from './air-turn.mjs'
 import {articulate} from './articulation.mjs'
 import {carve} from './carve.mjs'
-import {lean,bendJoints,NONE} from '../contact/look.mjs'
+import {bendJoints,NONE} from '../contact/look.mjs'
+import {tilt as lean} from '../../own-bodies/blow.mjs' // the chain has taken over most of it
 import {limbs,whole,posed} from '../limbs/moves.mjs'
 import {fallen,sheds,reach} from '../wreck/look.mjs'
 import {motion,sole,movingFrame,centreOf} from '../moving/stride.mjs'
 import {axle} from './suspension.mjs'
-import {shop} from './rush-plates.mjs'
+import {shop,stamps,dress} from './rush-plates.mjs'
+import {glacial,rememberSuit} from '../first-light/iron.mjs'
+import {holding,outfit,strokeOf,blocks,meetings} from '../books/own-things.mjs'
 import {uniformFor} from './foundry.mjs'
 import {bones,sketch,styles} from './rush-motion.mjs'
 import {kits,machinePaint,drake,harborHelp} from './outfit.mjs'
+import {burn} from './engine-fire.mjs'
 import {metal} from './metal.mjs'
 import {frameAt,clamp} from './casting.mjs'
 import {machines} from './machines.mjs'
@@ -28,7 +41,7 @@ const colors=machines.map(m=>rgb(parseInt(m.color.slice(1),16)))
 const rigCache=new WeakMap()
 const point=o=>[o.x,o.y,o.z]
 const other=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k)
-export function pose(f,h,x,time,grid=null,now=time,calm=false,opponent=undefined,lookAt=opponent){
+export function pose(f,h,x,time,grid=null,now=time,calm=false,opponent=undefined,lookAt=opponent,load=null){
  let a=rigCache.get(f)
  if(!a){
    a={kind:h.index,kit:h.design?h:null,suit:h.suit,pilot:f.i,id:f.i,lastTaken:-5,rig:bones(h.index),bankSide:1,sway:0,size:1,serial:0,side:1,
@@ -67,12 +80,14 @@ export function pose(f,h,x,time,grid=null,now=time,calm=false,opponent=undefined
  const impact=lean(f,now,b.yaw,calm)
  if(m)tuck(a,b)
  bendJoints(a.rig,x,b.yaw,m?loaded(m,b,impact):impact)
- if(m){bank(a,b,f);carve(a,b,f);carry(a,b,x);transfer(a,b);watch(a,b,lookAt,lookDown);fit(a,b)}
+ let reach
+ if(m){bank(a,b,f);carve(a,b,f);carry(a,b,x);transfer(a,b);reach=ownBody(a,b,f,x);watch(a,b,eyes(f,time,x,lookAt,b.yaw),lookDown);fit(a,b)}
  else {a.lookYaw=a.lookPitch=null;a.rig.jets=0;for(const leg of a.rig.feet)leg.soleYaw=null}
  if(!act?.live)for(const beam of a.rig.beams)beam.live=false
  if(opponent!==undefined){
-   finishBlade(f,a.rig,h.index,now,opponent)
+   finishBlade(f,a.rig,h.index,now,opponent,reach)
    articulate(a.rig,time,b.reset)
+   kickBack(a.rig,load)
  }
  return a.rig
 }
@@ -97,6 +112,7 @@ function rush(view,g,f,h,x,time,fine,grid,now=time,opponent=undefined){
    const open=extension(b)
    if(!open)continue
    const base=point(b.base),tip=other(base,point(b.tip),open)
+   if(g.gear){const own=holding(g,f);if(!own?.light){if(own)blocks(view,own,base,tip,b.live,r.beams.indexOf(b));continue}}
    view.glow(base,tip,b.live?.24:.145,9,...c.map(v=>v*lit*1.65),.9)
    view.glow(base,tip,.046,9,2.35,2.25,2.1,.96)
  }
@@ -122,27 +138,29 @@ export function castHarbor({g,at,view,eye,follow,foe,time,full,phone,shown=[],pe
      continue
    }
    if(h.kind==='drake'){
-     if(ready?.hulls['surge-drake']){const from=list.length;drake(list,view,f,x,time);fallen({f,g,list,from,hulls:ready.hulls,view,distance,phone,x});full.add(i)}
+     if(ready?.hulls['surge-drake']){const from=list.length;drake(list,view,f,x,time,ready.hulls['surge-drake'].source,g.calm);fallen({f,g,list,from,hulls:ready.hulls,view,distance,phone,x});full.add(i)}
      continue
    }
    if(h.kind==='rush'){
      if(phone&&!hero&&distance>95)continue
      if(tailor){
        const target=f.act?.at??f.target,lookAt=target!=null&&target!==i&&!g.s.f[target]?.out?at[target]??null:null
-       const r=pose(f,h,x,time,g.s.grid,g.s.time,g.calm,g.show&&g.many===30?(at[f.act?.at]??null):undefined,lookAt),a=rigCache.get(f)
+       const shell=f.out?rememberSuit(rigCache.get(f),f,stamps,dress):null
+       const r=pose(f,h,x,time,g.s.grid,g.s.time,g.calm,g.show&&g.many===30?(at[f.act?.at]??null):undefined,lookAt,pressure(g.s,i,g.calm)),a=rigCache.get(f)
        const lod=f.out?2:hero?(phone?1:0):distance<37?1:2
-       a.legend=legend(g.people[i]);a.calm=!!g.calm;a.moon=!!a.legend&&carrying(g)===i
+       a.suit=glacial(g.people[i].name,h);a.legend=legend(g.people[i]);a.calm=!!g.calm;a.moon=!!a.legend&&carrying(g)===i;outfit(a,g,f)
        lightHands(r,f,g)
-       list.push({i,x,rush:a,lod,time,distance});if(!sheds({f,g,entry:list.at(-1),view,distance,phone,x})&&wreck)list.pop()
+       list.push({i,x,rush:a,lod,time,distance});if(!sheds({f,g,entry:list.at(-1),view,distance,phone,x,shell})&&wreck)list.pop()
        if(!f.out){
          const c=rgb(a.suit?.lit??styles[a.kind].light)
-         exhaust(view,a,c,distance,phone,g.calm,g.s.time)
+         if(!a.legend&&!onOwnFeet(f))exhaust(view,a,c,distance,phone,g.calm,g.s.time) // people have no jets
 
-         for(const b of r.beams){
+         for(const b of a.legend?r.beams.slice(0,2):r.beams){
             const open=extension(b)
-            if(!open)continue
-            const base=point(b.base),end=point(b.tip),size=r.scale??1,tip=other(base,end,open)
-            drawLight(pen??view,{base,tip,body:x,hue:c,eye,time:g.s.time,size,hot:b.live,n:r.beams.length,d:distance,wet:clamp((-x[1]-1)/10),calm:g.calm,phone,hero:hero,lamp:hero&&b===r.beams[0],memory:b.arc??=[]})
+            if(!open||a.lone&&b!==r.beams[0])continue
+            const own=a.legend?wield(a,r.beams.indexOf(b)):null;if(a.legend&&!own)continue // that hand holds a book, a bow, a shield
+            const base=own?.base??point(b.base),end=own?.tip??point(b.tip),size=r.scale??1,tip=other(base,end,open)
+            ;(a.ware?strokeOf(a.ware):drawLight)(pen??view,{base,tip,body:x,hue:c,eye,time:g.s.time,size,hot:b.live,n:own?1:r.beams.length,d:distance,wet:clamp((-x[1]-1)/10),calm:g.calm,phone,hero:hero,lamp:hero&&b===r.beams[0],memory:b.arc??=[],bare:!!own?.bare})
             if(distance<120&&steel.length<40)steel.push({i,base,tip,hue:c,size})
          }
        }
@@ -153,7 +171,7 @@ export function castHarbor({g,at,view,eye,follow,foe,time,full,phone,shown=[],pe
    const m=g.stats[i].morph,v=hypot(...f.v),rig=h.rig,c=i===3?[.43,1,.8]:machinePaint[h.index-2]??colors[h.index]
    const scale=.90,drive=motion(f,x,time,g.s.grid,m,h.index)
    const more=o=>!o||o.poses>25,able=more(ready.hulls[rig])&&more(ready.hulls[kits[h.index]])?limbs(f,drive,m,g.s.time):null // only a body that has the fighting poses may be asked for them
-   const all=whole(f,g.s.time,g.calm),yaw=drive.yaw+all.spin,bent=lean(f,g.s.time,drive.yaw,g.calm),pitch=drive.pitch+bent.pitch+bent.turn+all.flip,roll=drive.roll+bent.roll
+   const all=whole(f,g.s.time,g.calm),yaw=drive.yaw+all.spin,bent=bankBack(lean(f,g.s.time,drive.yaw,g.calm),pressure(g.s,i,g.calm),drive.yaw),pitch=drive.pitch+bent.pitch+bent.turn+all.flip,roll=drive.roll+bent.roll
    const heat=f.out?0:warm(embers.get(f)??embers.set(f,{}).get(f),clamp(.28+.5*m.wing+.24*(f.act?1:0)),g.s.time)
    const pivot=scale*(2.35*(1-m.car-m.wing)+.72*m.car+(rig==='vesper'?2.52:1.25)*m.wing)
    const frame=posed(able,movingFrame(able?{...drive,reach:0}:drive,f,m,frameAt))
@@ -163,6 +181,7 @@ export function castHarbor({g,at,view,eye,follow,foe,time,full,phone,shown=[],pe
    list.push({i,x:bent===NONE?centre:centre.map((q,k)=>q+bent.shift[k]),rig,angles:[pitch,yaw,f.out?-1.57:roll],pivot,scale,frame,tint:c,heat})
    const coat=kits[h.index]
    if(coat&&ready.hulls[coat]&&(hero||distance<(phone?64:170)))list.push({...list.at(-1),rig:coat})
+   ownPlates(list,from,ready.hulls,f,drive,m,g.s.time,{calm:g.calm})
    fallen({f,g,list,from,hulls:ready.hulls,view,distance,phone,x})
    full.add(i)
    if(f.out||m.wing+m.car<.2)continue
@@ -171,10 +190,11 @@ export function castHarbor({g,at,view,eye,follow,foe,time,full,phone,shown=[],pe
      const at=[x[0]+side*cos(yaw)*.86,centre[1]-.16,x[2]-side*sin(yaw)*.86]
      const from=at.map((a,k)=>a-ahead[k]*1.3)
      const to=from.map((a,k)=>a-ahead[k]*(.35+min(v/24,5)))
-     view.glow(from,to,.08+.095*m.wing,9,c[0]*1.55,c[1]*1.55,c[2]*1.55,.84)
+     burn(view,{f,side,from,to,ahead,part:m.wing+m.car,wing:m.wing,hue:c,distance,phone,calm:g.calm,time:g.s.time})
    }
  }
- if(steel.length>1)crossings(pen??view,g.s,steel,g.s.time,{calm:g.calm})
+ if(steel.length>1||g.gear)list.push(...meetings(pen??view,g,steel,g.s.time,{calm:g.calm}))
  if(ready&&!g.flight)harborHelp(g,at,eye,view,list,phone,ready.hulls)
+ pushes({g,at,view,eye,time:g.s.time,solid:g.s.grid?cellAt(g.s.grid):null,hue:wheel,phone,calm:g.calm})
  return list
 }

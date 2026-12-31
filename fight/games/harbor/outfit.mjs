@@ -1,5 +1,7 @@
 // The Games Keeper. A Switchyard skin owns transforms and colour. It cannot
 // create a hit, change a collision shape, or advance the fight clock.
+import {ownDrake} from '../../own-bodies/drake.mjs'
+import {burn} from './engine-fire.mjs'
 import {bytes as read} from '../../join-field/bytes.mjs'
 export const names=Object.freeze(['keel','manta','gantry','caldera','surge-drake','wren','porter','tender','derrick'])
 export function outfit(key,data){
@@ -36,17 +38,19 @@ const between=(p,n,offset=0)=>{
   const k=p*n,i=Math.floor(k)%n
   return [i+offset,(i+1)%n+offset,k-Math.floor(k)]
 }
-export function drake(list,view,f,x,time){
+export function drake(list,view,f,x,time,hull=null,calm=false){
   const v=Math.hypot(...f.v),fly=f.x[1]>4.5||v>24
   const d=v>8&&fly?f.v:f.face
-  const yaw=Math.atan2(d[0],d[2]),pitch=fly?-Math.asin(Math.min(1,Math.max(-1,d[1]/(Math.hypot(...d)||1)))):0
+  let yaw=Math.atan2(d[0],d[2]);const pitch=fly?-Math.asin(Math.min(1,Math.max(-1,d[1]/(Math.hypot(...d)||1)))):0
   const frame=fly?between(time*1.55,12,9):f.draw?[21,24,.9]:between(time*Math.min(2.4,.2+v*.2),8)
   const heat=f.out?0:f.draw||f.seam?1:Math.min(.8,v/130)
-  list.push({i:f.i,x,rig:'surge-drake',angles:[pitch,yaw,f.out?1.48:0],pivot:fly?1.1:1.32,scale:.94,frame,tint:[.18,.76,1],heat})
+  const own=ownDrake(f,x,time,{fly,frame,o:hull,calm}) // it carries itself: wings, neck, tail (own-bodies)
+  if(own){const {yaw:y,...rest}=own;yaw=y;list.push({i:f.i,rig:'surge-drake',scale:.94,tint:[.18,.76,1],heat,...rest})}
+  else list.push({i:f.i,x,rig:'surge-drake',angles:[pitch,yaw,f.out?1.48:0],pivot:fly?1.1:1.32,scale:.94,frame,tint:[.18,.76,1],heat})
   if(f.out||!fly||v<39)return
   for(const side of [-1,1]){
      const a=[x[0]+Math.cos(yaw)*side*2,x[1]+.1,x[2]-Math.sin(yaw)*side*2]
-     view.glow(a,a.map((u,k)=>u-f.v[k]*.038),.08,8,.14,.96,1.6,.77)
+     burn(view,{f,side,from:a,to:a.map((u,k)=>u-f.v[k]*.038),ahead:f.v.map(q=>q/v),hue:[.14,.8,1.3],time})
   }
 }
 const water=[.11,.84,.89],steel=[.98,.62,.19],mint=[.31,1,.76]

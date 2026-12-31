@@ -37,7 +37,7 @@ export function bank(a,b,f){
    (f.draw||f.seam||f.act||b.hit>.24||b.reach>.25?8:0)
  const open=tuck_free(floor(100*clamp(m.inAir)),lock)
  const speed=hypot(b.vx,b.vy,b.vz),sink=-b.vy/max(1,speed)
- const fall=open*tide(16,49,speed)*tide(.17,.69,sink)*tide(3.6,8,clear)*tide(.36,.93,b.flight)
+ const fall=open*tide(.13,.48,b.landing??Infinity)*tide(16,49,speed)*tide(.17,.69,sink)*tide(3.6,8,clear)*tide(.36,.93,b.flight)
  if(!m.nose&&fall<=.001)return
  const q=m.nose??={theta:0,velocity:0,x:sin(b.yaw),z:cos(b.yaw),level:0}
  const v=r.top,u=r.belt,x=v.x-u.x,y=v.y-u.y,z=v.z-u.z,h=hypot(x,z)

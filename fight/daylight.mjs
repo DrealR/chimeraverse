@@ -47,7 +47,8 @@ export function pack(r,g,b){
   const top=max(r,g,b);if(!(top>1e-7))return 0;const e=max(-16,floor(log2(top)))+1;let k=Math.pow(2,(e-9));if(round(top/k)>511)k*=2
   const x=log2(k)+24;if(x>31)return 0xFFFFFFFF;const q=v=>min(511,round(max(0,v)/k));return (q(r)|q(g)<<9|q(b)<<18|x<<27)>>>0
 }
-export function unpack(w,out=[0,0,0]){const k=Math.pow(2,((w>>>27)-24));out[0]=(w&511)*k;out[1]=(w>>>9&511)*k;out[2]=(w>>>18&511)*k;return out}
+const EXP2=Float64Array.from({length:32},(_,e)=>Math.pow(2,e-24))
+export function unpack(w,out=[0,0,0]){const k=EXP2[w>>>27];out[0]=(w&511)*k;out[1]=(w>>>9&511)*k;out[2]=(w>>>18&511)*k;return out}
 
 // --- one block, 32 bits. A full block: what it is, and later where its light is kept.
 // An empty one: how far you may stride in any direction, how far toward the sun, and whether the sun is already known.
@@ -90,8 +91,8 @@ export function* growDaylight(grid,{sky,look=cityLook,bounce=true,disc=.024,marg
 
   // --- where the light of each open face is kept
   const colour=new Float32Array(768),glow=new Float32Array(768);for(const [id,v] of Object.entries(look)){if(!(id>=0&&id<256))throw new RangeError('look');for(let k=0;k<3;k++){colour[id*3+k]=min(.95,max(0,v[k]));glow[id*3+k]=max(0,v[4+k]??0)*(share[v[7]??0]??1)}}
-  const tiles=from?.tiles??new Uint32Array(bounce?ROOMS*4:0),held=from?.held??new Float32Array(bounce?ROOMS*3:0),times=from?.times??new Uint8Array(bounce?ROOMS:0),home=from?.home??new Int32Array(bounce?ROOMS:0).fill(-1),fresh=new Uint8Array(bounce?ROOMS:0),rows=new Uint8Array(HIGH)
-  const spare=from?.spare??[[],[],[],[],[],[],[]];let used=from?.used??0,soft=[],first=[],firstAt=0,close=[],closeAt=0,level=1,tc=0
+  const tiles=from?.tiles??new Uint32Array(bounce?ROOMS*4:0),held=from?.held??new Float32Array(bounce?ROOMS*3:0),times=from?.times??new Uint8Array(bounce?ROOMS:0),home=from?.home??new Int32Array(bounce?ROOMS:0).fill(-1),fresh=new Uint8Array(bounce?ROOMS:0),inClose=new Uint8Array(bounce?ROOMS:0),inLocal=new Uint8Array(bounce?ROOMS:0),flushMark=new Uint8Array(bounce?ROOMS:0),rows=new Uint8Array(HIGH);let metaVer=1
+  const spare=from?.spare??[[],[],[],[],[],[],[]];let used=from?.used??0,soft=[],first=[],firstAt=0,close=[],closeAt=0,localQ=[],localAt=0,level=1,tc=0
   const solid=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<X&&y<Y&&z<Z&&!!(words[x+X*(z+Z*y)]&ID)
   const openOf=(x,y,z)=>{let m=0;for(let f=0;f<6;f++){const d=NEXT[f];if(y+d[1]>=0&&!solid(x+d[0],y+d[1],z+d[2]))m|=1<<f}return m}
   const tileOf=(w,f)=>(w>>>SLOT&0x3FFFF)+bits6[w>>>OPEN&(1<<f)-1]
@@ -124,19 +125,41 @@ export function* growDaylight(grid,{sky,look=cityLook,bounce=true,disc=.024,marg
   }
   // Rule: a corner is the mean of the faces that meet there on the same side of the same wall. Two faces that share a corner agree on it, so no seam shows.
   function smooth(t){
-    const h=home[t];if(h<0)return;const i=floor(h/8),f=h&7,x=i%X,y=floor(i/(X*Z)),z=floor(i/X)%Z,n=NEXT[f],u=ALONG[f],v=UPWARD[f],c=[x,y,z]
-    const at=(p,q)=>{const e=[x,y,z];e[u]+=p;e[v]+=q;if(e[u]<0||e[v]<0||e[u]>=size[u]||e[v]>=size[v])return -1;const w=words[e[0]+X*(e[2]+Z*e[1])];return w&ID&&w>>>OPEN&(1<<f)?tileOf(w,f)*3:-1}
-    const clear=(p,q)=>{const e=[c[0]+n[0],c[1]+n[1],c[2]+n[2]];e[u]+=p;e[v]+=q;return !solid(e[0],e[1],e[2])}
-    for(let q=0;q<2;q++)for(let p=0;p<2;p++){const a=p*2-1,b=q*2-1,A=at(a,0),B=at(0,b),C=clear(a,0)||clear(0,b)?at(a,b):-1,l=t*3;let k=1,r=held[l],g=held[l+1],s=held[l+2]
-      for(const m of [A,B,C])if(m>=0){r+=held[m];g+=held[m+1];s+=held[m+2];k++}
-      tiles[(((t>>>10)*2+q)*WIDE+(t&WIDE-1))*2+p]=pack(r/k,g/k,s/k)}
+    const h=home[t];if(h<0)return;const i=floor(h/8),f=h&7,x=i%X,y=floor(i/(X*Z)),z=floor(i/X)%Z,n=NEXT[f],nx=x+n[0],ny=y+n[1],nz=z+n[2],u=ALONG[f],v=UPWARD[f]
+    const ux=u===0?1:0,uy=u===1?1:0,uz=u===2?1:0,vx=v===0?1:0,vy=v===1?1:0,vz=v===2?1:0,l=t*3,rowBase=(((t>>>10)*2)*WIDE+(t&WIDE-1))*2,fBit=1<<f
+    for(let q=0;q<2;q++){
+      const b=q*2-1,bx=x+vx*b,by=y+vy*b,bz=z+vz*b
+      const B=bx>=0&&by>=0&&bz>=0&&bx<X&&by<Y&&bz<Z?((words[bx+X*(bz+Z*by)]&ID)&&((words[bx+X*(bz+Z*by)]>>>OPEN)&fBit)?tileOf(words[bx+X*(bz+Z*by)],f)*3:-1):-1
+      const cB=!solid(nx+vx*b,ny+vy*b,nz+vz*b),rowOff=rowBase+q*2*WIDE
+      for(let p=0;p<2;p++){
+        const a=p*2-1,ax=x+ux*a,ay=y+uy*a,az=z+uz*a
+        const A=ax>=0&&ay>=0&&az>=0&&ax<X&&ay<Y&&az<Z?((words[ax+X*(az+Z*ay)]&ID)&&((words[ax+X*(az+Z*ay)]>>>OPEN)&fBit)?tileOf(words[ax+X*(az+Z*ay)],f)*3:-1):-1
+        let C=-1
+        if(cB||!solid(nx+ux*a,ny+uy*a,nz+uz*a)){const cx=ax+vx*b,cy=ay+vy*b,cz=az+vz*b;if(cx>=0&&cy>=0&&cz>=0&&cx<X&&cy<Y&&cz<Z){const wc=words[cx+X*(cz+Z*cy)];if((wc&ID)&&((wc>>>OPEN)&fBit))C=tileOf(wc,f)*3}}
+        let k=1,r=held[l],g=held[l+1],s=held[l+2]
+        if(A>=0){r+=held[A];g+=held[A+1];s+=held[A+2];k++}
+        if(B>=0){r+=held[B];g+=held[B+1];s+=held[B+2];k++}
+        if(C>=0){r+=held[C];g+=held[C+1];s+=held[C+2];k++}
+        tiles[rowOff+p]=pack(r/k,g/k,s/k)
+      }
+    }
     rows[t>>>10]=1
   }
   const flush=()=>whole(flushing())
   function* flushing(){ // corners that touch a changed face change with it
-    const list=soft;soft=[];let n=0;const all=new Set();for(const t of list){if(++n%4000===0)yield;fresh[t]=0;const h=home[t];if(h<0)continue;const i=floor(h/8),f=h&7,c=[i%X,floor(i/(X*Z)),floor(i/X)%Z],u=ALONG[f],v=UPWARD[f]
-      for(let q=-1;q<2;q++)for(let p=-1;p<2;p++){const e=[...c];e[u]+=p;e[v]+=q;if(e[u]<0||e[v]<0||e[u]>=size[u]||e[v]>=size[v])continue;const w=words[e[0]+X*(e[2]+Z*e[1])];if(w&ID&&w>>>OPEN&(1<<f))all.add(tileOf(w,f))}}
-    for(const t of all){if(++n%3000===0)yield;smooth(t)}
+    const list=soft;soft=[];let n=0;const all=[]
+    for(let idx=0;idx<list.length;idx++){
+      const t=list[idx];if(++n%4000===0)yield;fresh[t]=0;const h=home[t];if(h<0)continue
+      const i=floor(h/8),f=h&7,x=i%X,y=floor(i/(X*Z)),z=floor(i/X)%Z,u=ALONG[f],v=UPWARD[f]
+      const ux=u===0?1:0,uy=u===1?1:0,uz=u===2?1:0,vx=v===0?1:0,vy=v===1?1:0,vz=v===2?1:0,fBit=1<<f
+      for(let q=-1;q<2;q++)for(let p=-1;p<2;p++){
+        const ex=x+ux*p+vx*q,ey=y+uy*p+vy*q,ez=z+uz*p+vz*q
+        if(ex<0||ey<0||ez<0||ex>=X||ey>=Y||ez>=Z)continue
+        const w=words[ex+X*(ez+Z*ey)]
+        if((w&ID)&&((w>>>OPEN)&fBit)){const id=tileOf(w,f);if(!flushMark[id]){flushMark[id]=1;all.push(id)}}
+      }
+    }
+    for(let idx=0;idx<all.length;idx++){if(++n%3000===0)yield;const t=all[idx];flushMark[t]=0;smooth(t)}
   }
 
   // --- a line through the city. One read a stride, and no block is ever stepped over.
@@ -168,7 +191,7 @@ export function* growDaylight(grid,{sky,look=cityLook,bounce=true,disc=.024,marg
   const rim=(s,i,j)=>{const l=hypot(s[0],s[2]),e=l>1e-3?[s[2]/l,0,-s[0]/l]:[1,0,0],f=[s[1]*e[2]-s[2]*e[1],s[2]*e[0]-s[0]*e[2],s[0]*e[1]-s[1]*e[0]];return s.map((v,k)=>v+i*e[k]+j*f[k])} // a line to a place on the sun's face
   let S=null,top=0;const todo=new Uint8Array(N).fill(1);let soon=[],cursor=0,round=0,grow=[]
   function aim(next){
-    if(!next?.sun)throw new TypeError('sky');sky=next;const held_=from&&!S;if(bounce)guess();if(bounce&&!held_){for(let t=0;t<used;t++)times[t]=min(times[t],1);level=1;tc=0}
+    if(!next?.sun)throw new TypeError('sky');sky=next;metaVer++;standPool.length=0;stands[0]=stands[1]=stands[2]=null;const held_=from&&!S;if(bounce)guess();if(bounce&&!held_){for(let t=0;t<used;t++)times[t]=min(times[t],1);for(let k=closeAt;k<close.length;k++)inClose[close[k]]=0;close=[];closeAt=0;for(let k=localAt;k<localQ.length;k++)inLocal[localQ[k]]=0;localQ=[];localAt=0;level=1;tc=0}
     if(S&&S.sun[0]*sky.sun[0]+S.sun[1]*sky.sun[1]+S.sun[2]*sky.sun[2]>=1-margin*margin/2)return // the sun has hardly moved: what is known still holds
     const s=sky.sun,a=[0,1,2].reduce((p,q)=>abs(s[q])>abs(s[p])?q:p),u=a===0?1:0,v=a===2?1:2,A=size[a],U=size[u],V=size[v]
     const tau=disc+margin,E=1e-3,q=abs(s[a]),ru=s[u]/q,rv=s[v]/q,eu=tau*(1+abs(ru))/(q-tau),ev=tau*(1+abs(rv))/(q-tau)
@@ -218,10 +241,24 @@ export function* growDaylight(grid,{sky,look=cityLook,bounce=true,disc=.024,marg
     }
     for(const [lo,hi,moved] of boxes.values())if(moved)forget(lo,hi)
     for(const i of ring)dress(i)
-    if(bounce&&boxes.size){ // faces nearby look again first, everyone else when there is time
-      const again=max(1,floor(rounds*.65));for(let t=0;t<used;t++)if(times[t]>again)times[t]=again
-      const R=min(20,8+floor(sqrt(ring.size)/8));for(const [lo,hi] of boxes.values())for(let y=max(0,lo[1]-R);y<=min(Y-1,hi[1]+R);y++)for(let z=max(0,lo[2]-R);z<=min(Z-1,hi[2]+R);z++)for(let x=max(0,lo[0]-R),i=x+X*(z+Z*y);x<=min(X-1,hi[0]+R);x++,i++){const w=words[i];if(w&ID&&w>>>OPEN)for(let k=0,t=w>>>SLOT&0x3FFFF,n=bits6[w>>>OPEN];k<n;k++)if(times[t+k]>2){times[t+k]=2;close.push(t+k)}}
-      level=1;tc=0
+    if(bounce&&boxes.size){ // localized near + mid bounce refresh; converges crater + nearby faces all the way to rounds without whole-city sweep
+      metaVer++
+      const again=max(1,floor(rounds*.65)),enough=min(6,rounds),R=min(20,8+floor(sqrt(ring.size)/8)),Rfar=min(36,14+floor(sqrt(ring.size)/4))
+      for(let si=0;si<standPool.length;si++)standPool[si].lastTime=NaN
+      for(const [lo,hi] of boxes.values()){
+        const pad=(Rfar+4)*bay,bx0=(lo[0]-X/2)*bay-pad,bx1=(hi[0]-X/2+1)*bay+pad,by0=lo[1]*bay-pad,by1=(hi[1]+1)*bay+pad,bz0=(lo[2]-Z/2)*bay-pad,bz1=(hi[2]-Z/2+1)*bay+pad
+        for(let si=standPool.length-1;si>=0;si--){const sp=standPool[si].p;if(sp[0]>=bx0&&sp[0]<=bx1&&sp[1]>=by0&&sp[1]<=by1&&sp[2]>=bz0&&sp[2]<=bz1){const gone=standPool.splice(si,1)[0];for(let slot=0;slot<3;slot++)if(stands[slot]===gone)stands[slot]=null}}
+        const y0=max(0,lo[1]-Rfar),y1=min(Y-1,hi[1]+Rfar),z0=max(0,lo[2]-Rfar),z1=min(Z-1,hi[2]+Rfar),x0=max(0,lo[0]-Rfar),x1=min(X-1,hi[0]+Rfar)
+        for(let y=y0;y<=y1;y++){const yNear=y>=lo[1]-R&&y<=hi[1]+R
+          for(let z=z0;z<=z1;z++){const zNear=yNear&&z>=lo[2]-R&&z<=hi[2]+R
+            for(let x=x0,i=x+X*(z+Z*y);x<=x1;x++,i++){const w=words[i];if((w&ID)&&(w>>>OPEN)){
+              const isNear=zNear&&x>=lo[0]-R&&x<=hi[0]+R,target=isNear?2:again
+              for(let k=0,t=w>>>SLOT&0x3FFFF,n=bits6[w>>>OPEN];k<n;k++){const id=t+k;if(times[id]>target)times[id]=target;if(isNear&&times[id]<enough&&!inClose[id]){inClose[id]=1;close.push(id)}if(times[id]<rounds&&!inLocal[id]){inLocal[id]=1;localQ.push(id)}}
+            }}
+          }
+        }
+      }
+      if(level<=rounds+1){level=min(level,1);tc=0}
     }
   }
   function work(units=20000){
@@ -235,13 +272,13 @@ export function* growDaylight(grid,{sky,look=cityLook,bounce=true,disc=.024,marg
     }
     if(bounce){
       while(left>0&&firstAt<first.length){const t=first[firstAt++];if(home[t]>=0&&!times[t])left-=gather(t)}if(firstAt===first.length&&firstAt){first=[];firstAt=0}
-      while(left>0&&closeAt<close.length){const t=close[closeAt++];if(home[t]>=0&&times[t]<enough){left-=gather(t);if(times[t]<enough)close.push(t)}}if(closeAt===close.length&&closeAt){close=[];closeAt=0}
+      while(left>0&&closeAt<close.length){const t=close[closeAt++];inClose[t]=0;if(home[t]>=0&&times[t]<enough){left-=gather(t);if(times[t]<enough&&!inClose[t]){inClose[t]=1;close.push(t)}}}if(closeAt===close.length&&closeAt){close=[];closeAt=0}
       while(left>0&&level<2)sweep()
     }
     if(sky.up)while(left>0&&round<2){if(cursor>=N){cursor=0;round++;continue}const i=cursor++;if(!todo[i]||words[i]&ID)continue;todo[i]=0;left-=ask(i)}
-    if(bounce){while(left>0&&level<=rounds+1)sweep();if(soft.length)flush()}
+    if(bounce){while(left>0&&level<=rounds+1)sweep();while(left>0&&localAt<localQ.length){const t=localQ[localAt++];inLocal[t]=0;if(home[t]>=0&&times[t]<rounds){left-=gather(t);if(times[t]<rounds&&!inLocal[t]){inLocal[t]=1;localQ.push(t)}}}if(localAt===localQ.length&&localAt){localQ=[];localAt=0}if(soft.length)flush()}
     function sweep(){if(tc>=used){tc=0;level++;return}const t=tc++;if(level>rounds){smooth(t);left-=2;return}if(home[t]>=0&&times[t]<level)left-=gather(t);else left-=1/32}
-    return grow.length+(sky.up?soon.length+(2-round)*N-cursor:0)+(bounce?first.length-firstAt+close.length-closeAt+max(0,rounds+2-level)*(used+1)-tc:0)
+    return grow.length+(sky.up?soon.length+(2-round)*N-cursor:0)+(bounce?first.length-firstAt+close.length-closeAt+localQ.length-localAt+max(0,rounds+2-level)*(used+1)-tc:0)
   }
 
   // --- questions
@@ -263,9 +300,9 @@ export function* growDaylight(grid,{sky,look=cityLook,bounce=true,disc=.024,marg
     if(all)for(let j=0;j<3;j++)back[j]/=all;return back
   }
   // --- people. They are not in the grid, so they bring their own shape: a few capsules that shade the ground, and a place that knows its light.
-  let folk=[];const stands=[null,null,null]
+  let folk=[];const stands=[null,null,null],standPool=[],STAND_POOL_MAX=12;let standStamp=0
   function bodies(list){
-    if(!Array.isArray(list)||list.length>8)throw new RangeError('bodies');folk=list.map(b=>{const a=good(b?.a,3,'body'),e=good(b?.b,3,'body');if(!(b.r>0&&b.r<100))throw new RangeError('body');return Object.freeze({a,b:e,r:b.r})})
+    if(!Array.isArray(list)||list.length>8)throw new RangeError('bodies');folk=list.map(b=>{const a=good(b?.a,3,'body'),e=good(b?.b,3,'body');if(!(b.r>0&&b.r<100))throw new RangeError('body');return Object.freeze({a,b:e,r:b.r})});metaVer++
   }
   // How much of the sun and of the sky the people leave to a point.
   function folkShade(p,n,out){
@@ -279,11 +316,32 @@ export function* growDaylight(grid,{sky,look=cityLook,bounce=true,disc=.024,marg
     out[0]=sun;out[1]=open
   }
 
-  // The light around one person, on six sides. Asked again as they move: a big jump starts over, a step blends in.
-  function stand(k,p){
-    if(!(k===0||k===1||k===2))throw new RangeError('stand');p=good(p,3,'stand');const s=stands[k],o=toBlocks(p),far=!s||hypot(p[0]-s.p[0],p[1]-s.p[1],p[2]-s.p[2])>6,cube=far?NEXT.map(()=>[0,0,0]):s.cube,turns=far?4:1,c=[0,0,0],d=[0,0,0];let n=s&&!far?s.n:0
-    for(let q=0;q<turns;q++,n++)for(let f=0;f<6;f++){const a=f>>1,sg=f&1?-1:1,u=ALONG[f],v=UPWARD[f],e=[0,0,0];for(let i=0;i<LINES;i++){const r=(n%ENOUGH*LINES+i)*5;d[a]=rays[r+2]*sg;d[u]=rays[r];d[v]=rays[r+1];most=left=400;meet(o,d,0,e,c);for(let j=0;j<3;j++)e[j]+=c[j]/LINES}const w=far?1/(q+1):.15;for(let j=0;j<3;j++)cube[f][j]+=(e[j]-cube[f][j])*w}
-    stands[k]={p,cube,n}
+  // The light around one person, on six sides. Pooled by proximity so multiple cameras never thrash each other's probes.
+  const standO=[0,0,0],standD=[0,0,0],standC=[0,0,0],standE=[0,0,0]
+  function stand(k,p,time=NaN){
+    if(!(k===0||k===1||k===2))throw new RangeError('stand');p=good(p,3,'stand');standStamp++
+    let s=stands[k],bestD=s?hypot(p[0]-s.p[0],p[1]-s.p[1],p[2]-s.p[2]):1e9
+    if(bestD>6){s=null;bestD=6;for(let i=0;i<standPool.length;i++){const q=standPool[i];if((k!==0&&q===stands[0])||(k!==1&&q===stands[1])||(k!==2&&q===stands[2]))continue;const d_=hypot(p[0]-q.p[0],p[1]-q.p[1],p[2]-q.p[2]);if(d_<=bestD){bestD=d_;s=q}}}
+    const far=!s
+    if(!far){
+      s.usedAt=standStamp
+      const sameTick=Number.isFinite(time)&&s.lastTime===time
+      const stillConverged=bestD<.12&&s.n>=8&&((++s.skip)%3!==0)
+      if(sameTick||stillConverged){stands[k]=s;metaVer++;return}
+    }
+    standO[0]=p[0]/bay+X/2;standO[1]=p[1]/bay;standO[2]=p[2]/bay+Z/2
+    const cube=far?NEXT.map(()=>[0,0,0]):s.cube,turns=far?4:1;let n=far?0:s.n
+    for(let q=0;q<turns;q++,n++)for(let f=0;f<6;f++){
+      const a=f>>1,sg=f&1?-1:1,u=ALONG[f],v=UPWARD[f];standE[0]=standE[1]=standE[2]=0
+      for(let i=0;i<LINES;i++){const r=(n%ENOUGH*LINES+i)*5;standD[a]=rays[r+2]*sg;standD[u]=rays[r];standD[v]=rays[r+1];most=left=400;meet(standO,standD,0,standE,standC);standE[0]+=standC[0]/LINES;standE[1]+=standC[1]/LINES;standE[2]+=standC[2]/LINES}
+      const w=far?1/(q+1):.15;cube[f][0]+=(standE[0]-cube[f][0])*w;cube[f][1]+=(standE[1]-cube[f][1])*w;cube[f][2]+=(standE[2]-cube[f][2])*w
+    }
+    if(far){
+      s={p,cube,n,usedAt:standStamp,lastTime:time,skip:0}
+      if(standPool.length>=STAND_POOL_MAX){let oldI=0;for(let i=1;i<standPool.length;i++)if(standPool[i].usedAt<standPool[oldI].usedAt)oldI=i;standPool[oldI]=s}
+      else standPool.push(s)
+    }else{s.p=p;s.n=n;s.lastTime=time}
+    stands[k]=s;metaVer++
   }
 
   // --- the whole answer. Everything below is done the same way, in the same order, by the shader.
@@ -343,6 +401,13 @@ export function* growDaylight(grid,{sky,look=cityLook,bounce=true,disc=.024,marg
     return out
   }
   // What a line from a place in the open meets, for a lens or for water.
+  const mfO=[0,0,0],mfD=[0,0,0],mfSkyD=[0,0,0],mfRest=[0,0,0]
+  function mirrorFast(px,py,pz,dx,dy,dz,stepMost,out){
+    mfO[0]=px/bay+X/2;mfO[1]=py/bay;mfO[2]=pz/bay+Z/2;mfD[0]=dx;mfD[1]=dy;mfD[2]=dz
+    mfSkyD[0]=dx;mfSkyD[1]=abs(dy);mfSkyD[2]=dz;most=left=stepMost
+    return meet(mfO,mfD,0,skyAt(sky,mfSkyD,mfRest),out)
+  }
+  const insideFast=(px,py,pz)=>solid(floor(px/bay+X/2),floor(py/bay),floor(pz/bay+Z/2))
   function mirror(p,d,{step=STEPS.wide}={}){p=good(p,3,'point');d=good(d,3,'direction');most=left=step.most;return meet(toBlocks(p),d,0,skyAt(sky,[d[0],abs(d[1]),d[2]]),[0,0,0])}
   const gives=id=>[glow[id*3],glow[id*3+1],glow[id*3+2]]
   // Everything that took time to work out, to carry on with somewhere else.
@@ -351,7 +416,7 @@ export function* growDaylight(grid,{sky,look=cityLook,bounce=true,disc=.024,marg
   if(from&&!(sky.sun[0]*from.sun[0]+sky.sun[1]*from.sun[1]+sky.sun[2]*from.sun[2]>=1-margin*margin/2))throw new RangeError('sun: this light was kept for another hour')
   yield;aim(sky);if(!from)for(let i=0,n=0;i<N;i++)if(words[i]&ID||room(i)===1){if(n++%3000===0)yield;dress(i)}
   first=[];cells=null;yield* flushing() // After the first picture, Blood can replace the live grid view.
-  return {X,Y,Z,bay,words,tiles,rows,look,walk,quick,inside:p=>{const c=toBlocks(p).map(floor);return solid(c[0],c[1],c[2])},sunAt,glowAt,gives,light,mirror,bodies,stand,touch,work,aim,keep,missed,get sky(){return sky},get used(){return used},get spent(){return most-left},
+  return {X,Y,Z,bay,words,tiles,rows,look,walk,quick,inside:p=>{const c=toBlocks(p).map(floor);return solid(c[0],c[1],c[2])},insideFast,sunAt,glowAt,gives,light,mirror,mirrorFast,bodies,stand,touch,work,aim,keep,missed,get sky(){return sky},get used(){return used},get spent(){return most-left},
     // For the card: what changed since it last asked, and the few numbers it needs beside the two pictures.
-    card:{size,changed,rows,disc,paint:()=>{const p=new Uint32Array(128);for(let i=0;i<64;i++){p[i*2]=pack(colour[i*3],colour[i*3+1],colour[i*3+2]);p[i*2+1]=pack(glow[i*3],glow[i*3+1],glow[i*3+2])}return p},folk:()=>folk,stands:()=>stands,plain:plainSky,rim:()=>[rim([0,0,0],0,0),rim(sky.sun,1,0).map((v,k)=>v-sky.sun[k]),rim(sky.sun,0,1).map((v,k)=>v-sky.sun[k])],top:()=>top,main:()=>S.a}}
+    card:{size,changed,rows,disc,ver:()=>metaVer,paint:()=>{const p=new Uint32Array(128);for(let i=0;i<64;i++){p[i*2]=pack(colour[i*3],colour[i*3+1],colour[i*3+2]);p[i*2+1]=pack(glow[i*3],glow[i*3+1],glow[i*3+2])}return p},folk:()=>folk,stands:()=>stands,plain:plainSky,rim:()=>[rim([0,0,0],0,0),rim(sky.sun,1,0).map((v,k)=>v-sky.sun[k]),rim(sky.sun,0,1).map((v,k)=>v-sky.sun[k])],top:()=>top,main:()=>S.a}}
 }

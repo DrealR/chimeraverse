@@ -1,23 +1,29 @@
+import {behind} from '../own-bodies/behind.mjs'
+import {ownBodies} from '../own-bodies/first.mjs'
+import {fromAddress} from './harbor/steps.mjs'
+import {harborTime} from './onward/lookout.mjs'
 import {label as bookName,openBook,introduction} from './books/company.mjs'
-import {canFly,depart,LAUNCH} from './moving/flight.mjs'
-import {interval,nextDash} from './moving/interval.mjs'
-import {locked as ridingBeam} from './moving/aside.mjs'
 // The Games on the page: thirty in one city, and you among them, or beside one of them.
 // The page lends its hands, its lens and its ears, and gets them back where they were. The match itself is games.mjs and knows no page.
 //
 // Rule: the law runs in whole steps. A picture that comes late gets fewer of them, never a different match.
 import {landfall,nextExchange} from './last-fall/mark.mjs'
 import {fieldPage} from '../join-field/page.mjs'
+import {asked} from '../kit.mjs'
 import {makeFalls} from './last-fall/law.mjs'
+import {rotation,locked as ridingBeam} from './moving/rotation.mjs'
 import {STEP} from '../arena.mjs'
+import {canFly,depart,LAUNCH} from './moving/flight.mjs'
 import {revealCoast} from './harbor/coast.mjs'
+import {comeFrom} from './onward/picture.mjs'
+import {SIGHT} from './onward/law.mjs'
 
 // Keep the flight's moving origin. Only the ground swaps when the
 // destination becomes nearer. Build the next field in spare slices.
-export function crossingPort({from,to,route,grounds,view}){
+export function crossingPort({from,to,route,grounds,view,quarters=1}){
  const slot=to===3?0:to,port=route?.[slot],left=from===3?0:from
  if(!port?.key||!port.top||!route[left]?.top||!view.work||from===to)return null
- const grid=revealCoast(to===3?'breakwater':port.key,grounds.get(to),slot,view)
+ const grid=revealCoast(to===3?'breakwater':port.key,grounds.get(to),slot,view,quarters)
  grounds.set(to,grid)
  const there={city:slot,grid},here={city:left,grid:grounds.get(from)}
  const range=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])
@@ -37,9 +43,11 @@ import {cellAt} from './camera.mjs'
 import {games,MOST} from './games.mjs'
 import {makeStage} from './stage.mjs'
 import {doorstep,makeTable} from './door.mjs'
+import {inFrame} from './moving/exchange-scene.mjs'
 import {makeWords,line,names} from './words.mjs'
 import {WAYS} from './ways.mjs'
-import {circuit,venue,tour,EDITION} from './harbor/circuit.mjs'
+import {interval,nextDash} from './moving/interval.mjs'
+import {circuit,venue,tour,EDITION,who} from './harbor/circuit.mjs'
 import {spot} from './harbor/arena-sound.mjs'
 import {makeTries} from './tries.mjs'
 import {words as gift} from '../morelight.mjs'
@@ -63,14 +71,15 @@ export function worth(g,now){let best=-1,most=-1e9;const t=g.s.time
 
 export function makeGames(game){
   const params=new URLSearchParams(globalThis.location?.search??''),many=max(2,min(MOST,Number(params.get('many'))||MOST)),first=Number(params.get('games'))||1
-  const words=makeWords(),door=doorstep(),table=makeTable({calm:game.calm}),stage=makeStage({phone:game.phone,calm:game.calm,town:game.town,airDesk:game.airDesk,airLevel:game.airLevel})
+  const words=makeWords(),door=doorstep(),table=makeTable({calm:game.calm}),stage=makeStage({phone:game.phone,calm:game.calm,town:game.town,airDesk:game.airDesk,airLevel:game.airLevel,alive:params.get('alive')==='0'?0:1})
   const grounds=new Map()
   let g=null,follow=-1,resume=null,count=0,acc=0,age=0,after=0,land=null,ready=false,auto=true,idle=0,since=0,pick=null,right=null,time=0,wind=0,joins=null,pressed=false,spent={law:0,draw:0,n:0},tap=null,wants=params.has('games'),inside=true,home=null,facing=null,locked=null,tries=null,list=0,ended=true,activeOwn=false;const cross=crossed() // inside: you are in it as yourself. home: how the town was looked at. facing: where to look first
   let field=params.has('ringside')?2:params.has('field')?MOST:0,matchNo=0
   const cup=circuit(),startHere=!params.has('city')&&!params.has('games')&&!params.has('ringside')
   const backTo=startHere&&(!field||params.has('circuit'))?cup.resume:null
   if(startHere&&(params.has('circuit')))field=MOST
-  let returning=backTo
+  const explicitSeat=startHere&&params.has('circuit')&&(params.has('play')||params.has('watch')||params.has('legend'))
+  let returning=explicitSeat&&backTo?{...backTo,play:false,queued:false}:backTo
   const showEntry=entry(take)
   function strip(open=false){
     showEntry({open,active:!!g,edition:EDITION,field:field===MOST,round:matchNo,seat:g?.seat??-1,
@@ -86,40 +95,44 @@ export function makeGames(game){
   if(field)wants=true
   let promised=null,walkIn=0,trip=null
   const launchable=()=>!friends.on&&field===MOST&&canFly(g,matchNo,{auto,inside,pending:!!promised,routed:!!game.route})
-  const falls=makeFalls(landfall)
+  const falls=makeFalls(landfall),bodies=field===MOST&&ownBodies(params)
   const up=()=>g.s.f.filter(f=>!f.out).map(f=>({i:f.i,at:f.x}))
   let borrowed=-1
   const friends=fieldPage({game,leave,join:joinSeat,release:()=>rise(),watching:()=>follow,
     follow:k=>{if(typeof k==='number'){if(k<0)follow=-1;else to(k);auto=false;idle=0}else tap=k},
     before:()=>stage.before(),
     fall:name=>words.say([name+' fell. You’re watching. Choose another fighter when you like.',5],3),
-    arrive(f){borrowed=-1;promised=null;tries=null;activeOwn=false;if(f.match!==g)begin(f)},
+    arrive(f){borrowed=-1;promised=null;tries=null;activeOwn=false;if(f.match!==(g?.live??g))begin(f)},
     after(){if(g.seat!==borrowed){borrowed=g.seat;if(borrowed>=0)sit(borrowed,true);else rise(true,true)}
-      after_();if(g.result&&!ended){game.release();finish('over')}}})
+      g.follow?.();after_();if(g.result&&!ended){game.release();finish('over')}}})
   function begin(shared){
     trip=null
     if(shared){finish('changed');matchNo=shared.round-1;inside=false}
     const initial=shared?null:returning;returning=null
     const taking=!shared&&field===MOST&&(initial?.play===true||g&&g===promised&&g.result&&g.seat<0)
     promised=null
-    const stop=field===MOST&&game.route?venue(matchNo+1):0,planet=stop===3?0:stop,destination=game.route?.[planet],slot=field===MOST?stop:-1
+    const stop=field===MOST&&game.route?venue(matchNo+1):0,planet=stop===3?0:stop,destination=game.route?.[planet],slot=field===MOST?stop:-1,down=g?.result?g.s.f.filter(f=>f.out).map(f=>f.i):[]
     land=shared?null:grounds.get(slot)??null
-    const old=land?.cells.slice();g=shared?.match??games({seed:field===2?first+Math.floor(matchNo/2):first+count++,many:field||many,show:!!field,routing:field===MOST?1:0,contest:2,mediumRevision:field===MOST?1:0,walls:2,powers:field===MOST?2:0,swap:field===2&&!!(matchNo%2),town:stop===3?'breakwater':destination?.key,place:destination?.seed??game.place,land,own:(inside&&!field||field===MOST)?{name:game.own()}:null});land=g.s.grid;grounds.set(slot,land);if(field)matchNo++
+    const old=land?.cells.slice();g=shared?.match??games({seed:field===2?first+Math.floor(matchNo/2):first+count++,many:field||many,show:!!field,routing:field===MOST?1:0,wary:1,bed:1,apart:1,townfolk:(function openDoors(field,most,params) {
+  if(field!==most)return 0
+  if(params.has('townfolk'))return params.get('townfolk')==='0'?0:1
+  return params.has('circuit')||params.has('field')?1:0
+})(field,MOST,params),contest:2,takeover:3,gear:field===MOST?asked(params):0,quarters:field===MOST&&params.get('quarters')!=='0'?1:0,ground:fromAddress(params,field===MOST),mediumRevision:field===MOST?1:0,walls:2,powers:field===MOST?2:0,swap:field===2&&!!(matchNo%2),town:stop===3?'breakwater':destination?.key,place:destination?.seed??game.place,land,own:(inside&&!field||field===MOST)?{name:game.own()}:null});if(bodies&&!shared)g=behind(g,{hold:()=>friends.on});land=g.s.grid;grounds.set(slot,land);if(field)matchNo++
     if(field){cup.begin(g,matchNo,stop);g.planet=planet;g.port=destination;g.scene=game.districts?.[planet]}else cup.clear()
     if(old){const changed=new Set();for(let i=0;i<old.length;i++)if(old[i]!==land.cells[i])changed.add(i);game.view().mark(land,changed)}else if(shared||!friends.invited)game.view().dawn?.(land,planet)
-    walkIn=field===MOST?2.45:0;stage.begin(g);follow=field===MOST&&!inside?worth(g,-1):-1;acc=age=after=since=0;ready=false;auto=true;idle=0;joins=null;pick=choice(['left','right','in','all']);tries=g.own>=0?makeTries({g,i:g.own}):null;list=0;ended=false;activeOwn=false;words.fresh?.();words.list(null)
-    if(shared){walkIn=0;age=OPENS+.01}else friends.begin(field===MOST?g:null,matchNo)
+    g.onward=shared||field!==MOST||params.get('onward')==='0'?null:comeFrom(g,stop,tour,down);walkIn=field===MOST?2.45+(g.onward?SIGHT:0):0;stage.begin(g);follow=field===MOST&&!inside?(rotation(g)?.kick??3):-1;acc=age=after=since=0;ready=false;auto=true;idle=0;joins=null;pick=choice(['left','right','in','all']);tries=g.own>=0?makeTries({g,i:g.own}):null;list=0;ended=false;activeOwn=false;words.fresh?.();words.list(null)
+    if(shared){walkIn=0;age=OPENS+.01}else friends.begin(field===MOST?g.live??g:null,matchNo)
     if(inside||taking)sit(g.own)
     else if(initial?.queued===true)reserve(true)
     strip()
   }
   function enter({watch=false}={}){inside=!watch;resume??=pauseSquare();game.start();words.at(true);if(!friends.waitingGuest())begin()}
-  function leave(){if(!g&&!friends.blind)return;stage.closeSide(game.view());friends.close(true);trip=null;promised=null;cup.clear();field=0;tap=null;right=null;finish('left');words.list(null);g=null;game.release(true);if(home)game.stand(...home);home=facing=null;stage.rest();words.at(false);resume?.();resume=null;door.shut();strip(true)}
+  function leave(){if(!g&&!friends.blind)return;friends.close(true);trip=null;promised=null;cup.clear();field=0;tap=null;right=null;finish('left');words.list(null);g=null;game.release(true);if(home)game.stand(...home);home=facing=null;stage.rest();words.at(false);resume?.();resume=null;door.shut();strip(true)}
   const who=()=>follow>=0?g.s.f[follow]:null
   // The camera of the town turns to where you should look first. Before it has ever been held it cannot, so it is asked again one picture later.
   function face(){if(facing===null)return;const was=game.stand(facing);if(was){home??=was;facing=null}}
   function to(i,{by='hand'}={}){if(i<0||i===follow)return;follow=i;since=0;if(by==='hand'){auto=false;idle=0}}
-  function sit(i,agreed=false){if(friends.on&&!agreed)return friends.take(i);if(i<0||g.result||g.s.f[i].out)return;if(i===g.own)activeOwn=true;promised=null;g.reserved=false;const x=g.s.f[i].x,seen=follow===i&&age>1;follow=i;joins=null;pressed=true;locked=null;game.release();if(!agreed)g.step({seat:i,move:[0,0,0]});if(field)cup.standby();if(!agreed)after_()
+  function sit(i,agreed=false){if(friends.on&&!agreed)return friends.take(i);if(i<0||g.result||g.s.f[i].out||g.live&&(g.live.result||g.live.s.f[i].out))return;if(i===g.own)activeOwn=true;promised=null;g.reserved=false;const x=g.s.f[i].x,seen=follow===i&&age>1;follow=i;joins=null;pressed=true;locked=null;game.release();if(!agreed)g.step({seat:i,move:[0,0,0]});if(field)cup.standby();if(!agreed)after_()
     const o=up().filter(q=>q.i!==i).sort((p,q)=>hypot(p.at[0]-x[0],p.at[2]-x[2])-hypot(q.at[0]-x[0],q.at[2]-x[2]))[0];facing=seen||!o?stage.yaw:faces(x,o.at,cellAt(g.s.grid),game.aspect());face();words.say([`You are ${introduction(g.people[i],friends.on)}. ${g.every&&i===g.own?'Every power is yours':ways(i)}.`,5])}
   function rise(voluntary=true,agreed=false){
     if(!agreed&&friends.on)return friends.release()
@@ -131,7 +144,7 @@ export function makeGames(game){
   const ways=i=>g.grow.ways(i).map(k=>WAYS[k].word).join(', ')
   // The end, or your own part of it: what you and your other two tried is on the glass for a while.
   const LIST=16,lines=()=>{const hp=hudPolicy({playing:g?.seat>=0,inBody:g?.seat===follow,activeOwn,endedOrOut:true});if(!tries||!hp.showTries){list=0;words.list(null);return}list=LIST;words.list(tries.lines())}
-  function finish(why){if(ended)return;ended=true;tries?.close()}
+  function finish(why){if(ended)return;ended=true;tries?.close();if(why==='over'){const l=g.feat?.toast(i=>i===15&&g.many===30?'Wizard':who(g,i)?.name);if(l)words.say([l,6])}}
   // One step of the law and everything that listens to it.
   function after_(){const s=g.s;if(!ended){if(field)cup.step();if(g.seat===g.own)tries?.after()}stage.after();wind++;const v=game.view();v.feed?.(s.grid,s.events,wind);if(s.dirty?.size)v.mark(s.grid,s.dirty)
     for(const e of g.told){if(e.type==='end'&&field===MOST)continue;words.say(line(g,e,{follow,playing:g.seat>=0}))}if(g.seat===g.own)for(const e of s.events)if(e.type==='more'&&e.by===g.own){const l=gift(e,{me:g.own,mine:true,who:g.people.map(bookName)});if(l)words.say([l[0]+'.',4])}hear()}
@@ -147,16 +160,13 @@ export function makeGames(game){
     const said=tap??pick?.(...direction({...input,keys:NONE}));tap=null
     if(g.result&&friends.on){after=friends.rest;if(said==='all')leave();return}
     if(g.result){after+=dt
-      if(!said&&field===MOST&&auto&&g.final?.winners?.length){const hero=g.final.winners[0];if(hero!=null)to(hero,{by:'eye'})}
+      if(!said&&field===MOST&&auto&&g.final?.winners?.length){const hero=rotation(g)?.kick;if(hero!=null)to(hero,{by:'eye'})}
       if((field!==MOST&&said==='in')||after>AGAIN){begin();return}if(said==='all'){if(field!==MOST)leave();return}if(said)to(beside(up(),stage.ear?.x??[0,0,0],stage.yaw,follow,said==='left'?-1:1));return}
     if(said==='in'){if(!promised)joinSeat()}else if(said==='all'){follow=-1;auto=false;idle=0}else if(said)to(follow<0?friends.find(said)??worth(g,-1):beside(up(),stage.ear?.x??[0,0,0],stage.yaw,follow,said==='left'?-1:1))
     idle+=dt;if(idle>ALONE&&!friends.following(follow))auto=true
     since+=dt
     {const i=falls.watch(g,{follow,auto,playing:g.seat>=0,busy:ridingBeam(g.s,follow)});if(i>=0){if(i!==follow)to(i,{by:'eye'});return}} // who is beaten is seen all the way down
-    if(auto&&field===MOST&&g.seat<0){
-      if(ridingBeam(g.s,follow))return
-      if(falls.gone(follow)){const next=nextExchange(g,follow,falls.held,falls.gone);if(next>=0&&next!==follow){to(next,{by:'eye'});return}}
-    }
+    if(auto&&field===MOST){const view=rotation(g);if(view){to(nextExchange(g,view.kick,falls.held,falls.gone),{by:'eye'});return}}
     if(auto&&age>OPENS+1.5){
       const hot=field===MOST&&since>3.4?g.broadcast?.()?.event:null
       if(hot&&hot.priority>=5&&g.s.time-hot.t<.72&&hot.i!==follow&&hot.j!==follow&&!g.s.f[hot.i]?.out)to(hot.i,{by:'eye'})
@@ -171,7 +181,7 @@ export function makeGames(game){
     const {packet,flight,c}=trip
     packet.shore=trip.port?.(c.zero,flight.progress)??null
     const {drag,turn,zoom}=game.look().take(dt)
-    const watch=flight.picks.lead
+    const watch=flight.picks.kick
     stage.draw(v,dt,{follow:watch,part:trip.fraction,look:{look:input.stick?.look??[0,0],drag,turn,scale:zoom},aspect:game.aspect(),wind})
     words.step(dt,{who:EDITION+' · Exhibition    /    '+flight.from+' to '+flight.to+'    /    '+bookName(packet.people[watch])+
       '    /    '+Math.ceil(c.seconds-c.elapsed)+'s max',how:null,playing:false})
@@ -185,10 +195,12 @@ export function makeGames(game){
     // Everything that takes long happens before the first blow, a little in every picture.
     const v=game.view();if(!land.district&&g.scene&&g.course>0&&(!v.smooth||v.smooth.off))g.scene.build?.(true);if(!ready){const some=v.work(land,game.phone?10:24),dressing=stage.dress();ready=!some&&!dressing}else v.work(land,6)
     if(ready)walkIn=max(0,walkIn-dt)
+    harborTime(g,walkIn,ready)
+    if(g?.onward)g.onward.gone=ready?2.45+SIGHT-walkIn:0 // s since the first look at the world where the fight goes on
     const t0=now(),short=cross(input.cross,dt,g.seat<0&&!friends.blind);if(short)tap=short;if(g.seat<0)choose(input,dt);if(!g)return
     if(after>=LAUNCH&&launchable()){
        trip=depart(g,matchNo)
-       if(trip){trip.port=crossingPort({from:venue(matchNo),to:venue(matchNo+1),route:game.route,grounds,view:v});g.bell=null;stage.begin(trip.packet);words.list(null);throughSpace(v,dt,input);return}
+       if(trip){trip.port=crossingPort({from:venue(matchNo),to:venue(matchNo+1),route:game.route,grounds,view:v,quarters:params.get('quarters')==='0'?0:1});g.bell=null;stage.begin(trip.packet);words.list(null);throughSpace(v,dt,input);return}
     }
     const go=friends.on||ready&&age>OPENS&&walkIn<=0
     if(go)law(dt)
@@ -222,13 +234,13 @@ export function makeGames(game){
     const how=g.result?`${big(n.go)}: another thirty. ${big(n.back)}: back to the town.`:g.seat>=0?(g.bond.offers(i).length?`${big(n.hand)}: take the hand.`:g.seat===g.own&&n.gift&&age<OPENS+9?`${big(n.lock)}: stay on one of them. ${big(n.gift)}: two more of you.`:age<OPENS+14||g.s.time%40<5?`${big(n.hand)}: ask the nearest to stand with you. ${big(n.out)}: let go.`:null):idle<4||age<14?`${big(n.side)}: stand by another. ${big(n.go)}: be them. ${big(n.back)}: see all. ${big(n.out)}: leave.`:null
     const header=field===2?'Kestrel × Deji':field?EDITION+' · '+tour[g.course]+'   /   R'+matchNo+'   /   '+(g.result?.team?.length??up().length)+' of '+MOST:''
     const tip=g.result&&friends.on?'Next field in '+Math.max(0,Math.ceil(AGAIN-after))+' s · '+big(n.back)+' to leave':
-       field===MOST&&g.seat>=0?handHint({state:g.s,seat:g.seat,id:inHand,touch:game.touch,ready:go,focus:true}):
+       field===MOST&&g.seat>=0?handHint({state:g.s,seat:g.seat,id:inHand,touch:game.touch,ready:go,focus:globalThis.document?.hasFocus?.()!==false}):
        field===MOST&&promised?'Spot saved for round '+(matchNo+1):field===MOST&&g.result?'Next round starts automatically · City to leave':field===MOST&&g.s.f[g.own]?.out?'Join round '+(matchNo+1)+' to play next':g.result?big(n.go)+' for the next match · '+big(n.back)+' to return':g.seat>=0?big(n.out)+' to watch':big(n.side)+' to follow · '+big(n.go)+(field===2?' to take over · '+big(n.out)+' to leave':' to play · City to leave')
     const hp=hudPolicy({playing:g.seat>=0,inBody:g.seat===i&&i>=0,activeOwn,endedOrOut:!!g.result})
     const spd=hp.showSpeed&&f?' · '+Math.round(hypot(...f.v)*3.6)+' km/h':''
     const bell=field===MOST?nextDash(g.bell):''
     const privateLine=[bell,spd.slice(3)].filter(Boolean).join('    ·    ')||null
-    words.step(dt,{who:g.seat>=0&&field===MOST?privateLine:bell?header+'    /    '+bell:(field?header+'   /   '+(g.result?(g.result.over==='long'?'Time limit':g.result.team.map(i=>bookName(g.people[i])).join(' & ')||'Draw'):i>=0?whom+(g.stats[i]?.morph?.form?' · '+g.stats[i].morph.form:'')+spd:'Director')+(g.tape.length||g.exhibition?' · Exhibition':''):whom),how:field?(friends.on&&g.seat<0&&!g.result?friends.hint(i>=0&&!f.out?i:worth(g,-1),inHand):age<10||g.result||g.seat>=0&&(field===MOST||idle<2)?tip:null):how,playing:g.seat>=0})}
+    words.step(dt,{beat:go&&!friends.on&&!promised?inFrame(g,'kick',i):null,who:g.seat>=0&&field===MOST?privateLine:bell?header+'    /    '+bell:(field?header+'   /   '+(g.result?(g.result.over==='long'?'Time limit':g.result.team.map(i=>bookName(g.people[i])).join(' & ')||'Draw'):i>=0?whom+(g.stats[i]?.morph?.form?' · '+g.stats[i].morph.form:'')+spd:'Director')+(g.tape.length||g.exhibition?' · Exhibition':''):whom),how:field?(friends.on&&g.seat<0&&!g.result?friends.hint(i>=0&&!f.out?i:worth(g,-1),inHand):age<10||g.result||g.seat>=0&&(field===MOST||idle<2)?tip:null):how,playing:g.seat>=0})}
   const big=t=>t[0].toUpperCase()+t.slice(1)
   function joinSeat(){
       if(!g||trip||promised||g.seat>=0||g.result)return false
@@ -280,8 +292,8 @@ export function makeGames(game){
     // In the town, once a picture, while the square is drawn.
     street(view,open,at,eye,dt,invited=open){time+=dt;strip(invited);if(open)table(view,eye,time,dt,at,door.near)
       if(wants&&(open||invited&&field===MOST)){wants=false;enter({watch:!!field||params.has('watch')});if(field===MOST&&params.has('legend')&&!params.has('watch'))take('play@'+params.get('legend'))
-         if(field===MOST&&params.has('circuit')&&params.has('play')&&!params.has('watch')&&!promised&&g?.seat<0)take('join')
-         return}
+        if(field===MOST&&params.has('circuit')&&params.has('play')&&!params.has('watch')&&!promised&&g?.seat<0)take('join')
+        return}
       const answer=door.step(open&&game.available(),at,...direction(game.input()));if(answer==='in'||answer==='watch'){
         if(!params.has('games')&&!params.has('many'))take(answer==='in'?'play':'field')
         else enter({watch:answer==='watch'})

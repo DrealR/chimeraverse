@@ -4,6 +4,6 @@
 export const RULE=Object.freeze({
   whole:true,grabs:true,might:true, // a body with weight that holds, throws and is thrown
   force:true,wakes:true,dives:true,seas:true, // pull, push, getting up again, the way down, the water
-  beamContest:true,braced:true, // two beams lean on each other, and both stand to it
+  beamContest:true,braced:true,takeover:3, // two beams lean on each other, and both stand to it
   walls:true,shade:true, // who is flung goes through the wall, and a wall between you takes the beam first
 })

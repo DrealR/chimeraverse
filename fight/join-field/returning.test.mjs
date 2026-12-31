@@ -1,38 +1,8 @@
 import '../first.mjs'
-import {matchAt,newField} from './field.mjs'
+import {tick,forecast,choose} from './forecast.rig.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {windowAt} from './page.rig.mjs'
-
-// Replay the keeper's solo start and switch to shared arithmetic when
-// the door opens. No extra window or visitor drives this match.
-const tick=1244
-async function forecast(here,opening){
-  const {seed,round}=await here('bell')
-  const crew=await here('players')
-  const solo=matchAt(seed,round,crew[opening.own]?.name)
-  for(let n=0;n<opening.tick;n++)solo.step()
-  const field=newField({match:solo,round,shadow:opening.own>=0})
-  function advance(to){
-    for(let n=field.n+1;n<=to;n++)field.live({n,hands:[],line:[]})
-  }
-  advance(tick)
-  const positions=solo.s.f.map(f=>[...f.x])
-  // Three pairs of frames at two steps per frame, then eleven seconds away.
-  advance(tick+12)
-  const up=solo.s.f.filter(f=>!f.out).map(f=>f.i)
-  advance(tick+12+11*120)
-  return {positions,outcome:new Map(up.map(i=>[i,!!solo.s.f[i].out]))}
-}
-
-async function choose(here,{positions,outcome},fell){
-  const {shared}=await here()
-  const crew=await here('players')
-  assert.deepEqual(positions,crew.map(f=>f.x),'same fight before the press')
-  const pick=crew.findLast(f=>!f.out&&!shared.names.includes(f.name)&&outcome.get(f.i)===fell)
-  assert.ok(pick,fell?'a free fighter falls during the gap':'a free fighter survives the gap')
-  return pick
-}
 
 for(const fell of [true,false]){
   test('visitor returns after eleven unseen seconds '+(fell?'to the stands':'to the same coat'),async t=>{

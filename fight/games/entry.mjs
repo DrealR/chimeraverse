@@ -22,6 +22,11 @@ const css=`
 #circuit-entry button:first-child{background:#a1f5df;color:#061c28;font-weight:750;border-color:#c4ffef}
 #circuit-entry button:focus-visible,#circuit-entry button:hover{outline:2px solid white;outline-offset:2px}
 #circuit-entry[data-place="playing"]{top:max(14px,env(safe-area-inset-top));gap:4px}
+@media(max-width:560px){
+ body:has(#circuit-entry[data-place="playing"]:not([hidden])) #field-edge:not(.shared){top:calc(46px + env(safe-area-inset-top))}
+ body.in-games:has(#field-edge:not(.shared):not([hidden])):has(#circuit-entry[data-place="playing"]:not([hidden])) #games .g-now{top:calc(96px + env(safe-area-inset-top))}
+ body.in-games:has(#field-edge:not(.shared):not([hidden])):has(#circuit-entry[data-place="playing"]:not([hidden])) #games .g-who{top:calc(136px + env(safe-area-inset-top))}
+}
 #circuit-entry[data-place="playing"] button{background:#08182bd9;color:white;padding:5px 9px;min-height:32px}
 @media(max-width:790px),(max-height:500px){#circuit-entry{left:max(8px,env(safe-area-inset-left));gap:4px;top:max(54px,env(safe-area-inset-top));font-size:12px}
 #circuit-entry[data-place="city"]{top:max(112px,env(safe-area-inset-top))}

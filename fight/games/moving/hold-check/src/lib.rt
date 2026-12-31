@@ -1,0 +1,12 @@
+/* The Games Keeper. A close exchange holds the camera for less than
+   29 hundredths of a second and only inside 20 metres. Inputs are
+   the floored elapsed centiseconds and distance in decimetres. */
+#[total]
+pub fn linger(age: u8, gap: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures stale { age ≥ 29 → result ≡ 0 }
+    ensures distant { gap ≥ 200 → result ≡ 0 }
+    ensures contact { age < 29 ∧ gap < 200 → result ≡ 1 }
+{
+    if age < 29 && gap < 200 { 1 } else { 0 }
+}

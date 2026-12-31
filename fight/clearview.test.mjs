@@ -383,52 +383,72 @@ test('spectator HUD hides personal tries, gift toasts, #pace, #acts & other-body
     const textOf=el=>el?[el.textContent??'',...(el.kids??[]).map(textOf)].join(' '):''
     const hudOf=()=>textOf(page.get('games')??page.doc.body.kids.find(k=>k.id==='games'))
     const wIdx=t.follow>=0?t.follow:0
-    g.s.f[wIdx].v=[120,0,0]
+    g.live.s.f[wIdx].v=[120,0,0]
     go(3)
     const watchHud=hudOf()
     assert.ok(!/\bkm\/h\b/i.test(watchHud),`spectator HUD must hide other-body km/h speed, saw: ${watchHud}`)
     assert.ok(/\bof 30\b/.test(watchHud),`spectator HUD keeps how many are left, saw: ${watchHud}`)
 
+    // Begin the round before asking the law to resolve a knockout.
+    t.run(.25)
+    assert.equal(g.late,24,'spectators see the prepared body')
+    assert.ok(g.s.tick>0&&g.own>=0)
+    const freshField=()=>{
+      const old=t.match
+      assert.equal(t.take('field'),true)
+      assert.equal(t.match,old,'choosing the current field preserves the fight')
+      assert.equal(t.take('duel'),true)
+      assert.equal(t.take('field'),true)
+      assert.notEqual(t.match,old)
+      assert.equal(t.seat,-1)
+      t.run(.25);go(4)
+      const fresh=t.match.s.f[t.match.own]
+      assert.ok(fresh&&!fresh.out&&fresh.armour.cells.some(Boolean),'live body before joining')
+    }
     // Knock out g.own while spectator never joined: NO personal 'What you tried' block!
     if(g.own>=0){
-      g.s.f[g.own].armour.cells.fill(0)
+      g.live.s.f[g.own].armour.cells.fill(0)
       for(let k=0;k<40&&!g.s.f[g.own].out;k++)go(1)
     }
     go(3)
+    assert.ok(g.s.f[g.own].out,'the spectator actually saw the knockout')
     assert.equal(t.words.listed,null,'spectator view never shows personal tries list')
 
     // Join -> Play -> voluntarily return to Watch -> AI moves + KO/match-end must NOT leak personal tries!
-    t.take('field');go(4)
+    freshField()
     assert.equal(t.take('join'),true,'player can join field')
     const gWatch=t.match,ownW=gWatch.own
     for(let k=0;k<180&&gWatch.s.tick<60;k++)go(1)
     page.down('ArrowRight');go(4);page.up('ArrowRight');go(28)
+    assert.equal(t.seat,ownW,'still in the body before choosing Watch')
     assert.equal(t.take('watch'),true,'player can voluntarily return to watch')
     assert.equal(t.seat,-1,'seat cleared on watch')
     assert.equal(t.words.listed,null,'returning to watch immediately clears tries list')
     const triesAtWatch=t.tries.all.length
     go(30)
     assert.equal(t.tries.all.length,triesAtWatch,'AI moves after returning to watch do not append to personal tries')
-    gWatch.s.f[ownW].armour.cells.fill(0)
+    gWatch.live.s.f[ownW].armour.cells.fill(0)
     for(let k=0;k<40&&!gWatch.s.f[ownW].out;k++)go(1)
     go(4)
+    assert.ok(gWatch.s.f[ownW].out,'the former body actually went out')
     assert.equal(t.words.listed,null,'KO of former body after voluntary Watch never shows personal tries')
 
     // Join -> stay in own body -> keeps km/h AND keeps own 'What you tried' on involuntary KO!
-    t.take('field');go(4)
+    freshField()
     assert.equal(t.take('join'),true,'player joins fresh round')
     const g2=t.match,myIdx=g2.own
     assert.equal(t.seat,myIdx)
     for(let k=0;k<180&&g2.s.tick<60;k++)go(1)
-    g2.s.f[myIdx].v=[95,0,0]
+    g2.live.s.f[myIdx].v=[95,0,0]
     go(2)
     const playHud=hudOf()
     assert.ok(/\bkm\/h\b/i.test(playHud),`player inside own body keeps speed readout, saw: ${playHud}`)
     page.down('ArrowRight');go(4);page.up('ArrowRight');go(28)
     page.down('ArrowLeft');go(4);page.up('ArrowLeft');go(28)
-    g2.s.f[myIdx].armour.cells.fill(0)
+    g2.live.s.f[myIdx].armour.cells.fill(0)
     for(let k=0;k<40&&!g2.s.f[myIdx].out;k++)go(1)
     go(2)
+    assert.ok(g2.s.f[myIdx].out,'the joined player actually went out')
     assert.ok(t.tries.all.length>=1,`player recorded ${t.tries.all.length} tries`)
     assert.match(t.words.listed??'',/^What you tried\n/,'player keeps their own tries list on involuntary KO')
 

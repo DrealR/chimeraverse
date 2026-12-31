@@ -409,7 +409,7 @@ export function pack(w){
   const Q=STEPS[w.step],fill=(n,size,list)=>{const o=new Float32Array(n*size);list.slice(0,n).forEach((v,i)=>o.set(v,i*size));return o},S=w.rain.shells,edge=[0,0],table=new Float32Array(Q.rings*PLACES)
   w.rings.forEach((b,i)=>{let a=0,c=0;for(const v of b.table){a=max(a,v);c=min(c,v)}edge[0]+=a;edge[1]+=c;table.set(b.table,i*PLACES)})
   return {
-    airSun:w.sun,airSunCol:w.sunColor,airMean:w.skyMean,airDome:w.light.dome,airHalo:w.light.halo,airAway:w.light.away,airAim:w.light.aim,airGround:w.light.ground,airTint:w.tint,airT:w.t,airPix:w.pix,airPock:w.pock,airBend:w.bend,airMid:w.mid??[0,0],
+    airSun:w.sun,airSunCol:w.sunColor,airMean:w.skyMean,airDome:w.light.dome,airHalo:w.light.halo,airAway:w.light.away,airAim:w.light.aim,airGround:w.light.ground,airTint:w.tint,airT:w.t,airPix:w.pix,airPock:w.pock,airBend:w.bend,airClear:w.clear??1,airMid:w.mid??[0,0],
     airClouds:w.clouds.length,airCloud:fill(Q.clouds,4,w.clouds.map(c=>[...c.at,c.r])),airInk:fill(Q.clouds,4,w.clouds.map(c=>[...c.color,c.thick])),airTorn:fill(Q.clouds,2,w.clouds.map(c=>[c.seed,c.torn])),
     airTubes:S.length,airAxis:w.rain.axis,airU:w.rain.u,airV:w.rain.v,airRain:[w.rain.cover,w.rain.far,0],airTube:fill(Q.tubes,4,S.map(s=>[s.r,s.n,s.wide,s.blur])),
     airTubeB:fill(Q.tubes,4,S.map(s=>{const g=w.rain.gone/s.run,n=floor(g);return [s.run,s.solid,g-n,n&4095]})),airDry:Int32Array.from({length:Q.tubes},(_,i)=>w.rain.dry[i]??0),

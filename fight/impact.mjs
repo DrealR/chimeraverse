@@ -4,6 +4,7 @@
 //  lens    thrown back by the hit so the water can be seen standing up, then down after the one who fell. A hand on the camera ends it at once. With less motion it stays home.
 //  sound   thinner while you fall, gone for half a breath once you are under, then one deep thud.
 import {FALL,THROWS,SLOWS,crestOf,rimAt,columnAt,pulledAt,holdOf,touches,streaks,ballOf,ballAt,throwOf,squash,shakeOf} from './impact-laws.mjs'
+import {sprayLine} from './spray.mjs'
 import {makeCrest,WAYS} from './crest.mjs'
 const {min,max,hypot,exp,sin,cos,abs,floor,sqrt,PI}=Math,clamp=(v,a=0,b=1)=>min(b,max(a,v)),soft=t=>{t=clamp(t);return t*t*(3-2*t)}
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mix=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t),unit=v=>{const l=hypot(...v)||1;return v.map(k=>k/l)}
@@ -11,6 +12,7 @@ export const MOST={hits:3,drops:900},PHONE={hits:2,drops:260}
 const TONES={1:[.9,1,1.05],2:[.86,.78,.68],5:[.8,.8,.82],6:[.95,.84,.66]} // what the ground is made of
 export function makeImpact({calm=false,phone=false,feel=()=>{},sound=()=>{},say=()=>{}}={}){
   const most=phone?PHONE:MOST,N=most.drops,luck=new Float32Array(N*4);let seed=77;for(let i=0;i<luck.length;i++){seed=(seed*1664525+1013904223)>>>0;luck[i]=seed/4294967296}
+  const fans=sprayLine({calm,phone})
   const hits=[],held=new Map(),wets=new Map(),pressed=new Map(),shapes=[];let still=0,cast=null,crest=null,of=null,count=0,clock=0,near=Infinity,grip=null,told=0,last=null,mine_=-1,deaf=-1,said=0,wet=false,turn=0,thump=-1
   const pairOf=(s,f)=>{const j=f.hold?.to>=0?f.hold.to:f.heldBy?.length?f.heldBy[0]:-1;return j>=0&&s.f[j]?s.f[j]:null}
   const room=()=>{while(hits.length>=most.hits)hits.splice(hits.findIndex(h=>h!==cast?.hit),1)}
@@ -39,10 +41,11 @@ export function makeImpact({calm=false,phone=false,feel=()=>{},sound=()=>{},say=
   }
   return {
     hits,shapes,get still(){return still},get cast(){return cast},get drops(){return count},get crest(){return crest},feel:shakeOf,get grip(){return grip},
-    hear(list,s,me,mine){for(const e of list)if(e.type==='splash')fell(e,s,me,mine);else if(e.type==='blast')burst(e,s,me,mine);else if(e.type==='surface')rose(e,s,me,mine);else if((e.type==='dive'||e.type==='floored'&&e.cause==='ground')&&e.at[1]>0)landed(e,s,me,mine)},
+    hear(list,s,me,mine){fans.hear(list,s);for(const e of list)if(e.type==='splash')fell(e,s,me,mine);else if(e.type==='blast')burst(e,s,me,mine);else if(e.type==='surface')rose(e,s,me,mine);else if((e.type==='dive'||e.type==='floored'&&e.cause==='ground')&&e.at[1]>0)landed(e,s,me,mine)},
     // Once a picture, before anything asks where a body is. dt: this picture. pace: how fast the fight itself runs.
     tick(dt,pace=1){
       clock+=dt;const was=still;still=max(0,still-dt);const t=(was>0?max(0,dt-was)+min(dt,was)*.10:dt)*max(.12,pace) // the water all but stands while the picture is held
+      fans.tick(t)
       for(let i=hits.length-1;i>=0;i--){const h=hits[i];h.age+=t;if(h.age>(h.kind==='ball'?h.b.open+h.b.shut+1.7:h.c.life+1.6))hits.splice(i,1);else if(h.kind==='ball'&&!h.rose&&h.age>h.b.open+h.b.shut){h.rose=true;const c=crestOf(3e6*Math.pow((h.b.R/4),4));if(c)hits.push({kind:'sea',at:[h.at[0],0,h.at[2]],c,who:[],age:c.shut*.55,seed:h.seed,lean:[0,0],yours:h.yours,ways:[]})}}
       for(const [i,q] of held){if(still>0)continue;q.age+=dt;if(q.age>.5)held.delete(i)}
       for(const [i,q] of pressed){if(!(was>0))q.t+=dt;if(q.t>.5)pressed.delete(i)}
@@ -55,7 +58,7 @@ export function makeImpact({calm=false,phone=false,feel=()=>{},sound=()=>{},say=
     put(i,x){const q=held.get(i);if(!q)return x;if(still>0)return q.at;q.off??=sub(q.at,x);return add(x,q.off,exp(-q.age*13))},
     // Before: how near each body is to the water it will hit. Then the path each one takes below.
     frame(dt,{s,at,sea,me,trip=false}){
-      near=Infinity;shapes.length=0;if(trip||!sea){grip=null;hits.length=0;held.clear();still=0;cast=null;wets.clear();return}
+      near=Infinity;shapes.length=0;if(trip||!sea){fans.clear();grip=null;hits.length=0;held.clear();still=0;cast=null;wets.clear();return}
       for(const [i,q] of wets){const f=s.f[i];if(!f||q.t>.3&&f.sea?.wet>.6){wets.delete(i);continue}if(q.t<1.2&&q.p.length<90)q.p.push({x:[...at(i)],v:f.v.map(v=>clamp(v,-26,26)),w:[...f.v],t:q.t})}
       for(const h of hits)if(h.kind==='sea')for(const w of h.ways){const x=at(w.i),l=w.p.at(-1);w.now=x;w.v=hypot(...s.f[w.i].v);if(still<=0&&x[1]<-.6&&w.v>14&&(!l||hypot(...sub(x,l.x))>1.7)){w.p.push({x:[...x],t:h.age});if(w.p.length>WAYS-1)w.p.shift()}}
       for(const f of s.f){if(f.within>=0||pairOf(s,f)?.hold?.to===f.i)continue;const x=at(f.i),v=hypot(...f.v),t=touches(x[1],f.v[1]);if(t>.55||v<30||held.has(f.i))continue
@@ -76,7 +79,7 @@ export function makeImpact({calm=false,phone=false,feel=()=>{},sound=()=>{},say=
         const n=phone?9:18;for(let i=0;i<n;i++){const a=(i+luck[i])*2*PI/n,go=(clock*(3.1+luck[i+40])+luck[i+80])%1,r=.55+.75*luck[i+120]+.5*go,p=add(add(add(x,e,cos(a)*r),g,sin(a)*r),d,1.4-7*go);pen.glow(p,add(p,d,-(1.2+3.4*k*luck[i+7])),.035+.03*k,7,...[.9,.97,1].map(c=>c*1.1*k*sin(PI*go)))}}
       for(const h of hits)if(h.kind==='stone')haze(h,pen);for(const [i,q] of wets)shine(q,at(i),pen)
       const front=shapes.length,lay=under=>{wet=under;shapes.length=front;count=0;compose(at,data);laid=under};let laid;lay(wet)
-      first.water=shapes.length||count||hits.length||wets.size?bag=>{if(bag.sea>0!==laid)lay(bag.sea>0);crest.draw(bag,shapes,count)}:null // on a split screen one lens may be under water while the other is above it
+      first.water=shapes.length||count||hits.length||wets.size||fans.size?bag=>{if(bag.sea>0!==laid)lay(bag.sea>0);crest.draw(bag,shapes,count)}:null // on a split screen one lens may be under water while the other is above it
     },
     // q: the eye and where it looks, in the world. base: the top of this town in the same measure. hand: somebody turns the camera now.
     lens(q,dt,{base,hand=false,solid=()=>false}){
@@ -98,6 +101,7 @@ export function makeImpact({calm=false,phone=false,feel=()=>{},sound=()=>{},say=
   }
   // Everything that stands, for one lens: above the water or below it.
   function compose(at,data){
+      if(fans.size)count=fans.show(shapes,data,count,wet)
       for(const h of hits){const t=h.age
         if(h.kind==='ball'){const R=ballAt(h.b,t);if(R>.15)shapes.push({kind:'ball',at:h.at,size:R,go:[clamp(t/h.b.open)*(1+1.6*clamp((t-h.b.open)/h.b.shut)),0,t,h.seed],show:clamp(t*30)});if(wet)foam(h,data);continue}
         const c=h.c;if(h.kind==='stone'){dusty(h);continue}if(!wet&&t<c.open+2.2*c.up/FALL)shapes.push({kind:'crown',at:h.at,size:c.R,go:[c.up,c.open,t,h.seed],lean:h.lean,show:1-soft((t-1.5*c.up/FALL)/(.7*c.up/FALL))})

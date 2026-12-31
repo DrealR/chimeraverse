@@ -1,6 +1,6 @@
 // Render the original local joint surfaces, with the same hands and blade
 // stamps as the lighter rigs. An unloaded or distant body keeps its silhouette.
-import {castOrder} from '../moving/order.mjs'
+import {castOrder} from '../moving/lens-cast.mjs'
 import {uniforms,unpack} from './foundry.mjs'
 const cache=new WeakMap()
 const pre='#version 300 es\nprecision highp float;\nprecision highp int;\n'
@@ -122,12 +122,12 @@ export function stats(gl){
  return c?{loaded:[...c.pool].filter(a=>a[1]).map(a=>a[0].id),bad:c.bad,draws:c.draws,seen:[...c.lit]}:null
 }
 export function selectCast(g,list){
- if(!list.some(b=>b.rush?.kit))return
+ if(!list.some(b=>b.rush?.kit&&!b.rush.legend)){const old=cache.get(g);if(old){old.last=list;old.drawing.length=0}return}
  const c=prepare(g)
  if(c.last===list)return
  c.last=list;c.drawing.length=0
  // Each body gets one set of poses for all cameras, including the mirror.
- const chosen=list.filter(b=>b.rush?.kit).sort(castOrder)
+ const chosen=list.filter(b=>b.rush?.kit&&!b.rush.legend).sort(castOrder) // the visitors are people and keep their own figures
  for(const b of chosen){
    b.dense=false
    const a=b.rush,k=a.kit

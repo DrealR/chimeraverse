@@ -43,8 +43,12 @@ test('four live hands at 41 seconds, a pause, a broken line and two returns with
   }
   arrive(0)
   const home=windows[0]
+  const unhurt=[]
   for(;clock<end+120;clock++){
     const age=clock-start
+    // Whoever still flies starts the measured time unhurt. The others copy this very state.
+    if(home.match&&!unhurt.length)unhurt.push(...home.match.s.f.map(f=>[...f.armour.cells]))
+    if(!age)home.match.s.f.forEach((f,i)=>{if(!f.out)unhurt[i].forEach((v,k)=>{f.armour.cells[k]=v})})
     if(!age)for(let i=1;i<ids.length;i++)arrive(i)
     if(age===12*120){
       assert.ok(late.length)

@@ -19,10 +19,10 @@ export function lands(y,v,k,to){
  return a
 }
 /** own: where each part sits on the machine itself. at: where it is in the world, measured from the machine's own spot. Both may hold null for a part with no metal on it. */
-export function breakUp({id,own,at,v=[0,0,0],way=[0,0,1],hard=0,floor=()=>0,lone=LONE}){
+export function breakUp({id,own,at,v=[0,0,0],way=[0,0,1],hard=0,floor=()=>0,lone=LONE,clusters=null}){
  const box=boxOf(own),pieces=[],named={},of=new Int16Array(own.length).fill(-1);let all=0
  own.forEach((c,j)=>{if(!c)return
-  const name=limbOf(c,box),alone=lot(id,j)<lone;let p=alone?null:named[name]
+  const name=clusters?.[j]??limbOf(c,box),alone=clusters?clusters[j]==null:lot(id,j)<lone;let p=alone?null:named[name]
   if(!p){p={k:pieces.length,n:0,c:[0,0,0],name,alone};pieces.push(p);if(!alone)named[name]=p}
   for(let a=0;a<3;a++)p.c[a]+=at[j][a];p.n++;all++;of[j]=p.k})
  const mid=[0,0,0],mean=[0,0,0],W=unit(way),bang=min(1,max(0,hard))
@@ -48,9 +48,10 @@ export function breakUp({id,own,at,v=[0,0,0],way=[0,0,1],hard=0,floor=()=>0,lone
 }
 /** Where one piece is t seconds after the fall: its middle and how far it has turned. */
 export function stateOf(p,t){let i=p.legs.length-1;while(i&&p.legs[i].t>t)i--
- const l=p.legs[i];if(l.rest)return {x:l.x,a:l.a}
+ const l=p.legs[i],lift=p.restLift?p.restLift*Math.pow(min(1,max(0,t)/max(.01,p.legs[1].t)),2):0
+ if(l.rest)return {x:lift?[l.x[0],l.x[1]+lift,l.x[2]]:l.x,a:l.a}
  const u=max(0,t-l.t),k=p.drag,g=(1-exp(-k*u))/k
- return {x:[l.x[0]+l.v[0]*g,fallen(l.x[1],l.v[1],k,u),l.x[2]+l.v[2]*g],a:l.a+p.rate*l.r*u}
+ return {x:[l.x[0]+l.v[0]*g,fallen(l.x[1],l.v[1],k,u)+lift,l.x[2]+l.v[2]*g],a:l.a+p.rate*l.r*u}
 }
 /** What the armour worn over a machine does: each plate goes with the limb it was on. */
 export const wornOn=(w,own)=>Int16Array.from(own,c=>c?(w.named[limbOf(c,w.box)]??w.pieces[0]).k:-1)

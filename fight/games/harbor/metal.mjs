@@ -156,7 +156,7 @@ export function paintFleet(g,list,VP,off,E,mirror,jit){
  const {u,p,hulls}=entry.stage
  let started=false
  for(const body of list){
-   if(body.rush)continue
+   if(body.rush||body.ware)continue
    const x=body.x[0]+off[0],y=body.x[1]+off[1],z=body.x[2]+off[2],d=x*x+y*y+z*z
    const inside=body.wreck&&visibleMetal(body.middle,VP,off,mirror)
    if(!inside&&(d<.98||mirror&&d>55*55))continue
@@ -172,8 +172,8 @@ export function paintFleet(g,list,VP,off,E,mirror,jit){
      started=true
    }
    const {texture,vao,count,matrix}=hulls[body.rig]
-   g.uniform1i(u.plates,+matrix);g.uniform1i(u.torn,+!!body.wreck)
-   if(body.wreck)scatter(g,entry,body)
+   g.uniform1i(u.plates,+matrix);g.uniform1i(u.torn,+!!(body.wreck||body.bent))
+   if(body.wreck||body.bent)scatter(g,entry,body.wreck?body:{...body,wreck:body.bent}) // bent: a living body, every part at its own turn (own-bodies)
    g.uniform3f(u.at,x,y-body.pivot,z)
    g.uniform3fv(u.sampleAt,body.frame);g.uniform3fv(u.angles,body.angles);g.uniform3fv(u.tint,body.tint)
    g.uniform1f(u.heat,body.heat);g.uniform1f(u.scale,body.scale)

@@ -1,0 +1,12 @@
+// A voluntary-looking stop needs at least three matched steps and no
+// unexplained impulse anywhere in the same fifth of a second.
+#[total]
+pub fn steady_brake(run: u8, unmatched: u8) -> u8
+    ensures bit { result ≤ 1 }
+    ensures isolated { run < 3 → result ≡ 0 }
+    ensures outside { run > 24 → result ≡ 0 }
+    ensures impact { unmatched > 0 → result ≡ 0 }
+    ensures steady { run ≥ 3 ∧ run ≤ 24 ∧ unmatched ≡ 0 → result ≡ 1 }
+{
+    if run >= 3 && run <= 24 && unmatched == 0 { 1 } else { 0 }
+}

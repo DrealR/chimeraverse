@@ -21,7 +21,7 @@ export function makeAvenuePage({town,view,arena,prepared=null,onDirty=null,calm=
   function attach(v,pair=null){
     renderer?.end?.()
     renderer=avenue&&v?.gl?makeAvenueDraw(v.gl,avenue,{calm,prepared:pair}):null
-    if(v)v.avenue=renderer?(gl,kind,o)=>renderer.draw(kind,o):null
+    if(v)v.avenue=renderer?(gl,kind,o)=>o.grid?.district?undefined:renderer.draw(kind,o):null // the field of thirty has streets of its own
   }
   attach(view,prepared)
 

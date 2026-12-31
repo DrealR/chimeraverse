@@ -1,9 +1,12 @@
+import {findWall} from './wall.mjs'
+import {comedy} from '../books/chai.mjs'
 import {label as bookName,meet,collect,latest} from '../books/company.mjs'
 // The Games Keeper. Score only the tick where the law declares the result.
 // Pause, spectating, refresh and replay cannot award a second title.
 import {see as seeExchange} from './exchange.mjs'
-export const EDITION='Harbor 53'
-export const changes='Play a round, reserve the next or watch the flight.'
+import {listening} from '../moving/rivals.mjs'
+export const EDITION='Harbor 63.38'
+export const changes='Heard Ashore'
 export const tour=['Spark City','Lantern Reach','Bell Deep','Breakwater City']
 const running='chimera.harbor.return.1',archive='chimera.harbor.cup.1'
 const range=(n,k)=>Number.isSafeInteger(n)&&n>=0&&n<=k
@@ -36,9 +39,9 @@ const here=key=>{try{return globalThis[key]}catch{return null}}
 export const venue=(round)=>Math.max(0,(round-1)%tour.length)
 export function circuit({session=here('sessionStorage'),at=globalThis.location}={}){
  const build=at?.pathname?.split('/')[2],edition=/^\d{4}-\d\d-\d\d-\d\d-\d\d-\d\dz$/.test(build)?build:EDITION
-  // Only the round and its outcome stay in this tab.
- const live=read(session)
-  let book=live,g=null,headline=null,hot=null,runs=null,finished=false,stage=0,no=0
+ // Keep only the round and its result in this tab.
+ const live=read(session),ring=listening(),host=comedy(session)
+ let book=live,g=null,headline=null,hot=null,runs=null,finished=false,stage=0,no=0
  const resume=remembered(session)
  function standby(done=finished){
     if(g&&g.many===30&&g.show)
@@ -46,14 +49,14 @@ export function circuit({session=here('sessionStorage'),at=globalThis.location}=
          ...(done?g.reserved?{play:true}:{}:g.seat===g.own&&g.own>=0?{play:true}:g.reserved?{queued:true}:{})})
     else write(session,running,null)
  }
- const clear=()=>{g=null;write(session,running,null)}
+ const clear=()=>{ring.clear();g=null;write(session,running,null)}
  let lastMoon=null
  function begin(match,number,world){
    g=match;stage=world;no=number;finished=false;hot=headline=null
    runs=g.people.map(()=>({events:{},morphs:0,high:0,forms:{}}))
    g.highlights=[];g.eventCount={};g.bout=no;g.course=stage;g.title=EDITION;g.broadcast=()=>snapshot()
    meet(g,book,lastMoon)
-
+   ring.start(g)
    standby()
  }
  function mark(name,i,j,priority){
@@ -72,8 +75,9 @@ export function circuit({session=here('sessionStorage'),at=globalThis.location}=
    if(!g||finished)return
    seeExchange(g,g.s.events)
    collect(g,g.s.events)
-
+   ring.hear(g)
    for(const e of g.s.events){
+      if(e.type==="break")findWall(g,e)
       const name=e.type==='clash'&&e.fist?'Fist clash':marked.get(e.type)
       if(!name)continue
       const i=e.by>=0?e.by:e.to
@@ -102,6 +106,7 @@ export function circuit({session=here('sessionStorage'),at=globalThis.location}=
      time:round(r.time,100),tick:r.tick,reason:r.over,clean,winners,fighters,highlights:g.highlights.slice(),at:Date.now()}
    g.final=entry
    if(latest(g))lastMoon=latest(g)
+   if(clean)host.close(g)
    if(g.many===30){
       book=[...book.filter(q=>!(q.round===no&&q.seed===g.seed&&q.build===edition)),entry].slice(-48)
       write(session,archive,book.map(({build,seed,round,world,reason,winners,clean})=>({build,seed,round,world,reason,winners,clean})))

@@ -1,4 +1,14 @@
 import {widen,uniforms as skyUniforms} from './two-homes/firmament.mjs'
+import {daylightPair,finishDaylight} from './games/moving/bank-focus/exposure.mjs'
+import {coastRadius,skylineCurve} from './games/harbor/shoreline.mjs'
+import {bankOf,drawBank,changedShore} from './games/harbor/waterfront.mjs'
+import {drawRoofs} from './games/harbor/roofs.mjs'
+import {paintStreets} from './games/harbor/stalls.mjs'
+import {cityVS,cityFS,nearFS,shadeVS,shadeFS} from './light.mjs'
+import {planOf,TOWNS} from './games/harbor/city-plan.mjs'
+import {SHADE} from './games/harbor/city-skin.mjs'
+import {wearsCity} from './games/harbor/city-wear.mjs'
+import {districtLook} from './gaze/district.mjs'
 import {sunk} from './wet.mjs'
 import {lens as lensSpeed,keepAt} from './games/speed/law.mjs'
 import {fromBelow} from './shine.mjs'
@@ -6,6 +16,7 @@ import {seaDepth} from './games/moving/depth.mjs'
 import {heartTurned,sky as sky_} from './turnback.mjs'
 import {paintFleet} from './games/harbor/metal.mjs'
 import {paint as dragonPaint} from './dragon/draw.mjs'
+import {paint as folkPaint,show as folkShow} from './people/body.mjs' // in the city only the people nobody else paints (games/stage.mjs says when)
 // Draws the state it is given and decides nothing. If a block moves on screen,
 // it moved in the law first.
 import {planetOf as fourPlates,alongWith,litSea} from './planet/planet.glsl.mjs'
@@ -86,11 +97,11 @@ function* setUp(canvas,{phone=false,scale=1,sliced=false,paint:tier=phone?'phone
   const out=yield* growOutdoors(gl,{phone,busy:brewing})
   if(sliced)while(brewing(programs))yield 'pending'
   const skies=new Map([[4,S.sky]])
-  for(const o of programs){if(sliced)yield 'uniforms';linkView(o)}
-  function linkView(o){if(!gl.getProgramParameter(o.p,gl.LINK_STATUS)){const logs=gl.getAttachedShaders(o.p).map(s=>gl.getShaderInfoLog(s)).join('\n');throw new Error(o.name+': '+gl.getProgramInfoLog(o.p)+'\n'+logs)}
+  const learn=o=>{if(!gl.getProgramParameter(o.p,gl.LINK_STATUS)){const logs=gl.getAttachedShaders(o.p).map(s=>gl.getShaderInfoLog(s)).join('\n');throw new Error(o.name+': '+gl.getProgramInfoLog(o.p)+'\n'+logs)}
     o.u={};const n=gl.getProgramParameter(o.p,gl.ACTIVE_UNIFORMS);let unit_=0;for(let i=0;i<n;i++){const a=gl.getActiveUniform(o.p,i),k=a.name.replace('[0]','');o.u[k]={at:gl.getUniformLocation(o.p,a.name),type:a.type,unit:[gl.SAMPLER_2D,gl.SAMPLER_2D_SHADOW].includes(a.type)?unit_++:-1}}}
+  for(const o of programs){if(sliced)yield 'uniforms';learn(o)}
   const set={[gl.FLOAT]:(l,v)=>typeof v==='number'?gl.uniform1f(l,v):gl.uniform1fv(l,v),[gl.FLOAT_VEC2]:(l,v)=>gl.uniform2fv(l,v),[gl.FLOAT_VEC3]:(l,v)=>gl.uniform3fv(l,v),[gl.FLOAT_VEC4]:(l,v)=>gl.uniform4fv(l,v),[gl.FLOAT_MAT4]:(l,v)=>gl.uniformMatrix4fv(l,false,v)}
-  let now=null,flat_=false,apart_=false;const use=(o,...bags)=>{if(now!==o){gl.useProgram(o.p);now=o}for(const b of bags)for(const k in b){const u=o.u[k];if(!u)continue;if(u.unit>=0){gl.activeTexture(gl.TEXTURE0+u.unit);gl.bindTexture(gl.TEXTURE_2D,b[k]);gl.uniform1i(u.at,u.unit)}else set[u.type](u.at,b[k])}if(o===S.face||o===S.cube)out.bind(o.p,{apart:o===S.cube&&apart_,flip:flat_})}
+  let now=null,flat_=false,apart_=false;const use=(o,...bags)=>{if(now!==o){gl.useProgram(o.p);now=o}for(const b of bags)for(const k in b){const u=o.u[k];if(!u)continue;if(u.unit>=0){gl.activeTexture(gl.TEXTURE0+u.unit);gl.bindTexture(gl.TEXTURE_2D,b[k]);gl.uniform1i(u.at,u.unit)}else set[u.type](u.at,b[k])}if(o===S.face||o===S.cube||o===S.city||o===S.shade)out.bind(o.p,{apart:o===S.cube&&apart_,flip:flat_})}
   const nothing=gl.createVertexArray(),quad=()=>{gl.bindVertexArray(nothing);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
   // --- pictures the light needs
   const tex=(w,h,inside,format,type,data=null,filter=gl.LINEAR,wrap=gl.CLAMP_TO_EDGE)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,inside,w,h,0,format,type,data);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,filter],[gl.TEXTURE_MAG_FILTER,filter],[gl.TEXTURE_WRAP_S,wrap],[gl.TEXTURE_WRAP_T,wrap]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t}
@@ -101,9 +112,28 @@ function* setUp(canvas,{phone=false,scale=1,sliced=false,paint:tier=phone?'phone
   const frameOf=(color,depth)=>{const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);if(color)gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,color,0);if(depth)gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,depth,0);return f}
   let W=0,H=0,T=null
   let spread=0;for(let k=0;k<(phone?5:6);k++)spread+=Math.pow(.78,k);spread=1/spread // the blur is several sizes added up. This makes it as bright as what went in
+  // The city's skin (games/harbor/city-skin.mjs) has three programmes of its own. They are made when the first block of a district is laid, so a page without one never waits for them.
+  // Rule: until the card has finished them, and if it cannot make them, everybody keeps the picture they had.
+  let suit=0,soon=null;const wardrobe=()=>[S.near,S.city,S.shade]
+  function dressing(){
+    if(suit===1&&!(soon&&wardrobe().some(o=>!gl.getProgramParameter(o.p,soon.COMPLETION_STATUS_KHR))))try{wardrobe().forEach(learn);suit=2}catch(e){suit=3;console.error('The city keeps its old picture. '+e.message)}
+    if(!suit){suit=1;soon=gl.getExtension('KHR_parallel_shader_compile');S.near=make(cityVS,nearFS,'near');S.city=make(cityVS,cityFS,'city');S.shade=make(shadeVS,shadeFS,'shade');gl.flush()}
+    return suit===2
+  }
+  const plans=new Map(),planFor=grid=>{let t=plans.get(grid.town);if(!t){const p=planOf(grid.town);plans.set(grid.town,t=tex(X,p.length/X/4,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,p,gl.NEAREST))}return t} // what was built where in a town
+  // The sun over a district, seen from the star. Drawn again when a block has changed, every sixth picture at most, or when the star stands elsewhere.
+  let shade=null
+  function shadeOver(grid,D){
+    if(!shade){const n=phone?SHADE/2:SHADE,t=tex(n,n,gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);shade={t,f:frameOf(null,t),n,key:'',age:0}}
+    const s=sheet(grid),key=grid.town+' '+out.sunAt,turn=s.turn??0;shade.age++;if(shade.grid===grid&&shade.key===key&&(shade.turn===turn||shade.age<6))return shade.t
+    shade.grid=grid;shade.key=key;shade.turn=turn;shade.age=0;view.shades=(view.shades??0)+1;gl.bindFramebuffer(gl.FRAMEBUFFER,shade.f);gl.viewport(0,0,shade.n,shade.n);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);if(out.sunLow)return shade.t
+    gl.disable(gl.CULL_FACE);now=null;use(S.shade,D)
+    for(const k of s.chunks)if(k.n){gl.bindVertexArray(k.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,k.n)}
+    gl.enable(gl.CULL_FACE);return shade.t
+  }
   let lastField=false
   function size(fieldView=false,sideUnits=50){
-    const dpr=min(globalThis.devicePixelRatio||1,phone?1.6:2),cap=(fieldView?8.1e5:phone?1.15e6:2.5e6)*part;let w=canvas.clientWidth*dpr*scale,h=canvas.clientHeight*dpr*scale;const k=min(1,sqrt(cap/max(1,w*h)));w=max(2,floor(w*k));h=max(2,floor(h*k));if(twin>1){const units=twin===3?20:Math.max(1,Math.floor(Math.min(fieldView?(sideUnits===44?44:50):60,canvas.width/16,canvas.height/9)));w=16*units;h=9*units}if(T&&w===W&&h===H&&lastField===fieldView&&(twin>1||canvas.width===w&&canvas.height===h))return
+    const dpr=min(globalThis.devicePixelRatio||1,phone?1.6:2),cap=(fieldView?8.1e5:phone?1.15e6:2.5e6)*part;let w=canvas.clientWidth*dpr*scale,h=canvas.clientHeight*dpr*scale;const k=min(1,sqrt(cap/max(1,w*h)));w=max(2,floor(w*k));h=max(2,floor(h*k));if(twin>1){const units=twin===3?20:Math.max(1,Math.floor(Math.min(fieldView?(sideUnits===38?38:sideUnits===44?44:50):60,canvas.width/16,canvas.height/9)));w=16*units;h=9*units}if(T&&w===W&&h===H&&lastField===fieldView&&(twin>1||canvas.width===w&&canvas.height===h))return
     if(T){for(const t of T.all)gl.deleteTexture(t);for(const f of T.frames)gl.deleteFramebuffer(f);for(const b of T.boxes)gl.deleteRenderbuffer(b)}
     lastField=fieldView;W=w;H=h;if(twin<2){canvas.width=w;canvas.height=h}const all=[],frames=[],boxes=[],T2=(w,h,d)=>{const t=d?tex(w,h,gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null,gl.NEAREST):tex(w,h,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT);all.push(t);return t},F=(a,b)=>{const f=frameOf(a,b);frames.push(f);return f}
     const sky=T2(w,h),flat=T2(w,h),deep=T2(w,h,1),mw=w>>1,mh=h>>1,mir=T2(mw,mh),mirD=T2(mw,mh,1),bloom=[];for(let i=0,a=w>>1,b=h>>1;i<(phone?5:6);i++,a>>=1,b>>=1){const t=T2(max(1,a),max(1,b));bloom.push({t,f:F(t),w:max(1,a),h:max(1,b)})}
@@ -119,8 +149,8 @@ function* setUp(canvas,{phone=false,scale=1,sliced=false,paint:tier=phone?'phone
     gl.bindBuffer(gl.ARRAY_BUFFER,c.buf);if(n>c.room){c.room=ceil(n*1.3);gl.bufferData(gl.ARRAY_BUFFER,c.room*4,gl.DYNAMIC_DRAW)}gl.bufferSubData(gl.ARRAY_BUFFER,0,scratch,0,n)
   }
   // Which chunks does a changed block touch? Its own, and the ones next door.
-  function mark(grid,dirty){touch(grid,dirty);if(!grid.district)view.smooth?.hear(grid,dirty);const s=sheet(grid);for(const i of dirty){const x=i%X,z=floor(i/X)%Z,y=floor(i/(X*Z));for(let b=y-1;b<=y+1;b+=1)for(let c=z-1;c<=z+1;c++)for(let a=x-1;a<=x+1;a++)if(a>=0&&c>=0&&b>=0&&a<X&&b<Y&&c<Z){if((a>>4)===(x>>4)&&(b>>4)===(y>>4)&&(c>>4)===(z>>4)&&(a!==x||b!==y||c!==z))continue;s.wait.add((a>>4)+CX*((c>>4)+CZ*(b>>4)))}}dirty.clear()}
-  function work(grid,most){const s=sheet(grid);let n=0;for(const i of s.wait){s.wait.delete(i);remesh(s,s.chunks[i]);if(++n>=most)break}return n}
+  function mark(grid,dirty){changedShore(grid,dirty);touch(grid,dirty);if(!grid.district)view.smooth?.hear(grid,dirty);const s=sheet(grid);for(const i of dirty){const x=i%X,z=floor(i/X)%Z,y=floor(i/(X*Z));for(let b=y-1;b<=y+1;b+=1)for(let c=z-1;c<=z+1;c++)for(let a=x-1;a<=x+1;a++)if(a>=0&&c>=0&&b>=0&&a<X&&b<Y&&c<Z){if((a>>4)===(x>>4)&&(b>>4)===(y>>4)&&(c>>4)===(z>>4)&&(a!==x||b!==y||c!==z))continue;s.wait.add((a>>4)+CX*((c>>4)+CZ*(b>>4)))}}dirty.clear()}
+  function work(grid,most){const s=sheet(grid);if(!suit&&wearsCity(grid))dressing();let n=0;for(const i of s.wait){s.wait.delete(i);remesh(s,s.chunks[i]);s.turn=(s.turn??0)+1;if(++n>=most)break}return n}
   // --- moving things
   const CUBES=26000,cb=new ArrayBuffer(CUBES*36),cf=new Float32Array(cb),cu=new Uint32Array(cb),cubeBuf=gl.createBuffer(),cubeVao=gl.createVertexArray();let cubes=0
   gl.bindVertexArray(cubeVao);gl.bindBuffer(gl.ARRAY_BUFFER,cubeBuf);gl.bufferData(gl.ARRAY_BUFFER,cb.byteLength,gl.DYNAMIC_DRAW);for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribDivisor(i,1)}gl.vertexAttribPointer(0,4,gl.FLOAT,false,36,0);gl.vertexAttribPointer(1,4,gl.FLOAT,false,36,16);gl.vertexAttribIPointer(2,4,gl.UNSIGNED_BYTE,36,32)
@@ -141,9 +171,9 @@ function* setUp(canvas,{phone=false,scale=1,sliced=false,paint:tier=phone?'phone
   const view={gl,paint,outdoors:out,passing,lens:W_.lastFS,look,glow,cube,mark,work,dawn,feed,airClouds,settle:grid=>settle(grid,out.step),get size(){return [W,H]},get faces(){return sheets},project:null,light:null,stats:{},
     shell(at,size,color,strength,cone=0,axis=[0,1,0]){if(shells.length<14)shells.push({at,size,color,strength,cone,axis})},
     sheet(q){if(sheets_.length<6)sheets_.push(q)}, // where two beams meet: {at,axis,lean,wide,open,fold,light,one,two}, one and two the light of the two sides
-    begin(){cubes=0;airs=0;shells.length=sheets_.length=0;view.flesh?.begin()},setScale(s){scale=s},picture,share,dropBroadcast:()=>lose(2),dropSide:()=>lose(3),get scale(){return scale},
+    begin(){cubes=0;airs=0;shells.length=sheets_.length=0;view.flesh?.begin()},setScale(s){scale=s},picture,share,get cityReady(){return suit?dressing():null},dropBroadcast:()=>lose(2),dropSide:()=>lose(3),get scale(){return scale},
     // eye: metres in the universe. city: which world's blocks to draw, or -1. folk: where bodies are, from `base`. air: the clock the smoke and the waves keep.
-    draw({worlds=normalSkyWorlds,inSpace=false,fieldView=false,sideUnits=50,harbor=null,eye,f,r,door=null,roll=0,fov,time,city=-1,grid=null,base=null,lamps=[],waves=[],wells=[],dust=[],go=[0,0,1],beta=0,blur=1,kick=0,dim=1,expo=1,cut=false,viewer=0,see=[],tints=hues,folk=see.map(v=>v.at),clearFolk=folk,air:clock=time,rain=0,calm=false,crisp=false,inside=false}){
+    draw({dawnShot=null,worlds=normalSkyWorlds,inSpace=false,fieldView=false,sideUnits=50,harbor=null,eye,f,r,door=null,roll=0,fov,time,city=-1,grid=null,base=null,lamps=[],waves=[],wells=[],dust=[],go=[0,0,1],beta=0,blur=1,kick=0,dim=1,expo=1,cut=false,viewer=0,see=[],tints=hues,folk=see.map(v=>v.at),clearFolk=folk,air:clock=time,rain=0,calm=false,crisp=false,inside=false,hail=0,landed=0,passage=0}){
       size(fieldView,sideUnits);const level_=inside&&city>=0&&worlds[city]?layerSeen(worlds[city],eye):null,eyeT=alongWith(level_?level_.eye:eye,worlds);world_.set(level_?level_.bend:0,level_?.mid);now=null;const asp=W/H,P=perspective(fov,asp),u0=cross(r,f),c=cos(roll),s=sin(roll),R=r.map((x,k)=>x*c+u0[k]*s),U=u0.map((x,k)=>x*c-r[k]*s)
       const V=[R[0],U[0],-f[0],0,R[1],U[1],-f[1],0,R[2],U[2],-f[2],0,0,0,0,1],VP=mul(P.m,V),pix=2/P.b/H
       const order=worlds.map((w,i)=>i).sort((a,b)=>height(worlds[b],eyeT)-height(worlds[a],eyeT)),near=worlds[order[order.length-1]],hn=max(.6,height(near,eyeT)),heartT=sky_.heart=heartTurned(heart,eyeT,near.at,sky_.turn),hv=sub(heartT.at,eyeT),home_=v=>level_?level_.home(v):v,out_=v=>level_?level_.out(v):v,sun=home_(unit(hv)),air=exp(-hn/(near.air*.2)),upn=home_(unit(sub(eyeT,near.at)))
@@ -151,7 +181,7 @@ function* setUp(canvas,{phone=false,scale=1,sliced=false,paint:tier=phone?'phone
       const tilt=d=>{const y=dot(d,upn),h=sqrt(max(0,1-y*y));return [h,y,0]},sm=dot(sun,upn),sl=[sqrt(max(0,1-sm*sm)),sm,0],ask=d=>airAlong(near,hn,d,sl),low=.05
       const zen=ask([0,1,0]),horA=ask([sqrt(1-low*low),low,0]),horB=ask([-sqrt(1-low*low),low,0]),gnd=near.sea.map((x,k)=>(x*1.4+zen[k]*.12)*max(.05,min(1,sm*2+.4))),lit=max(0,min(1,(sm+.1)/.32)),warm=max(0,min(1,(sm-.05)/.7)),sunCol=mix(near.glow,[1,.94,.84],warm*warm*(3-2*warm)).map(x=>x*3.3*lit)
       const E={uSun:sun,uSunCol:sunCol,uZen:zen,uHorA:horA,uHorB:horB,uGnd:gnd,uDay:lit},shine=fromBelow(gnd,hn,near.air*.2,ask) // what lights a body from below, high up
-      const Ww=city>=0?worlds[city]:null,off=Ww?sub(Ww.top,eye):[0,0,0],far=hypot(...off),show=!!grid&&Ww&&far<16000,apart=!!base&&!(Ww&&base.every((v,k)=>v===Ww.top[k])),offB=apart?sub(base,eye):off,D={uVP:VP,uOff:off,uFlip:0,uDistrictCell:grid?.district?grid.cell:2,uTint:tints.slice(0,4).flat()}
+      const Ww=city>=0?worlds[city]:null,off=Ww?sub(Ww.top,eye):[0,0,0],far=hypot(...off),show=!!grid&&Ww&&far<16000,apart=!!base&&!(Ww&&base.every((v,k)=>v===Ww.top[k])),offB=apart?sub(base,eye):off,D={uVP:VP,uOff:off,uFlip:0,uHarbor:show?coastRadius(grid,Ww.R,!!level_):0,uDistrictCell:grid?.district?grid.cell:2,uPorches:grid?.district&&grid.quarters===1?1:0,uTint:tints.slice(0,4).flat()}
       const lampA=new Float32Array(32),lampC=new Float32Array(24);const lampF=new Float32Array(32),by=apart?sub(offB,off):[0,0,0] // a light is where it is, for the fighters and for the walls, even when they are measured from two places
       ;[...lamps].sort((a,b)=>b.power-a.power).slice(0,8).forEach((l,i)=>{lampA.set([...l.at,l.power],i*4);lampF.set([l.at[0]+by[0],l.at[1]+by[1],l.at[2]+by[2],l.power],i*4);lampC.set(l.color,i*3)})
       // What the camera lets in, measured in the light that really falls there.
@@ -159,34 +189,52 @@ function* setUp(canvas,{phone=false,scale=1,sliced=false,paint:tier=phone?'phone
       const gain=expo*out.begin({grid,world:city,show,apart,eye:local,f,r,fov,aspect:asp,folk,cut,time,sky,viewer}),airy=show&&near===Ww&&out.airy&&(inside||off[1]<=0);now=null // airy: the air will be drawn, and it needs to know which pixels are the drawn sea
       const SKIN={uEmit:1,day:(program,flip)=>out.bind(program,{apart,flip})} // a person's skin takes the light the walls take
       const list=show?sheet(grid).chunks.filter(c=>c.n):[]
-      const seen=(m,flip)=>list.filter(k=>{const scale=D.uDistrictCell,x=(k.x*CH+8-72)*scale+off[0],y0=(k.y*CH+8)*scale+off[1],z=(k.z*CH+8-72)*scale+off[2],y=(flip?2*(off[1]-.35)-y0:y0)-world_.drop(x,z),w=m[3]*x+m[7]*y+m[11]*z+m[15],a=m[0]*x+m[4]*y+m[8]*z+m[12],b=m[1]*x+m[5]*y+m[9]*z+m[13],e=14.5*scale;return w>-e&&abs(a)<max(w,0)+e*(P.a+1)*1.05&&abs(b)<max(w,0)+e*(P.b+1)*1.05})
+      const quay=D.uHarbor!==0&&far<6600?bankOf(gl,grid):null,riverView=skylineCurve(world_,D.uHarbor,off)
+      E.uHarbor=D.uHarbor;E.uEstuary=quay&&near===Ww?1:0;E.uTideMap=quay?.map??noiseTex;E.uRidge=quay?.ridge??noiseTex
+      const seen=(m,flip)=>list.filter(k=>{const scale=D.uDistrictCell,x=(k.x*CH+8-72)*scale+off[0],y0=(k.y*CH+8)*scale+off[1],z=(k.z*CH+8-72)*scale+off[2],y=(flip?2*(off[1]-.35)-y0:y0)-riverView.drop(x,z),w=m[3]*x+m[7]*y+m[11]*z+m[15],a=m[0]*x+m[4]*y+m[8]*z+m[12],b=m[1]*x+m[5]*y+m[9]*z+m[13],e=14.5*scale;return w>-e&&abs(a)<max(w,0)+e*(P.a+1)*1.05&&abs(b)<max(w,0)+e*(P.b+1)*1.05})
       gl.bindBuffer(gl.ARRAY_BUFFER,cubeBuf);if(cubes)gl.bufferSubData(gl.ARRAY_BUFFER,0,cf,0,cubes*9);gl.bindBuffer(gl.ARRAY_BUFFER,airBuf);if(airs)gl.bufferSubData(gl.ARRAY_BUFFER,0,af,0,airs*12)
-      const faces=ls=>{for(const k of ls){gl.bindVertexArray(k.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,k.n)}},boxes=()=>{if(cubes){gl.bindVertexArray(cubeVao);gl.drawArraysInstanced(gl.TRIANGLES,0,36,cubes)}}
+      const faces=ls=>{for(const k of ls){gl.bindVertexArray(k.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,k.n)}},streets=(ls,uFlip)=>{gl.colorMask(false,false,false,false);use(S.near,C,D,{uFlip});faces(ls);gl.colorMask(true,true,true,true);gl.depthFunc(gl.EQUAL);gl.depthMask(false);use(S.city,C,D,{uFlip});faces(ls);gl.depthFunc(gl.LEQUAL);gl.depthMask(true)},boxes=()=>{if(cubes){gl.bindVertexArray(cubeVao);gl.drawArraysInstanced(gl.TRIANGLES,0,36,cubes)}}
       gl.disable(gl.BLEND);gl.depthFunc(gl.LEQUAL);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);if(view.flesh){view.flesh.shade({...E,uGnd:shine});now=null} // the people (flesh.mjs), when a page has them
       const seeA=new Float32Array(8),seeC=new Float32Array(6);see.slice(0,2).forEach((v,i)=>{seeA.set([v.at[0]+offB[0],v.at[1]+offB[1],v.at[2]+offB[2],v.r],i*4);seeC.set(v.color,i*3)})
-      const C={...E,...paint.cell(pix),uMat:matTex,uNoise:noiseTex,uLamp:lampF,uLampC:lampC,uT:time,uSee:seeA,uSeeC:seeC}
+      E.uGaze=districtLook(view,viewer,time,show?grid:null,offB.map(v=>-v),f) // where the lens looks, the city wakes (gaze/law.mjs)
+      const C={...E,...paint.cell(pix),uMat:matTex,uNoise:noiseTex,uLamp:lampF,uLampC:lampC,uT:time,uSee:seeA,uSeeC:seeC,uContour:T.flat,uProfile:0}
+      const dressed=show&&wearsCity(grid)&&dressing();if(dressed){C.uPlan=planFor(grid);C.uTown=Math.max(0,TOWNS.indexOf(grid.town));C.uShade=shadeOver(grid,D);now=null} // the city in its skin of rooms (games/harbor/city-wear.mjs)
       const skin=!inSpace&&view.smooth&&!grid?.district?{grid:show?grid:null,world:city,eye:local,VP,off,a:P.a,b:P.b,bag:C,from:offB,mat:matTex,tint:D.uTint,apart,pic:T.sky,size:[W,H],day:(program,flip,apart)=>out.bind(program,{apart,flip})}:null;if(skin){view.smooth.prepare(skin);now=null} // ?city=smooth: the walls have a skin (../city/join)
       // the city, upside down, for the water
       const refl=!fieldView&&show&&far<900&&off[1]<0?max(0,1-(-off[1]-300)/500):0
-      if(refl>0){gl.bindFramebuffer(gl.FRAMEBUFFER,T.mirF);gl.viewport(0,0,T.mw,T.mh);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.frontFace(gl.CW);flat_=true;const worn=skin&&view.smooth.draw('mirror',skin);if(skin)now=null;if(!worn){use(S.face,C,D,{uFlip:1});faces(seen(VP,true))}if(view.avenue){view.avenue(gl,'mirror',{VP,off,sky:E,time,city,grid,lamps:lampF,lampC,rain,folk,waves});now=null}if(!apart){use(S.cube,C,D,{uFlip:1});boxes();view.flesh?.draw('mirror',C,D,SKIN);now=null;dragonPaint(gl,'mirror',{VP,off:offB,sky:E,pix});paintFleet(gl,harbor,VP,offB,E,true);now=null}flat_=false;gl.frontFace(gl.CCW)}
+      if(refl>0){gl.bindFramebuffer(gl.FRAMEBUFFER,T.mirF);gl.viewport(0,0,T.mw,T.mh);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.frontFace(gl.CW);flat_=true;const worn=skin&&view.smooth.draw('mirror',skin);if(skin)now=null;if(!worn){if(dressed)streets(seen(VP,true),1);else{use(S.face,C,D,{uFlip:1});faces(seen(VP,true))}}if(show&&grid?.quarters===1){paintStreets(gl,grid,VP,off,E,true);drawRoofs(gl,grid,VP,off,E,true,riverView);drawBank(gl,quay,VP,off,E,true,riverView,C);now=null}if(view.avenue){view.avenue(gl,'mirror',{VP,off,sky:E,time,city,grid,lamps:lampF,lampC,rain,folk,waves});now=null}if(!apart){use(S.cube,C,D,{uFlip:1});boxes();view.flesh?.draw('mirror',C,D,SKIN);now=null;dragonPaint(gl,'mirror',{VP,off:offB,sky:E,pix});paintFleet(gl,harbor,VP,offB,E,true);now=null}flat_=false;gl.frontFace(gl.CCW)}
       // the universe
       gl.bindFramebuffer(gl.FRAMEBUFFER,T.skyF);gl.viewport(0,0,W,H);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE)
       const ws=order.map(i=>worlds[i]),cs=ws.map(w=>sub(w.at,eyeT));gl.activeTexture(gl.TEXTURE0)
       const ring=[.36,.90,.24],rl=hypot(...ring),wv=new Float32Array(16),wa=new Float32Array(4);waves.slice(-4).forEach((v,i)=>{wv.set([...v.at,v.r],i*4);wa[i]=v.a})
       if(!skies.has(ws.length)){
         const crossing=make(quadVS,widen(skyFS,ws.length),'crossing')
-        linkView(crossing)
+        learn(crossing)
         skies.set(ws.length,crossing)
       }
       S.sky=skies.get(ws.length)
-      use(S.sky,E,{uSun:unit(hv),uF:out_(f),uR:out_(R).map(x=>x/P.a),uU:out_(U).map(x=>x/P.b),uC:cs.flat(),uW:ws.flatMap(w=>[w.R,max(.6,height(w,eyeT)),w.air,w.cloud]),uSky:ws.flatMap(w=>w.sky),uGl:ws.flatMap(w=>w.glow),uSea:ws.flatMap(w=>w.sea),uLand:ws.flatMap(w=>w.land),uSunAt:ws.flatMap(w=>unit(sub(heartT.at,hypot(...sub(eyeT,w.top))<w.R||level_&&w===Ww?eyeT:w.top))),uHeart:hv,uRingN:ring.map(x=>x/rl),uPole:new Array(3*ws.length).fill(0),...planetOf(order,worlds,eye),uRingOn:ws.map(w=>w.ring?1:0),uFar:ws.map(w=>w===Ww&&show?max(0,min(1,(far-7000)/7000)):1),uT:time,uPix:pix,uRefl:refl,uStar:1,uNear:ws.length-1,uRes:[W,H],uNoise:noiseTex,uMirror:T.mir,uWave:wv,uWaveA:wa});quad()
+      use(S.sky,E,{uSun:unit(hv),uF:out_(f),uR:out_(R).map(x=>x/P.a),uU:out_(U).map(x=>x/P.b),uC:cs.flat(),uW:ws.flatMap(w=>[w.R,max(.6,height(w,eyeT)),w.air,w.cloud]),uSky:ws.flatMap(w=>w.sky),uGl:ws.flatMap(w=>w.glow),uSea:ws.flatMap(w=>w.sea),uLand:ws.flatMap(w=>w.land),uSunAt:ws.flatMap(w=>unit(sub(heartT.at,hypot(...sub(eyeT,w.top))<w.R||level_&&w===Ww?eyeT:w.top))),uHeart:hv,uRingN:ring.map(x=>x/rl),uPole:new Array(3*ws.length).fill(0),...planetOf(order,worlds,eye),uRingOn:ws.map(w=>w.ring?1:0),uHail:hail,uLit:landed,uFar:ws.map(w=>w===Ww&&show?max(0,min(1,(far-7000)/7000)):1),uT:time,uPix:pix,uRefl:refl,uStar:1,uNear:ws.length-1,uRes:[W,H],uNoise:noiseTex,uMirror:T.mir,uWave:wv,uWaveA:wa});quad()
       // everything together
-      gl.bindFramebuffer(gl.FRAMEBUFFER,T.mf);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.ALWAYS);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);use(S.lay,{uTex:T.sky,uN:seaDepth(N,off[1],airy,fieldView&&crisp,inside,show,apart),uSeaMark:airy?1:0,...sunk(folk.map(at=>({at})),off,local,f,R.map(x=>x/P.a),U.map(x=>x/P.b),airy)});quad();gl.depthFunc(gl.LEQUAL);gl.enable(gl.CULL_FACE)
-      const worn=skin&&view.smooth.draw('main',skin);if(skin){view.smooth.moving(skin);now=null}if(!worn)use(S.face,C,D);const vis=seen(VP,false);if(show&&!worn){paint.outline(true);faces(vis);paint.outline(false)}if(show&&view.avenue){view.avenue(gl,'main',{VP,off,sky:E,time,city,grid,lamps:lampF,lampC,rain,folk,waves});now=null}{const B={uOff:offB,uLamp:lampA};use(S.cube,C,D,B);boxes();view.flesh?.draw('main',C,D,B,SKIN);now=null;if(!inSpace&&!grid?.district)dragonPaint(gl,'main',{VP,off:offB,sky:E,pix,own:true});paintFleet(gl,harbor,VP,offB,E,false);now=null}
+      gl.bindFramebuffer(gl.FRAMEBUFFER,T.mf);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.ALWAYS);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);use(S.lay,E,{uQuayEye:local,uQuayF:f,uQuayR:R.map(x=>x/P.a),uQuayU:U.map(x=>x/P.b),uQuayRadius:level_?-near.R:near.R,uQuayTick:time,uQuayPix:pix,uQuayMirror:refl,uTex:T.sky,uN:seaDepth(N,off[1],airy,fieldView&&crisp,inside,show,apart),uSeaMark:airy?1:0,...sunk(folk.map(at=>({at})),off,local,f,R.map(x=>x/P.a),U.map(x=>x/P.b),airy)});quad();gl.depthFunc(gl.LEQUAL);gl.enable(gl.CULL_FACE)
+      // Draw the same bodies once. Borrow the existing colour resolve
+      // before scenery, then let it return to the usual air and depth pass.
+      const portrait=show&&!skin&&!inSpace&&(seeA[3]>0||seeA[7]>0)
+      const bodies=()=>{const B={uOff:offB,uLamp:lampA};use(S.cube,C,D,B);boxes();view.flesh?.draw('main',C,D,B,SKIN);now=null;if(!inSpace&&!grid?.district)dragonPaint(gl,'main',{VP,off:offB,sky:E,pix,own:true});else if(!inSpace&&folkShow.city===folkShow.frame)folkPaint(gl,'folk',{VP,off:offB,sky:E,pix,own:true});paintFleet(gl,harbor,VP,offB,E,false);now=null}
+      if(portrait){
+         bodies()
+         gl.bindFramebuffer(gl.READ_FRAMEBUFFER,T.mf)
+         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,T.flatF)
+         gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST)
+         gl.bindFramebuffer(gl.FRAMEBUFFER,T.mf)
+         gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.disable(gl.BLEND)
+         C.uProfile=1;now=null
+      }
+      const worn=skin&&view.smooth.draw('main',skin);if(skin){view.smooth.moving(skin);now=null}if(!worn&&!dressed)use(S.face,C,D);const vis=seen(VP,false);if(dressed)streets(vis,0);else if(show&&!worn){paint.outline(true);faces(vis);paint.outline(false)}if(show&&grid?.quarters===1){paintStreets(gl,grid,VP,off,E,false);drawRoofs(gl,grid,VP,off,E,false,riverView);drawBank(gl,quay,VP,off,E,false,riverView,C);now=null}if(show&&view.avenue){view.avenue(gl,'main',{VP,off,sky:E,time,city,grid,lamps:lampF,lampC,rain,folk,waves});now=null}
+      if(!portrait)bodies()
       gl.disable(gl.CULL_FACE)
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER,T.mf);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,T.flatF);gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)
       // the air between things, and the sea
-      const step_=wasAt===null?0:time-wasAt,seen_=airy?out.breathe({field:fieldView&&crisp,mid:level_?.mid,T,W,H,near:N,cam:{f,r:R.map(x=>x/P.a),u:U.map(x=>x/P.b)},eye:local,pix,city:refl>0?T.mir:null,rain,moving:cut||!was||!(step_>0)?[0,0,0]:sub(eye,wasEye).map(v=>v/step_),now:clock,folk:apart?[]:clearFolk,light:{...sky,sea:litSea(near.sea.map(v=>v*.7),order.at(-1),-off[1],zen.map((v,k)=>v+sunCol[k]*Math.max(0,sm)))}}):T.flat,pic=T.sky
+      const step_=wasAt===null?0:time-wasAt,seen_=airy?out.breathe({tide:quay?.map,ridge:quay?.ridge,field:fieldView&&crisp,mid:level_?.mid,T,W,H,near:N,cam:{f,r:R.map(x=>x/P.a),u:U.map(x=>x/P.b)},eye:local,pix,city:refl>0?T.mir:null,rain,moving:cut||!was||!(step_>0)?[0,0,0]:sub(eye,wasEye).map(v=>v/step_),now:clock,folk:apart?[]:clearFolk,light:{...sky,sea:litSea(near.sea.map(v=>v*.7),order.at(-1),-off[1],zen.map((v,k)=>v+sunCol[k]*Math.max(0,sm)))}}):T.flat,pic=T.sky
       // A wall that rushes past is seen as an eye would see it (passing.mjs). It goes on the sheet the sky was on: nobody needs that any more.
       passing({pic:seen_,depth:T.deep,into:T.skyF,w:W,h:H,near:N,eye,f,r:R.map(x=>x/P.a),u:U.map(x=>x/P.b),time,gain,cut,folk:folk.slice(0,2).map(v=>v.map((x,k)=>x+offB[k])),crisp:crisp&&!calm,sight:clearLook({crisp,calm})})
       // What glows goes over the water and the air: the sea pass paints water where only the sky was drawn, and a beam over open sea has nothing solid behind it.
@@ -200,7 +248,7 @@ function* setUp(canvas,{phone=false,scale=1,sliced=false,paint:tier=phone?'phone
       if(view.skin){view.skin({gl,into:over.f,W,H,VP,off:offB,f,r:R.map(x=>x/P.a),u:U.map(x=>x/P.b),gain,sky:E});now=null} // light close to a body (charge.look.mjs), when a page asked for some
       if(view.water){view.water({into:over.f,seen:seen_,depth:T.deep,noise:noiseTex,W,H,VP,off:offB,pix,sea:off[1],sky:E});now=null} // water that stands up (crest.mjs), when a page asked for some
       if(view.air){view.air({gl,into:over.f,seen:seen_,noise:noiseTex,W,H,VP,off:offB,r:R.map(x=>x/P.a),u:U.map(x=>x/P.b),foc:P.b,sky:E});now=null} // air that bends the picture (will.show.mjs), when a page asked for some
-      if(view.shield){view.shield({gl,into:over.f,seen:seen_,noise:noiseTex,W,H,VP,off:offB,r:R.map(x=>x/P.a),u:U.map(x=>x/P.b),foc:P.b,sky:E});now=null} // a held guard as a body of force (games/shield), when a page asked for some
+      if(view.shield){view.shield({gl,into:over.f,seen:seen_,gain,noise:noiseTex,W,H,VP,off:offB,r:R.map(x=>x/P.a),u:U.map(x=>x/P.b),foc:P.b,sky:E});now=null} // a held guard as a body of force (games/shield), when a page asked for some
       if(view.verge){view.verge({gl,into:over.f,W,H,VP,off:offB,gain});now=null} // black lightning (verge.look.mjs), when a page asked for some
       if(view.clock){view.clock({gl,into:over.f,pic,depth:T.deep,noise:noiseTex,W,H,near:N,VP,off:offB,f,r:R.map(x=>x/P.a),u:U.map(x=>x/P.b),foc:P.b,gain,time});now=null} // a place where time is slow (clocklight.mjs), when a page asked for one
       gl.disable(gl.BLEND);gl.depthMask(true)
@@ -213,8 +261,13 @@ function* setUp(canvas,{phone=false,scale=1,sliced=false,paint:tier=phone?'phone
       const prior=null
       const first=!was||cut,then=prior?.time??wasAt,from=prior?.eye??wasEye
       const swift=fieldView&&!first&&!calm&&time>then?lensSpeed(hypot(...sub(eye,from))/(time-then)):0
-      const lens={...paint.ink(see.slice(0,2).map(v=>hypot(v.at[0]+offB[0],v.at[1]+offB[1],v.at[2]+offB[2]))),uTex:pic,uSpread:crisp?spread*.72:spread,uDepth:T.deep,uBloom:T.bloom[0].t,uNoise:noiseTex,uWas:first?VP:(prior?.VP??was),uF:f,uR:R.map(x=>x/P.a),uU:U.map(x=>x/P.b),uMove:first?[0,0,0]:sub(eye,from),uGo:go,uRes:[W,H],uScale:[1,1],uN:N,uBeta:beta,uBlur:first||crisp?0:blur,uKeepAt:keepAt(clearFolk,offB),uT:time,uKick:kick,uDim:dim,uExpo:gain,uWell:wl,uWellR:wr,uHold:wh,uDark:wd,uLean:wn,uSpin:wsp,...inAir(dust,offB,sunCol,zen),uSun:sun,uDoor:door?[door.front,door.draw,door.calm?door.veil:0,1+(door.ring??0)]:[0,0,0,0],uAir:[near.R,near.air,max(.6,height(near,eyeT))]}
-      const inked=view.brush?{gl,W,H,project,deep:T.deep,brush:noiseTex,who:pic,b:P.b}:null;gl.bindFramebuffer(gl.FRAMEBUFFER,inked?view.brush.begin(inked):null);gl.viewport(0,0,W,H);use(S.last,clearThrough(lens,clearLook({crisp,calm,swift}),{first:first||fieldView&&crisp&&!(swift>0),aired:seen_,dots:W/max(1,canvas.clientWidth||W)}));quad();if(inked){view.brush.end(inked);now=null} // the greatest hit, in ink (greatest.look.mjs), when a page asked for it
+      const lens={...paint.ink(see.slice(0,2).map(v=>hypot(v.at[0]+offB[0],v.at[1]+offB[1],v.at[2]+offB[2]))),uTex:pic,uSpread:crisp?spread*.72:spread,uDepth:T.deep,uBloom:T.bloom[0].t,uNoise:noiseTex,uWas:first?VP:(prior?.VP??was),uF:f,uR:R.map(x=>x/P.a),uU:U.map(x=>x/P.b),uMove:first?[0,0,0]:sub(eye,from),uGo:go,uRes:[W,H],uScale:[1,1],uN:N,uBeta:beta,uBlur:first||crisp?0:blur,uKeepAt:keepAt(clearFolk,offB),uT:time,uKick:kick,uDim:dim,uExpo:gain,uPassage:calm?0:passage,uWell:wl,uWellR:wr,uHold:wh,uDark:wd,uLean:wn,uSpin:wsp,...inAir(dust,offB,sunCol,zen),uSun:sun,uDoor:door?[door.front,door.draw,door.calm?door.veil:0,1+(door.ring??0)]:[0,0,0,0],uAir:[near.R,near.air,max(.6,height(near,eyeT))]}
+      const inked=view.brush?{gl,W,H,project,deep:T.deep,brush:noiseTex,who:pic,b:P.b}:null;
+      const inkPlate=inked?view.brush.begin(inked):null
+      const stock=dawnShot&&fieldView&&!inkPlate&&!calm&&!inSpace?
+        daylightPair(gl,T,W,H,tex,frameOf,dawnShot):null
+      lens.uDawnMode=stock?.mode??0;lens.uDawnPrior=stock?.previous??noiseTex
+      gl.bindFramebuffer(gl.FRAMEBUFFER,inkPlate??stock?.target??null);gl.viewport(0,0,W,H);use(S.last,clearThrough(lens,clearLook({crisp,calm,swift}),{first:first||fieldView&&crisp&&!(swift>0),aired:seen_,dots:W/max(1,canvas.clientWidth||W)}));quad();if(stock)finishDaylight(gl,W,H,stock);if(inked){view.brush.end(inked);now=null} // the greatest hit, in ink (greatest.look.mjs), when a page asked for it
       was=VP;wasEye=[...eye];wasAt=time;view.light={sun,color:sunCol,zenith:zen,horizon:horA,gain};view.stats={W,H,chunks:vis.length,faces:show?sheet(grid).faces:0,cubes,airs,wait:show?sheet(grid).wait.size:0}
     },
     // The structure around the star, one dimension further out than ours.

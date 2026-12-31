@@ -1,0 +1,14 @@
+/* Distance is measured in quarter metres. Keep an ordinary duel in
+ * frame through 14 m, and an active connection through 25 m. */
+#[total]
+pub fn keep_pair(link: u8, quarters: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures close { quarters ≤ 56 → result ≡ 1 }
+    ensures far { quarters > 100 → result ≡ 0 }
+    ensures held { link ≡ 1 ∧ quarters ≤ 100 → result ≡ 1 }
+    ensures loose { link ≠ 1 ∧ quarters > 56 → result ≡ 0 }
+{
+    if quarters <= 56 { 1 } else {
+        if link == 1 && quarters <= 100 { 1 } else { 0 }
+    }
+}

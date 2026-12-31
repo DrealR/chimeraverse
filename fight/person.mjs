@@ -22,6 +22,8 @@ import {sizeOf} from './size.mjs'
 import {looks,makeNod} from './ahead.mjs'
 import {makePath,makeJelly,swell,put} from './size.view.mjs'
 import {wrapOf} from './flesh/wraps/rule.mjs'
+import {eager,front} from './own-bodies/first.mjs'
+import {ownWay} from './own-bodies/people.mjs'
 const CLIMB=60 // Reading: m/s of wind a body feels between two worlds, where the sky travels with it and its own speed says nothing
 // Reading: how much of a master each fighter is drawn as. Nothing in the fight measures a player's skill yet, so both are drawn
 // alike, a new pose every 5 steps, 24 a second. When the fight has such a number it goes in here.
@@ -63,8 +65,8 @@ export function makePerson(i,full,{calm=false,mastery=MASTERY,grip=false,kind,fl
     // After each step of the law. True when the pose is new.
     reach(at,seconds=.28){wish=at;wished=seconds},
     follow(s,i,input,foe=s.f.length>2?s.f[s.f[i].target]??null:s.f[1-i]){
-      const F=s.f[i],dt=STEP*s.pace;was=now1;now1=sizeOf(F);stood+=((F.onFoot?1:0)-stood)*(1-Math.exp(-dt/.09));path.step(F,foe,now1,dt,s.tick);const f=path.g,own=path.f;foe=path.foe;{const at=looks(s,f,foe);own_=!at&&!!foe;foe=at;nod.step(f,{dt,own:!at,air:s.climb?.mode?.[i]==='air'})}
-      let lift=bears(s,i);if(lift&&path.on){const m=lift.a.map((v,k)=>(v+lift.b[k])/2),c=path.at(m);lift={...lift,a:c.map((v,k)=>v+lift.a[k]-m[k]),b:c.map((v,k)=>v+lift.b[k]-m[k])}}lift??=cups(f);let at=grip&&!lift?path.at(gripOf(s,i)):null;bearing=!!lift;if(wished>0){wished-=dt;at??=path.at(wish)}pose.step(f,{dt,foe,glowing:mood(f).glowing,brace:bracing(f),...(at?{reach:{a:at}}:null),...(f.arms?near_(arms(s,f)):null),...(lift?{reach:{a:lift.a,b:lift.b},load:lift.load}:null)});owed+=dt
+      const F=eager(s.f[i],true),dt=STEP*s.pace;was=now1;now1=sizeOf(F);stood+=((F.onFoot?1:0)-stood)*(1-Math.exp(-dt/.09));path.step(F,foe,now1,dt,s.tick);const f=path.g,own=path.f;foe=path.foe;{const at=looks(s,f,foe);own_=!at&&!!foe;foe=at;nod.step(f,{dt,own:!at,air:s.climb?.mode?.[i]==='air'})}
+      let lift=bears(s,i);if(lift&&path.on){const m=lift.a.map((v,k)=>(v+lift.b[k])/2),c=path.at(m);lift={...lift,a:c.map((v,k)=>v+lift.a[k]-m[k]),b:c.map((v,k)=>v+lift.b[k]-m[k])}}lift??=cups(f);let at=grip&&!lift?path.at(gripOf(s,i)):null;bearing=!!lift;if(wished>0){wished-=dt;at??=path.at(wish)}pose.step(f,{dt,foe:front(s.f[i],f,foe,s.time),glowing:mood(f).glowing,brace:bracing(f),...(at?{reach:{a:at}}:null),...(f.arms?near_(arms(s,f)):null),...(lift?{reach:{a:lift.a,b:lift.b},load:lift.load}:null)});owed+=dt
       let now_=pose;p.wrap=wrapOf(s,i);if(flow){const a=f.arms;flow.step(f,{tick:s.tick,dt,of:s,busy:!!at||!!lift||a?.calls>=0,stream:s.aloft?CLIMB:0});now_=flow.lay(pose.bone,pose.q,{left:!!a&&a.holds[1]>=0,...(a?{armed:[a.holds[1]>=0,a.holds[0]>=0]}:null)})}
       if(walks){const a=f.arms,left=!!a&&a.holds[1]>=0;walks.step(own,{tick:s.tick,dt,of:s,bones:now_.bone,q:pose.q,foe,busy:!!at||!!lift,left,...(a?{armed:[a.holds[1]>=0,a.holds[0]>=0]}:null)});now_=walks.lay(now_,{left});path.told(walks.steps,F,now1,s.tick);if(!at&&!lift){kneels.step(own,{tick:s.tick,dt,of:s});now_=kneels.lay(now_,pose.q,{left,...(a?{armed:[a.holds[1]>=0,a.holds[0]>=0]}:null)})}else kneels.look.on=false}
       trail.put(s.tick,now_.hand,now_.tip)
@@ -73,6 +75,7 @@ export function makePerson(i,full,{calm=false,mastery=MASTERY,grip=false,kind,fl
       const drifting=airborne&&!calm&&!!flow&&freeInFlight(F,!!at||!!lift||F.arms?.calls>=0||s.aloft||clock.marks.at(-1)>=s.tick-3)
       const streams=drifting||!!flow&&clock.kind==='fly'&&!f.onFoot;if(!now&&!calm&&!streams&&!walks?.look.on&&!kneels?.look.on)return false // a run neither: between two beats the ground goes on under a foot that stands
       held.bone.set(now_.bone);nod.lay(held.bone);for(let k=0;k<3;k++){held.hand[k]=now_.hand[k];held.tip[k]=now_.tip[k]}if(flow){held.fingers=flow.look.fingers;held.toes=flow.look.toes};held.legs=walks?.look.legs??0;if(walks?.look.on&&now_.look){held.toes=now_.look.toes;held.fingers=now_.look.fingers}
+      ownWay(held,s.f[i],s.time,{busy:!!at||!!lift,calm})
       fresh=true;drawn=s.tick;return now||calm
     },
     // Once a picture, at the place the picture has for the body.
@@ -85,6 +88,7 @@ export function makePerson(i,full,{calm=false,mastery=MASTERY,grip=false,kind,fl
       if(fresh)rig.step(held,shape,{dt:owed,time,foe,full,pieces,...(bearing?{stow:1}:null)});else rig.wear(held.bone,shape,{time,full,pieces})
       if(fresh){fresh=false;owed=0}
       if(f.arms)p.wields=dress(rig,f)
+      if(p.ware)rig.bones[SLOTS.hilt*BONE+3]=rig.bones[SLOTS.blade*BONE+3]=0 // no hilt: another thing lies in this hand
       if(K!==1||wob!==0){raw.set(rig.bones);grown=true;swell(rig.bones,K,wob,stood,BONE)}
       const hand_=put(held.hand,K,wob,stood),tip_=put(held.tip,K,wob,stood);for(let k=0;k<3;k++){p.hand[k]=x[k]+hand_[k];p.tip[k]=x[k]+tip_[k];p.at[k]=x[k]}
       const h=SLOTS.head*BONE,g=SLOTS.knuckleA*BONE;for(let k=0;k<3;k++)p.palm[k]=rig.bones[g+k];for(let k=0;k<3;k++)head.at[k]=x[k]+rig.bones[h+k];for(let k=0;k<4;k++)head.q[k]=rig.bones[h+4+k]

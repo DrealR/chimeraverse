@@ -212,3 +212,21 @@ test('nonsense does no harm',()=>{
 test('it costs next to nothing: two bodies, two steps of the law and one picture in under a tenth of a millisecond',()=>{
   const F=[0,1].map(i=>it.makeFlow(FRAMES.slim,{seed:i,name:'c'+i})),{q,bone}=at('slim',60),f={v:[10,0,60],face:[0,0,1]};let k=0;const go=n=>{for(let j=0;j<n;j++){for(const x of F){x.step(f,{tick:k,dt:DT});x.lay(bone,q);x.step(f,{tick:k+1,dt:DT});x.lay(bone,q)}k+=2}};go(3000);const best=[];for(let r=0;r<9;r++){const t=performance.now();go(400);best.push((performance.now()-t)/400)}best.sort((a,b)=>a-b);if(process.env.SAY)console.log('ms a picture for two',best.map(x=>x.toFixed(4)).join(' '));assert.ok(best[4]<.1,`${best[4]} ms`)
 })
+// ------------------------------------------------------------- who is tired
+const FULL=4e7,span=(o,get)=>{const x=o.map(get);return max(...x)-min(...x)},heave=o=>span(o,p=>tipped(p,'chest')),lift=o=>span(o,p=>place(p.bone,'shoulderA')[1]-place(p.base,'shoulderA')[1])
+const breaths=o=>{const x=o.map(p=>tipped(p,'chest')),m=x.reduce((a,b)=>a+b)/x.length;let n=0,side=0;for(const v of x){const s=v-m>.15*(max(...x)-m)?1:v-m<-.15*(m-min(...x))?-1:0;if(s&&s!==side){side=s;n++}}return n/2}
+test('you can see who is tired: with little light left the chest goes deeper and quicker, and the shoulders lift',()=>{
+  for(const who of ['slim','heavy','chai']){const fresh=run(who,{f:{charge:FULL},seconds:12}).out,worn=run(who,{f:{charge:FULL*.01},seconds:12}).out
+    assert.ok(heave(worn)>2.5*heave(fresh),`${who}: chest ${heave(worn)} against ${heave(fresh)}`);assert.ok(lift(worn)>lift(fresh)+.1,`${who}: shoulders ${lift(worn)} m, fresh ${lift(fresh)}`)
+    const q=breaths(worn)/breaths(fresh);assert.ok(q>1.3&&q<2.6,`${who}: ${q} times as quick`)}
+})
+test('three hard blows leave somebody breathing hard, and it goes away by itself',()=>{
+  const step=(g,t)=>{if(t>=0&&t<3&&t%1<.35)g.act=strike.act},{out}=run('slim',{f:{charge:FULL},seconds:34,step}),part=(a,b)=>heave(out.filter(p=>p.t>a&&p.t<b));assert.ok(part(4,8)>1.7*part(26,34),`${part(4,8)} after the blows, ${part(26,34)} later`)
+})
+test('tired or not, nothing jerks, feet on the ground stay put, and a blow keeps its own pose',()=>{
+  for(const charge of [FULL,0]){const {out}=run('slim',{seconds:8,step:(g,t)=>{g.charge=t>4?FULL-charge:charge}});for(let i=1;i<out.length;i++)for(const n of N)assert.ok(apart(turn(out[i-1].bone,n),turn(out[i].bone,n))*DEG<2,`${n} at ${out[i].t}`)}
+  const {out}=run('slim',{f:{charge:0,onFoot:true},seconds:6,settle:6});for(const n of ['ankleA','ankleB'])assert.ok(span(out,p=>place(p.bone,n)[0])<.004&&span(out,p=>place(p.bone,n)[1])<.004,n)
+  const hit=run('slim',{f:{charge:0,...strike},seconds:1}).out;for(const p of hit)assert.equal(same(p.bone,p.base,['chest','shoulderA','elbowA','wristA']),null)
+})
+test('in a match of thirty half of them carry a fifth of their light or less: that is not tired yet, or everybody would be',()=>{const a=run('slim',{f:{charge:FULL*.2}}).out,b=run('slim',{f:{charge:FULL}}).out;assert.ok(abs(heave(a)-heave(b))<1e-9);assert.equal(a.at(-1).flow.worn,0);assert.ok(run('slim',{f:{charge:0}}).out.at(-1).flow.worn>.9)})
+test('nobody without a light of their own is thought to be tired',()=>{for(const charge of [undefined,NaN,null])assert.ok(abs(heave(run('slim',{f:{charge}}).out)-heave(run('slim',{f:{charge:FULL}}).out))<1e-9)})

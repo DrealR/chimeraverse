@@ -23,6 +23,7 @@ export function line(g,e,{follow=-1,playing=false}={}){
 }
 const CSS=`#games{position:fixed;inset:0;z-index:6;pointer-events:none;font:500 17px/1.35 ui-rounded,system-ui,sans-serif;color:#f7ecd8;text-align:center;text-shadow:0 1px 2px #0009,0 0 14px #000a}
 #games>div{position:absolute;left:50%;transform:translateX(-50%);width:min(92vw,640px);opacity:0;transition:opacity .25s}#games>div.on{opacity:1}
+#games>.g-spoken{width:max-content;max-width:88%;padding:.3em .7em .38em;box-sizing:border-box;border-radius:.22em;background:rgba(5,10,19,.76);color:#fffefa;bottom:max(7%,env(safe-area-inset-bottom));font:720 clamp(16px,2.56vw,36px)/1.28 system-ui,sans-serif;white-space:pre-line;transition:opacity .09s;text-shadow:none}#games>.g-spoken::first-line{font-size:.5em;font-weight:820;letter-spacing:.1em;color:#ffd7a0}#games>.g-spoken.answer::first-line{color:#a9f9ed}
 #games .g-who{bottom:max(26px,env(safe-area-inset-bottom));font-size:20px;letter-spacing:.02em}#games .g-how{bottom:max(64px,calc(env(safe-area-inset-bottom) + 40px));font-size:14px;opacity:0}#games .g-how.on{opacity:.82}#games .g-now{top:max(22px,env(safe-area-inset-top));font-size:21px}
 body:has(.padpage:not([hidden])) #games{visibility:hidden}
 #games .g-list{bottom:max(150px,calc(env(safe-area-inset-bottom) + 126px));font-size:16px;white-space:pre-line}
@@ -36,10 +37,10 @@ body.in-games #through,body.at-games #through{background:#0b1320}
 @media(prefers-reduced-motion:reduce){#games>div{transition:none}}`
 export function makeWords(doc=globalThis.document){
   const root=doc.createElement('div'),css=doc.createElement('style');css.textContent=CSS;root.id='games';root.setAttribute('aria-live','polite')
-  const part=c=>{const e=doc.createElement('div');e.className=c;root.append(e);return e},now=part('g-now'),how=part('g-how'),who=part('g-who'),what=part('g-list');(doc.head??doc.body).append(css);doc.body.append(root)
+  const part=c=>{const e=doc.createElement('div');e.className=c;root.append(e);return e},now=part('g-now'),how=part('g-how'),who=part('g-who'),what=part('g-list'),spoken=part('g-spoken');(doc.head??doc.body).append(css);doc.body.append(root)
   const put=(e,cls,t)=>{if(t&&e.said!==t){e.said=t;e.textContent=t}const c=t?cls+' on':cls;if(e.className!==c)e.className=c}
   let told=null,left=0,rank=0
   return {fresh(){left=rank=0;told=null;put(now,'g-now',null)},say(l,seconds=HOLDS){if(!l)return;const [t,r]=l;if(left>0&&r<rank)return;told=t;rank=r;left=seconds+t.length*.028},
-    step(dt,{who:w=null,how:h=null,playing=false}={}){if(root.classList.contains('playing')!==playing){root.classList.toggle('playing',playing);doc.body.classList.toggle('in-games',playing)}left-=dt;if(left<=0){told=null;rank=0}put(now,'g-now',told);put(who,'g-who',w);put(how,'g-how',h)},
-    at(on){doc.body.classList.toggle('at-games',on);if(!on){doc.body.classList.toggle('in-games',false);root.classList.toggle('playing',false);told=null;left=0;put(now,'g-now',null);put(who,'g-who',null);put(how,'g-how',null)}},list(l){put(what,'g-list',l?.length?['What you tried',...l.slice(0,6)].join('\n'):null)},get told(){return told},get listed(){return what.classList?.contains('on')||/ on$/.test(what.className)?what.textContent:null}}
+    step(dt,{who:w=null,how:h=null,playing=false,beat=null}={}){if(playing)beat=null;put(spoken,beat?.shot==='answer'?'g-spoken answer':'g-spoken',beat?.say?beat.name.toUpperCase()+'\n'+beat.say:null);if(root.classList.contains('playing')!==playing){root.classList.toggle('playing',playing);doc.body.classList.toggle('in-games',playing)}left-=dt;if(left<=0){told=null;rank=0}put(now,'g-now',beat?null:told);put(who,'g-who',beat?null:w);put(how,'g-how',beat?null:h)},
+    at(on){if(!on)put(spoken,'g-spoken',null);doc.body.classList.toggle('at-games',on);if(!on){doc.body.classList.toggle('in-games',false);root.classList.toggle('playing',false);told=null;left=0;put(now,'g-now',null);put(who,'g-who',null);put(how,'g-how',null)}},list(l){put(what,'g-list',l?.length?['What you tried',...l.slice(0,6)].join('\n'):null)},get told(){return told},get listed(){return what.classList?.contains('on')||/ on$/.test(what.className)?what.textContent:null}}
 }

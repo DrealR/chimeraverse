@@ -1,4 +1,5 @@
 import {heartTurned,sky as sky_} from '../fight/turnback.mjs'
+import {watch} from '../fight/gaze/law.mjs'
 import {paintFleet} from '../fight/games/harbor/metal.mjs'
 import {paint as dragonPaint} from '../fight/dragon/draw.mjs'
 // The same fight, seen closer. Same calls as makeView in ../fight/view.mjs, and a dial.
@@ -168,7 +169,7 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
   const first_=()=>w[0]||!W // is the picture on the screen still the first one?
   // The city near enough to be seen from here, if there is one.
   function placeOf(o){const c=o.city??-1,W=c>=0?worlds[c]:null;if(!o.grid||!W||W.post)return null;if(known.get(o.grid)!==c){known.set(o.grid,c);glows.delete(o.grid)}return hypot(...sub(W.top,o.eye))<16000?o.grid:null}
-  const view={gl,look,old,rungs:w,get smooth(){return old.smooth},set smooth(v){old.smooth=v},paint:old.paint,outdoors:out,passing:old.passing,lens:old.lens,
+  const view={gl,look,old,rungs:w,get smooth(){return old.smooth},set smooth(v){old.smooth=v},get avenue(){return old.avenue??null},set avenue(v){old.avenue=v},paint:old.paint,outdoors:out,passing:old.passing,lens:old.lens,
     // The flesh law's bodies are handed over here, once a look, to both pictures: either may be the one on the screen. ready() is false until the first of them has grown.
     // ease: the simpler skin, which only the first picture ever needs.
     flesh:{get aside(){return aside},set aside(v){if(old.flesh)old.flesh.aside=v;aside=v},set form(v){if(old.flesh)old.flesh.form=v;meshes.form=v},get tier(){return old.flesh?.tier},begin(){old.flesh?.begin()},ease(on){old.flesh?.ease(on)},put(p){old.flesh?.put(p);meshes.put(p)},ready:kind=>w[5]>=.5&&(meshes.ready(kind)||(meshes.ask(kind,2),false))},
@@ -240,10 +241,14 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
     if(show&&far<4000&&tilt>-.1&&held<2&&(ready++%(phone?3:2)===0||cut||first)){
       gl.bindFramebuffer(gl.FRAMEBUFFER,K.shadeF);gl.viewport(0,0,SH,SH);gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.1,2)
       bends(false);gl.cullFace(gl.FRONT);use(S.hullD,{uVP:sv,uOff:[0,0,0],uFlip:0,uGrow:0});faces(list);if(!apart){use(S.thingD,{uVP:sv,uOff:[0,0,0],uFlip:0});pieces()}if(fallen){use(S.fallD,{uVP:sv,uOff:[0,0,0],uFlip:0,uGrow:0});sections()}gl.disable(gl.CULL_FACE);if(crowd&&!apart)meshes.draw(use,S.folkD,{uVP:sv,uOff:[0,0,0],uFlip:0,uJit:flatOn});if(!apart)dragonPaint(gl,'cast',{VP:sv,off:[0,0,0]});if(smash){use(S.brokeD,meshes.shards.textures,{uVP:sv,uOff:[0,0,0],uFlip:0,uJit:flatOn});meshes.shards.draw()}gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.disable(gl.POLYGON_OFFSET_FILL);bends(true)}
+    // What stands round the middle paints itself: the land (../fight/island) and the long avenue (../fight/avenue). This picture shakes by less than a dot each frame, so they shake with it.
+    const landPaint=kind=>{const land=show&&grid.island,street=show&&old.avenue;if(!land?.draw&&!street)return;const V=new Float32Array(VP);if(kind==='main')for(let k=0;k<4;k++){V[k*4]+=jit[0]*VP[k*4+3];V[k*4+1]+=jit[1]*VP[k*4+3]}
+      if(land?.draw)land.draw(kind,{VP:V,off,eye:at,sky:E,time,world:where,inside:!!level_,lamps:lampA,lampC,air:airy,calm:gentle,pa:Pa,pb:Pb})
+      if(street){const by=sub(offB,off),near_=lampA.slice();for(let k=0;k<8;k++)for(let i=0;i<3;i++)near_[k*4+i]+=by[i];street(gl,kind,{VP:V,off,sky:E,time,city:where,grid,lamps:near_,lampC,rain,folk,waves})}}
     const seeA=new Float32Array(8),seeC=new Float32Array(6);see.slice(0,2).forEach((v,i)=>{seeA.set([v.at[0]+offB[0],v.at[1]+offB[1],v.at[2]+offB[2],v.r],i*4);seeC.set(v.color,i*3)})
     const eyeC=off.map(v=>-v),eyeB=offB.map(v=>-v),fw=f,Rs=R.map(x=>x/Pa),Us=U.map(x=>x/Pb),jit=[(halton(turn%16+1,2)-.5)*2/W,(halton(turn%16+1,3)-.5)*2/H];turn++
     const C={...E,...years,...(day?{...day.uniforms,uDayOn:1,uDayGain:gain,uDaylightCity:day.city,uDaylightKept:day.kept}:{uDayOn:0,uDaylightCity:K.near,uDaylightKept:K.noise}),uCity:K.near,uState:K.state,uLots:K.lots,uGlow:K.glow,uNoise:K.noise,uMat:K.mat,uShade:K.shade,uSunVP:sv,uW:w,uT:time,uLamp:lampA,uLampC:lampC,uBy:sub(eyeB,eyeC),uFog:0,uFogH:near.air*.2,uEmit:1,uTint:tints.slice(0,4).flat(),uSee:seeA,uSeeC:seeC,uN:N,uNil:0,uApart:apart?1:0,uSoft:(w[4]>0?1.5:.6)/SH,uTurn:(turn%16)*2.399963}
-    const skin=skinOf(old.smooth,{grid:show?grid:null,world:where,eye:eyeC,VP,off,a:Pa,b:Pb,from:offB,mat:K.mat,tint:tints.slice(0,4).flat(),apart,lamps:lampA,lampC,see:seeA,seeC,noise:K.noise,time,jit,pic:T.sky,size:[W,H],day:(program,flip,apart)=>out.bind(program,{apart,flip})});if(skin)old.smooth.prepare(skin.still)
+    const skin=skinOf(old.smooth,{grid:show?grid:null,world:where,eye:eyeC,VP,off,a:Pa,b:Pb,from:offB,mat:K.mat,tint:tints.slice(0,4).flat(),apart,lamps:lampA,lampC,see:seeA,seeC,gaze:E.uGaze=watch(old,0,time,show?grid.cells:null,eyeB,f),noise:K.noise,time,jit,pic:T.sky,size:[W,H],day:(program,flip,apart)=>out.bind(program,{apart,flip})});if(skin)old.smooth.prepare(skin.still)
     // One look at the city: where rays may start, what they meet, how it is lit.
     function look_(t,flip,cheap){const m=v=>flip?[v[0],-v[1],v[2]]:v,grow=w[2]>0?.8:.06,ls=seen(flip),e=flip?[eyeC[0],-eyeC[1]-.7,eyeC[2]]:eyeC,eB=flip?[eyeB[0],-eyeB[1]-.7,eyeB[2]]:eyeB
       const G={uEye:e,uEyeB:eB,uF:m(fw),uR:m(Rs),uU:m(Us),uRes:[t.w,t.h],uJit:flip?[0,0]:jit,uPx:2/Pb/t.h,uFlip:flip?1:0,uCheap:cheap?1:0,uHigh:eyeC[1]},stiff=town&&!flip,eT=offT.map(v=>-v),GT=stiff?{...G,uEye:eT,uLeant:1,uLean:[0,1,2].flatMap(k=>town.home([0,1,2].map(i=>i===k?1:0))),uF:fT,uR:RT.map(x=>x/Pa),uU:UT.map(x=>x/Pb),uSun:sunT}:{...G,uLeant:0},VT=stiff?VPT:VP,oT=stiff?offT:off;bends(false)
@@ -258,13 +263,13 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
       bends(!flip);if(crowd&&!(flip&&apart)){meshes.aside=flip?null:aside;stats.folk=meshes.draw(use,S.folk,C,G,{uVP:VP,uOff:offB,uFlip:flip?1:0,uEye:eB});meshes.aside=null}
       bends(false);if(smash&&(!flip||!phone)){use(S.broke,C,GT,meshes.shards.textures,{uVP:VT,uOff:oT,uFlip:flip?1:0,uSmall:1});meshes.shards.draw()}
       gl.frontFace(gl.CCW);gl.bindFramebuffer(gl.FRAMEBUFFER,t.lightF);gl.disable(gl.DEPTH_TEST);if(flip&&!skin){gl.clear(gl.COLOR_BUFFER_BIT)}use(S.light,C,GT,{uG:t.facts});quad();bends(true);return ls.length}
-    const refl=show&&far<900&&off[1]<0?max(0,1-(-off[1]-300)/500)*(level_?max(0,1-max(0,hypot(off[0],off[2])-150)/350):1):0;if(refl>0&&held<2)look_(T.mir,true,true);if(refl>0&&held<2&&!apart){gl.bindFramebuffer(gl.FRAMEBUFFER,T.mir.flatF);gl.viewport(0,0,T.mir.w,T.mir.h);gl.frontFace(gl.CW);dragonPaint(gl,'mirror',{VP,off:offB,sky:E,pix});paintFleet(gl,harbor,VP,offB,E,true);gl.frontFace(gl.CCW);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE)}
+    const refl=show&&far<900&&off[1]<0?max(0,1-(-off[1]-300)/500)*(level_?max(0,1-max(0,hypot(off[0],off[2])-150)/350):1):0;if(refl>0&&held<2)look_(T.mir,true,true);if(refl>0&&held<2&&!apart){gl.bindFramebuffer(gl.FRAMEBUFFER,T.mir.flatF);gl.viewport(0,0,T.mir.w,T.mir.h);gl.frontFace(gl.CW);landPaint('mirror');dragonPaint(gl,'mirror',{VP,off:offB,sky:E,pix});paintFleet(gl,harbor,VP,offB,E,true);gl.frontFace(gl.CCW);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE)}
     // the universe
     const ws=order.map(i=>worlds[i]),cs=ws.map(w=>sub(w.at,eyeT)),ring=[.36,.90,.24],rl=hypot(...ring),wv=new Float32Array(16),wa=new Float32Array(4);waves.slice(-4).forEach((v,i)=>{wv.set([...v.at,v.r],i*4);wa[i]=v.a})
     gl.bindFramebuffer(gl.FRAMEBUFFER,T.skyF);gl.viewport(0,0,W,H);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE)
     use(S.sky,E,{uSun:e.sun,uF:out_(f),uR:out_(R).map(x=>x/Pa),uU:out_(U).map(x=>x/Pb),uC:cs.flat(),uW:ws.flatMap(w=>[w.R,max(.6,height(w,eyeT)),w.air,w.cloud]),uSky:ws.flatMap(w=>w.sky),uGl:ws.flatMap(w=>w.glow),uSea:ws.flatMap(w=>w.sea),uLand:ws.flatMap(w=>w.land),uSunAt:ws.flatMap(w=>unit(sub(star,hypot(...sub(eyeT,w.top))<w.R||level_&&w===Ww?eyeT:w.top))),uHeart:hv,uRingN:ring.map(x=>x/rl),uPole:new Array(12).fill(0),...planetOf(order,worlds,eye),uRingOn:ws.map(w=>w.ring?1:0),uFar:ws.map(w=>w===Ww&&show?max(0,min(1,(far-7000)/7000)):1),uT:time,uPix:pix,uRefl:refl,uStar:1,uNear:3,uRes:[W,H],uNoise:K.noise,uMirror:T.mir.flat,uWave:wv,uWaveA:wa});quad()
     const M=T.main;gl.bindFramebuffer(gl.FRAMEBUFFER,M.flatF);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.ALWAYS);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);use(S.lay,{uTex:T.sky,uN:airy&&off[1]>0?0:N,uSeaMark:airy?1:0,...sunk(meshes.people,offB,eyeC,fw,Rs,Us,airy)});quad()
-    const chunks=look_(M,false,false);{gl.bindFramebuffer(gl.FRAMEBUFFER,M.flatF);gl.viewport(0,0,W,H);dragonPaint(gl,'main',{VP,off:offB,sky:E,pix,jit});paintFleet(gl,harbor,VP,offB,E,false,jit);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE)}
+    const chunks=look_(M,false,false);{gl.bindFramebuffer(gl.FRAMEBUFFER,M.flatF);gl.viewport(0,0,W,H);landPaint('main');dragonPaint(gl,'main',{VP,off:offB,sky:E,pix,jit});paintFleet(gl,harbor,VP,offB,E,false,jit);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE)}
     const spent=count?tally(M,refl>0?T.mir:null):null
     // the air between the lens and all of that
     const step_=wasAt===null?0:time-wasAt,seen_=airy?out.breathe({mid:level_?.mid,T:M,W,H,near:N,cam:{f:fw,r:Rs,u:Us},eye:eyeC,pix,city:refl>0?T.mir.flat:null,rain,moving:cut||!was||!(step_>0)?[0,0,0]:sub(eye,wasEye).map(v=>v/step_),now:wind,folk:apart?[]:clearFolk,light:{...sky,sea:litSea(near.sea.map(v=>v*.7),order.at(-1),-off[1],zen.map((v,k)=>v+sunCol[k]*Math.max(0,tilt)))}}):M.flat
@@ -282,6 +287,7 @@ export function makeView(canvas,{phone=false,scale=1,rung=TOP,count=globalThis.w
     old.skin?.({gl,into:M.flatF,W,H,VP,off:offB,f,r:Rs,u:Us,gain,sky:E}) // light close to a body (../fight/charge.look.mjs), when a page asked for some
     old.water?.({into:M.flatF,seen:a,depth:M.deep,noise:K.noise,W,H,VP,off:offB,pix,sea:off[1],sky:E}) // water that stands up (../fight/crest.mjs), when a page asked for some
     old.air?.({gl,into:M.flatF,seen:a,noise:K.noise,W,H,VP,off:offB,r:Rs,u:Us,foc:Pb,sky:E}) // air that bends the picture (../fight/will.show.mjs), when a page asked for some
+    old.shield?.({gl,into:M.flatF,seen:a,gain,noise:K.noise,W,H,VP,off:offB,r:Rs,u:Us,foc:Pb,sky:E}) // fire and guard in both drawing programs
     old.verge?.({gl,into:M.flatF,W,H,VP,off:offB,gain}) // black lightning (../fight/verge.look.mjs), when a page asked for some
     old.clock?.({gl,into:M.flatF,pic:M.flat,depth:M.deep,noise:K.noise,W,H,near:N,VP,off:offB,f,r:Rs,u:Us,foc:Pb,gain,time}) // a place where time is slow (../fight/clocklight.mjs), when a page asked for one
     gl.disable(gl.BLEND);gl.depthMask(true);gl.disable(gl.DEPTH_TEST)

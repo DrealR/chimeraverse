@@ -1,6 +1,7 @@
 // The Games Keeper. The same solved legs feed every camera. Work in the
 // frame of the hip for flight and the frame of the street on support.
 // No changes to centre of mass, contacts, controller state or match time.
+import {runner} from './runner.mjs'
 import {anchor_heel} from './sole-check/laws.mjs'
 import {chain,clamp,tide} from './rush-motion.mjs'
 const {min,max,abs,hypot,sin,cos,exp,PI,atan2}=Math
@@ -38,7 +39,14 @@ export function transfer(a,b){
    const dip=clamp((heel.y-toe.y)/s,.103,.49)
    let bend=dip,angle=footTurn
    const phases=cos(b.gait+PI*j)
-   const loaded=alive&&(!b.walk&&now<.75||b.walk&&phases<-.035)
+   const step=alive&&b.walk&&v>=3.6&&boost<.14&&dt<.116&&a.kind!=null?
+     runner(a,b,j,hip,s,nx,nz,fx,fz):null
+   const releasing=step&&last.lock&&last.floor===ground&&
+      ((last.px-hip.x)*nx+(last.pz-hip.z)*nz<-.7*s||last.lift)
+   // The first loaded heel can start behind the hip while at rest.
+   // Release it as soon as the hip passes. Do not drag it to the next arc.
+   last.lift=!!(step&&step.down&&(releasing||last.lift))
+   const loaded=step?step.down&&!last.lift:alive&&(!b.walk&&now<.75||b.walk&&phases<-.035)
    let tx=heel.x,ty=heel.y,tz=heel.z
    // High-speed ground contact is a powered coast. Lead with one tucked
    // knee and sweep the other leg into the wake. No running in place.
@@ -69,10 +77,17 @@ export function transfer(a,b){
      angle=last.yaw+clamp(wrap(angle-last.yaw),-14*dt,14*dt)
      bend=mix(last.dip,bend,1-exp(-dt*27))
    }
+   if(step){
+     tx=step.x;ty=step.y;tz=step.z;bend=step.bend
+     if(last.lift){
+       tx=last.x+nx*min(.16*s,v*dt*.55);tz=last.z+nz*min(.16*s,v*dt*.55)
+       ty=max(ty,ground+s*.242+min(.27*s,s*dt*5+max(0,hip.y+last.dy-ground-.242*s)))
+     }
+   }
    if(loaded){
      const floor=ground+.242*s
      if(!last.lock||last.floor!==ground){
-       const old=last.valid&&last.floor===ground&&hypot(last.x-tx,last.z-tz)<.52*s
+       const old=!step&&last.valid&&last.floor===ground&&hypot(last.x-tx,last.z-tz)<.52*s
        last.px=old?last.x:tx;last.pz=old?last.z:tz
        last.face=last.yaw??b.footYaw
      }
@@ -88,7 +103,7 @@ export function transfer(a,b){
      if(abs(turn)>.52)last.face+=clamp(turn,-dt*11,dt*11)
      // Finish the landing instead of snapping a lifted foot to the
      // contact plane in one picture when its booster cuts out.
-     ty=last.valid?max(floor,hip.y+last.dy-10*s*dt):floor
+     ty=last.valid&&!step?max(floor,hip.y+last.dy-10*s*dt):floor
      bend=.103;angle=last.face
    }else if(firm){
      ty=max(ty,ground+s*(.242+.9*(bend-.103)))
@@ -105,7 +120,7 @@ export function transfer(a,b){
    heel.x=hip.x+vx*ratio;heel.y=hip.y+vy*ratio;heel.z=hip.z+vz*ratio
    // A stagger breaks a step but does not break the pavement. Deflect
    // a trailing toe above the deck even during a horizontal knockback.
-   if(surface)heel.y=max(heel.y,ground+s*(.242+.92*(bend-.103)))
+   if(surface||ground!=null&&clear>=0&&clear<3.16)heel.y=max(heel.y,ground+s*(.242+bend-.103))
    const hx=leg.knee.x-hip.x,hy=leg.knee.y-hip.y,hz=leg.knee.z-hip.z
    const use=firm?1:.1
    chain(hip,leg.knee,heel,1.023*s,.989*s,mix(hx,poleX+side*.24*fz,use),mix(hy,.16,use),mix(hz,poleZ-side*.24*fx,use))

@@ -1,7 +1,9 @@
+import {GROUND,movementRevision,movementWords} from '../games/harbor/steps.mjs'
 // One local match per window. The keeper supplies numbered hands. Nothing
 // here knows whose window draws it or how long a picture took.
 import {games,MOST} from '../games/games.mjs'
 import {together} from '../clash/fight.mjs'
+import {AIR,TABLES} from '../kit.mjs'
 import {venue} from '../games/harbor/circuit.mjs'
 import {worlds} from '../voyage.mjs'
 import {STEP} from '../arena.mjs'
@@ -44,15 +46,17 @@ const roster=line=>Array.isArray(line) && line.length<=PEOPLE &&
 
 // Only local rule switches can cross the door. Include them in the whole
 // reading too, so even a change that takes effect later is detected now.
-function rulesOf({routing,contest,mediumRevision,walls,powers,town,place}){
+function rulesOf({routing,contest,mediumRevision,walls,powers,gear=0,wary=0,bed=0,apart=0,townfolk=0,quarters=0,ground=0,takeover=0,town,place}){
+  movementRevision(ground)
   requireThat(valid(routing,0,1)&&valid(contest,0,2)&&valid(mediumRevision,0,1)&&
-    valid(walls,0,2)&&valid(powers,0,2)&&valid(place,0,0xffffffff)&&
+    valid(walls,0,2)&&valid(powers,0,2)&&TABLES.includes(gear)&&valid(wary,0,1)&&valid(bed,0,1)&&valid(apart,0,1)&&valid(townfolk,0,1)&&valid(quarters,0,1)&&valid(takeover,0,3)&&valid(place,0,0xffffffff)&&
     (town==='breakwater'||worlds.some(w=>w.key===town)))
-  return {routing,contest,mediumRevision,walls,powers,town,place}
+  // The table of things is only seen: it is named when it is not 0, so a field from before it keeps its old words.
+  return {routing,contest,mediumRevision,walls,powers,...(gear?{gear}:null),wary,bed,apart,...(townfolk===1?{townfolk}:null),...(quarters===1?{quarters}:null),...movementWords(ground),takeover,town,place}
 }
 export function matchAt(seed,round,name,rules) {
   const stop=venue(round), port=worlds[stop===3?0:stop]
-  return games({seed, show:true, many:MOST, routing:1,contest:2,mediumRevision:1,walls:2,powers:2,
+  return games({seed, show:true, many:MOST, routing:1,contest:2,takeover:3,mediumRevision:1,walls:2,powers:2,gear:AIR,wary:1,quarters:rules==null?1:0,ground:rules==null?GROUND:0,bed:1,apart:1,
     town:stop===3?'breakwater':port.key, place:port.seed, ...rules,
     own:name?{name}:null})
 }
@@ -100,8 +104,8 @@ export function newField({seed=1,round=1,shadow=false,start=0,
     if (s.n !== clock.n+1) throw new Error('Missing a step')
     clock.n = s.n
     if (match.result && clock.rest >= REST) {
-      const {routing,contest,mediumRevision,walls,powers}=match
-      match = matchAt(++clock.seed, ++clock.round,null,{routing,contest,mediumRevision,walls,powers})
+      const {routing,contest,mediumRevision,walls,powers,gear,wary,bed,apart,townfolk=0,quarters=0,ground=0,takeover}=match
+      match = matchAt(++clock.seed, ++clock.round,null,{routing,contest,mediumRevision,walls,powers,gear,wary,bed,apart,townfolk,quarters,ground,takeover})
       Object.assign(clock,rulesOf(match))
       clock.start = s.n-1
       clock.rest = 0

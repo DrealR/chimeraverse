@@ -1,0 +1,13 @@
+/* One bright edge is not a reason to cut. A majority of the shot
+ * obstructed across several frames is. Input duration in 120 Hz ticks. */
+#[total]
+pub fn find_room(walled: u8, ticks: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures edge { walled < 5 → result ≡ 0 }
+    ensures transient { ticks < 12 → result ≡ 0 }
+    ensures enough { walled ≥ 5 ∧ ticks ≥ 12 → result ≡ 1 }
+{
+    if walled < 5 { 0 } else {
+       if ticks < 12 { 0 } else { 1 }
+    }
+}

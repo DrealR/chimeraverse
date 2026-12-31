@@ -23,7 +23,7 @@ export const between=(late,early,k)=>{const gap=sub(early,late),l=len(gap),near=
 export const wound=(joules,most)=>most*(1-exp(-joules*.06/most))
 
 const open_=q=>!q.it.s.over
-const can=(q,f)=>open_(q)&&(q.teams.includes(f.side)||!q.fight&&q.teams.length<q.sides)&&len(sub(q.it.s.at,f.x))<NEAR
+const can=(q,f)=>open_(q)&&!q.fight?.run&&(q.teams.includes(f.side)||!q.fight&&q.teams.length<q.sides)&&len(sub(q.it.s.at,f.x))<NEAR
 // The held beam your hands go onto if you fire now: the nearest that somebody is still on. It asks for next to no light of your own.
 // The arena goes by this, and so does the page before it promises you a beam.
 export const onto=(s,f)=>f.charge>2e5?s.seams.filter(q=>can(q,f)&&q.it.s.lean.some(l=>l.on)).sort((a,b)=>len(sub(a.it.s.at,f.x))-len(sub(b.it.s.at,f.x)))[0]:undefined
@@ -41,7 +41,7 @@ export function clashes(w){
     q.it.lean({id:f.i,side,from:f.x,hz:f.note,width:THIN,bond:first?w.bond?.(f,s.f[first.id])??.5:.5})
     f.seam=q;f.draw=null;f.act=null;f.guard=-1;f.push=1;f.moods={offers:r()<.4?s.time+.4+r():Infinity,follows:r()<.8,force:.55+r(),seen:0};return true
   }
-  function let_go(f){if(!f.seam)return;if(w.braced)(f.seam.left??=[]).push({id:f.i,at:s.time});f.seam.it.leave(f.i);f.seam=null}
+  function let_go(f){if(!f.seam)return;if(w.braced)(f.seam.left??=[]).push({id:f.i,at:s.time,...(w.takeover?{x:[...f.x]}:null)});f.seam.it.leave(f.i);f.seam=null}
   function open(a,b,at){
     if(s.seams.filter(open_).length>=MANY)return false
     const sides=max(2,min(4,s.sides.length)),q={it:seam({at,sides}),teams:[a.side,b.side],sides,born:s.time,gone:0,home:0};s.seams.push(q)
@@ -80,6 +80,11 @@ export function clashes(w){
       const l=entry(q,f);if(!open_(q)||!l?.on){f.seam=null;continue}
       // Braced: whoever is in it stays in it. Taking the hands off only stops the push, and the other light comes. Only somebody else can tear them out.
       const quits=x.guard||x.stroke||x.lean===false||x.power==='step'
+      if(q.fight?.run){
+        f.push=quits?0:x.lean??1;f.pours=x.gather===true&&!quits
+        u[f.i]={...x,guard:false,stroke:null,move:[0,0,0],boost:false,power:null,grab:null,throw:null}
+        continue
+      }
       if(f.down>0||f.out||!w.braced&&quits||f.heldBy.some(i=>s.f[i].side!==f.side)||len(sub(q.it.s.at,f.x))>NEAR*1.4){let_go(f);continue}
       f.pours=x.gather===true&&!quits;f.push=quits?0:x.lean??1;f.tilt=x.tilt??(l.placed&&len(x.move)>.3?unit(x.move):null)
       if(w.braced){u[f.i]={...x,guard:false,stroke:null,move:l.placed?add(x.move.map(v=>v*.1),unit(sub(f.x,q.it.s.at)),(q.fight?fight.back(q,f):back(q,f))/w.cruise):[0,0,0],boost:false,power:null,grab:null,throw:null};continue}
@@ -140,41 +145,51 @@ export function clashes(w){
     say('seam-'+e.how,e.at,{by,...(to>=0?{to}:null),energy:e.energy,harm:e.harm})
     for(const l of q.it.s.lean)if(s.f[l.id].seam===q)s.f[l.id].seam=null
   }
+  // A throw may outlive its picture. Keep the guard through impact or a return to controlled flight.
+  const landing=new Set()
   function step(dt){
+    for(const f of landing){
+      if(f.out||f.onFoot||f.rub===s.tick||f.sea?.wet>0||w.grounded?.(f)||f.down<=0&&!f.knock)landing.delete(f)
+      else f.safe=max(f.safe,s.time+.1)
+    }
     fight?.wave(dt);if(!s.seams.length)return
     const wells=s.wells.map(h=>({at:h.at,strength:h.m??1}))
     for(const q of s.seams){
       if(q.gone){q.gone+=dt;continue}
+      if(q.fight?.run)fight.advance(q,dt)
+      else{
       const h=new Map();for(const l of q.it.s.lean){const f=s.f[l.id];if(!f.out)h.set(l.id,{from:f.x,push:f.seam===q?(q.fight?fight.pays(f):f.push):0,charge:f.charge,more:f.seam===q?(q.fight?fight.more(q,f):w.more?.(f)??0):0,...(f.seam===q&&f.tilt?{tilt:f.tilt}:null)})}
       if(!q.fight){carried(q,dt);w.slide?.(q,dt)}
       q.it.step(h,dt,wells,q.fight&&w.shade?fight.shade(q,dt):null);if(q.fight)fight.step(q,dt)
       for(const l of q.it.s.lean)if(l.spent>0){const f=s.f[l.id];f.charge=max(0,f.charge-l.spent);f.p=add(f.p,l.recoil);f.spent=l.spent/dt
         for(const m of q.it.s.lean)if(m!==l&&m.side===l.side&&s.f[m.id].seam===q)w.work?.(f,s.f[m.id],l.spent)} // friends on one lock are at one work
       for(const l of q.it.s.lean)if(l.fed>0)w.fed?.(s.f[l.id],l.fed) // light that was loaded goes in with the push, and it cannot burn the hands
+      }
       const L=q.it.ledger(),home=L.light+L.warm+L.burst;s.atom.home+=home-q.home;q.home=home
       for(const e of q.it.s.events)if(!['reached','burst','away','fade','join'].includes(e.type))say('seam-'+e.type,e.at,{by:e.by??q.it.s.lean[0]?.id??-1})
         else if(e.type==='join'&&q.it.s.lean.length>2)say('seam-join',s.f[e.by].x,{by:e.by})
+      if(q.it.s.over&&q.fight?.run?.phase==='drive')for(const t of q.fight.run.targets)if(t.id>=0)landing.add(s.f[t.id])
       if(q.it.s.over){if(q.fight&&['burst','reached'].includes(q.it.s.over.how))fight.bang(q);else finish(q);s.atom.home+=L.hands;q.gone=dt}
     }
     s.seams=s.seams.filter(q=>q.gone<LINGER)
   }
   const look=()=>s.seams.map(q=>({...q.it.look(),teams:q.teams,who:q.it.s.lean.map(l=>({id:l.id,side:l.side})),gone:q.gone,age:s.time-q.born,fight:fight?.look(q)??null}))
-  function clear(){for(const q of s.seams){const L=q.it.ledger();if(!q.gone)s.atom.home+=L.flight+L.seam+L.hands}s.seams=[];fight?.clear();for(const f of s.f){f.seam=null;f.draw=null}}
+  function clear(){landing.clear();for(const q of s.seams){const L=q.it.ledger();if(!q.gone)s.atom.home+=L.flight+L.seam+L.hands}s.seams=[];fight?.clear();for(const f of s.f){f.seam=null;f.draw=null}}
 
   // A machine player leans as a careful person would: on the beat, easing off before the hands burn.
   // Some offer to end it well, and most of them follow when the other side does.
   function mind(i,m,out,seen){
     const f=s.f[i],q=f.seam
     if(q&&open_(q)){
-      if(f.charge<1e4&&q.it.s.lean.every(l=>!l.on||s.f[l.id].charge<1e4))return {...out,stroke:null,power:null,lean:false} // everyone still on it is dry: nothing left to hold it with, so let go
+      if(!q.fight?.run&&f.charge<1e4&&q.it.s.lean.every(l=>!l.on||s.f[l.id].charge<1e4))return {...out,stroke:null,power:null,lean:false} // everyone still on it is dry: nothing left to hold it with, so let go
       const l=entry(q,f),z=q.it.s,mine=l?.side,hot=(l?.heat??0)/HANDS,them=z.lean.some(o=>o.side!==mine&&o.on&&o.tilt>.5&&(!q.fight||w.person(o.id)));f.moods.seen=them?f.moods.seen+1:0
       const lead=!q.fight&&s.time>f.moods.offers||f.moods.follows&&f.moods.seen>30
-      return {...out,stroke:null,guard:false,power:null,boost:l?.placed?false:out.boost,move:l?.placed?[0,0,0]:out.move,lean:hot>.75?.5:q.fight?fight.leans(q,f,l,w.mild?.(i)):l?.cue>.7?1.7:f.moods.force,tilt:lead?[0,1,0]:null}
+      return {...out,stroke:null,guard:false,power:null,boost:l?.placed?false:out.boost,move:l?.placed?[0,0,0]:out.move,lean:hot>.75&&!q.fight?.run?.sources.some(a=>a.id===i)?.5:q.fight?fight.leans(q,f,l,w.mild?.(i)):l?.cue>.7?1.7:f.moods.force,tilt:lead?[0,1,0]:null}
     }
     const o=f.target>=0?seen.f[f.target]:null
     if(o?.draw&&!m.sawDraw){m.sawDraw=true;if(f.down<=0&&r()<.8){if(f.charge>=price.beam)return {...out,power:'beam',stroke:null};m.guardUntil=s.time+.4}}else if(!o?.draw)m.sawDraw=false
     if(f.down<=0&&f.charge>3e6&&s.tick%12===i%12&&s.seams.some(q=>can(q,f)&&q.teams.includes(f.side))&&r()<.2)return {...out,power:'beam',stroke:null}
     return out
   }
-  return  keep_({draw,hands,cross,caught,step,look,clear,mind,let_go},()=>({set:[w],held:[s,price,FULL,BITE,say,chip,shock,r,drive]}),v_=>{[w]=v_})
+  return  keep_({draw,hands,cross,caught,step,look,clear,mind,let_go},()=>({set:[w],held:[s,price,FULL,BITE,say,chip,shock,r,drive,landing]}),v_=>{[w]=v_})
 }

@@ -5,6 +5,7 @@
 // Mass: the skin (cloth.mjs), the light on it (light.mjs), the lumps a broken wall leaves (`lump`), and the towers that fall in one piece (`slab`).
 import {worlds,heart} from '../../fight/voyage.mjs'
 import {coat} from './rattle/laws.mjs'
+import {NOBODY} from '../../fight/gaze/law.mjs'
 import {AFAR} from '../../fight/view.mjs'
 import {makeWares} from './wares.mjs'
 import {paints} from '../../fight/city.mjs'
@@ -202,7 +203,7 @@ export function makeJoin(gl,{phone=false,calm=false,keeps=false,fronts,turn,look
   // kind: 'main' or 'mirror'. o: {grid,VP,off,a,b,bag,mat,day,...}: where the city is, how wide the lens is, what the blocks' shader was told, and how to hand over the daylight.
   function draw(kind,{grid,VP,off:at,from,a,b,bag,day}){
     const c=cities.get(grid),flip=kind==='mirror';if(!shown||!c)return false;const o=P.wall;gl.useProgram(o.p);day(o.p,flip,false);hold(0,T2,c.shade.t);hold(1,T3,c.gone);hold(2,T2,grain);hold(3,T3,firstOf(c))
-    give(o,{uFirst:UNIT+3,uVP:VP,uOff:at,uMove:at,uSpin:ONE,uFlip:flip?1:0,uLoose:0,uFine:flip?0:fine,uShade:UNIT,uGone:UNIT+1,uGrain:UNIT+2,uShadeCam:c.shade.cam,uShadeOn:1,uTime:calm?0:bag.uT,uLamp:bag.uLamp,uLampC:bag.uLampC,uSee:bag.uSee,uSeeC:bag.uSeeC,uShow:c.show,uBlown:c.blown,uPush:c.push,uPull:c.pull,uWait:0,uWare:0,uFrom:[0,0,0],uTo:[0,0,0]})
+    give(o,{uFirst:UNIT+3,uVP:VP,uOff:at,uMove:at,uSpin:ONE,uFlip:flip?1:0,uLoose:0,uFine:flip?0:fine,uShade:UNIT,uGone:UNIT+1,uGrain:UNIT+2,uShadeCam:c.shade.cam,uShadeOn:1,uTime:calm?0:bag.uT,uLamp:bag.uLamp,uLampC:bag.uLampC,uSee:bag.uSee,uSeeC:bag.uSeeC,uShow:c.show,uBlown:c.blown,uPush:c.push,uPull:c.pull,uGaze:bag.uGaze??NOBODY,uWait:0,uWare:0,uFrom:[0,0,0],uTo:[0,0,0]})
     const roof=keep?.skyline(c,o,at,b,flip,fine,both)
     const list=[];if(roof?.share!==1||roof['local'])for(const m of c.list.values()){if(roof?.share===1&&!roof['local'].shows(m.k))continue;const x=m.mid[0]+at[0],y0=m.mid[1]+at[1],z=m.mid[2]+at[2],y=(flip?2*(at[1]-.35)-y0:y0)-(gl.worldBend?.drop?.(x,z)??0);if(inFront(VP,x,y,z,a,b,29)){m.far=x*x+y*y+z*z;list.push(m)}}
     list.sort((p,q)=>p.far-q.far);let tris=roof?.triangles??0;for(const m of list)if(!wet.has(m.k))tris+=both(m)
@@ -214,7 +215,7 @@ export function makeJoin(gl,{phone=false,calm=false,keeps=false,fronts,turn,look
   function moving({grid,VP,off:at,from,bag,mat,tint,day,apart}){
     if(!shown)return false;const c=cities.get(grid);if(!c)return false
     const all=[...cities.values()].flatMap(v=>[...v.slabs.values()].filter(s=>s.seen>=frame-1).map(s=>({s,v})))
-    if(all.length){const o=P.wall;gl.useProgram(o.p);day(o.p,false,apart);hold(0,T2,c.shade.t);hold(2,T2,grain);give(o,{uFirst:UNIT+3,uVP:VP,uOff:at,uFlip:0,uFine:fine,uShade:UNIT,uGone:UNIT+1,uGrain:UNIT+2,uShadeCam:c.shade.cam,uShadeOn:apart?0:1,uTime:calm?0:bag.uT,uLamp:bag.uLamp,uLampC:bag.uLampC,uSee:bag.uSee,uSeeC:bag.uSeeC,uShow:1,uWare:0,uPush:[0,0,0,0],uPull:[0,0,0,0]})
+    if(all.length){const o=P.wall;gl.useProgram(o.p);day(o.p,false,apart);hold(0,T2,c.shade.t);hold(2,T2,grain);give(o,{uFirst:UNIT+3,uVP:VP,uOff:at,uFlip:0,uFine:fine,uShade:UNIT,uGone:UNIT+1,uGrain:UNIT+2,uShadeCam:c.shade.cam,uShadeOn:apart?0:1,uTime:calm?0:bag.uT,uLamp:bag.uLamp,uLampC:bag.uLampC,uSee:bag.uSee,uSeeC:bag.uSeeC,uShow:1,uWare:0,uPush:[0,0,0,0],uPull:[0,0,0,0],uGaze:NOBODY})
       for(const {s,v} of all){hold(3,T3,firstOf(v));hold(1,T3,v.gone);give(o,{uBlown:v.blown,uSpin:s.spin,uMove:s.move.map((p,k)=>p+from[k]),uLoose:s.mesh?1:0,uWait:s.mesh?0:2});if(s.mesh){gl.bindVertexArray(s.mesh.vao);gl.drawElements(gl.TRIANGLES,s.mesh.n,s.mesh.type,0)}else if(s.old){give(o,{uFrom:s.from,uTo:s.to});gl.disable(gl.CULL_FACE);for(const m of s.old){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.n,m.type,0)}gl.enable(gl.CULL_FACE)}}}
     if(!sentLumps)for(const i of c.back){if(lumps>=LUMPS)break;const x=i%c.grid.X,z=floor(i/c.grid.X)%c.grid.Z,y=floor(i/c.ny),j=lumps++*9;lf.set([x*2+1-HALF,y*2+1,z*2+1-HALF,1.97,0,0,0,1],j);lu[j+8]=grid.cells[i]|(i>>3&255)<<16|3<<24}
     if(lumps){const o=P.lump,crumb=phone||fine<2?0:max(0,min(1,(1500-lumps)/900)); // where much is in the air already, small stones only make the air blink

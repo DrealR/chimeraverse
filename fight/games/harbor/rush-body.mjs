@@ -2,6 +2,7 @@
 // A kit can change the shell, detach named parts or supply a different pilot.
 // Nothing here selects a hit, a trajectory or an outcome.
 import {extension} from '../blades/ignition.mjs'
+import {drawFigure} from '../books/figures.mjs'
 import {aim,link,at,frame,shift,tilt} from './rush-frames.mjs'
 import {styles,clamp,tide,PI,TAU} from './rush-motion.mjs'
 const {sin,cos,max,min,abs,sqrt}=Math
@@ -146,6 +147,7 @@ function simple(h,a,p,kit){
  if(a.kind===1)bar(r.beams[0].base,r.beams[1].base,.144*s,coal,'fast')
 }
 export function drawPilot(h,a,time,kit={}){
+ if(a.legend){drawFigure(h,a,time,kit);return} // a person, not one of our machines
  const r=a.rig,s=r.scale,p=kit.suit||costume(a,kit.pack)
  const {stamp,bar}=h,kind=a.kind
  if(kit.lod>1){simple(h,a,p,kit);return}

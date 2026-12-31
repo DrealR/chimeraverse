@@ -150,16 +150,40 @@ export function make(gl,day){
     gl.bindTexture(T3,null);gl.bindTexture(T2,kept);if(walls)for(let r=0;r<rows.length;r++)if(rows[r]){let e=r;while(e+1<rows.length&&rows[e+1])e++;gl.texSubImage2D(T2,0,0,r*2,2048,(e-r+1)*2,gl.RGB,gl.UNSIGNED_INT_5_9_9_9_REV,day.tiles.subarray(r*4096,(e+1)*4096));sent+=(e-r+1)*4096*4;r=e}
     gl.bindTexture(T2,null);changed.fill(0);rows.fill(0);return sent
   }
-  const flat=(list,n)=>{const a=new Float32Array(n);list.flat().forEach((v,k)=>{a[k]=v});return a}
+  // Preallocated uniform buffers synced only when day.card.ver() advances (zero per-bind allocations).
+  const uSky=new Float32Array(24),uBody=new Float32Array(64),uStand=new Float32Array(12),uCube=new Float32Array(72)
+  const uSun=new Float32Array(4),uStep=new Int32Array(4),uMore=new Float32Array(4),uSize=new Int32Array(4)
+  const uBag={uDaylightPaint:paint,uDaylightSky:uSky,uDaylightSun:uSun,uDaylightStep:uStep,uDaylightMore:uMore,uDaylightSize:uSize,uDaylightFolk:0,uDaylightBody:uBody,uDaylightStand:uStand,uDaylightCube:uCube}
+  let syncedVer=-1
+  function syncMeta(){
+    const c=day.card,ver=c.ver?.()??-2
+    if(ver===syncedVer&&ver!==-2)return
+    syncedVer=ver
+    const s=day.sky,folk=c.folk(),stands=c.stands(),[,e,f]=c.rim()
+    uSky.set(s.sun,0);uSky.set(s.sunColor,3);uSky.set(s.zenith,6);uSky.set(s.toward,9);uSky.set(s.away,12);uSky.set(s.ground,15);uSky.set(e,18);uSky.set(f,21)
+    uSun[0]=s.up?1:0;uSun[1]=c.disc;uSun[2]=day.bay??2;uSun[3]=c.main()
+    uSize[0]=X;uSize[1]=Y;uSize[2]=Z;uSize[3]=c.top()
+    uBag.uDaylightFolk=folk.length
+    uBody.fill(0)
+    for(let i=0;i<folk.length&&i<8;i++){const b=folk[i],o=i*8;uBody[o]=b.a[0];uBody[o+1]=b.a[1];uBody[o+2]=b.a[2];uBody[o+3]=b.r;uBody[o+4]=b.b[0];uBody[o+5]=b.b[1];uBody[o+6]=b.b[2]}
+    uStand.fill(0);uCube.fill(0)
+    for(let i=0;i<3;i++){const st=stands[i];if(st){const o=i*4;uStand[o]=st.p[0];uStand[o+1]=st.p[1];uStand[o+2]=st.p[2];uStand[o+3]=1;const cb=st.cube,co=i*18;for(let j=0;j<6;j++){uCube[co+j*3]=cb[j][0];uCube[co+j*3+1]=cb[j][1];uCube[co+j*3+2]=cb[j][2]}}}
+    for(let j=0;j<6;j++){const pl=c.plain[j];uCube[54+j*3]=pl[0];uCube[54+j*3+1]=pl[1];uCube[54+j*3+2]=pl[2]}
+  }
   // Every number the shader needs beside its two pictures.
   function uniforms({step=STEPS.wide,turn=0,gain=0}={}){
-    const c=day.card,s=day.sky,folk=c.folk(),stands=c.stands(),[,e,f]=c.rim()
-    return {uDaylightPaint:paint,uDaylightSky:flat([s.sun,s.sunColor,s.zenith,s.toward,s.away,s.ground,e,f],24),uDaylightSun:[s.up?1:0,c.disc,day.bay??2,c.main()],uDaylightStep:[step.first,step.more,step.faces,step.most],uDaylightMore:[step.dull,turn,gain,0],uDaylightSize:[X,Y,Z,c.top()],
-      uDaylightFolk:folk.length,uDaylightBody:flat(folk.map(b=>[...b.a,b.r,...b.b,0]),64),uDaylightStand:flat(stands.map(s=>s?[...s.p,1]:[0,0,0,0]),12),uDaylightCube:flat([...stands.map(s=>s?s.cube.flat():Array(18).fill(0)),...c.plain],72)}
+    syncMeta()
+    return {uDaylightPaint:paint,uDaylightSky:uSky,uDaylightSun:uSun,uDaylightStep:[step.first,step.more,step.faces,step.most],uDaylightMore:[step.dull,turn,gain,0],uDaylightSize:uSize,uDaylightFolk:uBag.uDaylightFolk,uDaylightBody:uBody,uDaylightStand:uStand,uDaylightCube:uCube}
+  }
+  function bindFast({step=STEPS.wide,turn=0,gain=0,soft=false}={}){
+    syncMeta()
+    uStep[0]=step.first;uStep[1]=step.more;uStep[2]=step.faces;uStep[3]=step.most
+    uMore[0]=step.dull;uMore[1]=turn;uMore[2]=gain;uMore[3]=soft?1:0
+    return uBag
   }
   const textures={uDaylightCity:{target:T3,texture:city},uDaylightKept:{target:T2,texture:kept}},places=new Map()
   function bind(program,{unit=0,...how}={}){ // sets everything on the program in use
-    let at=places.get(program);if(!at)places.set(program,at={});const u=uniforms(how),L=n=>at[n]??=gl.getUniformLocation(program,n);Object.entries(textures).forEach(([n,t],k)=>{gl.activeTexture(gl.TEXTURE0+unit+k);gl.bindTexture(t.target,t.texture);gl.uniform1i(L(n),unit+k)})
+    let at=places.get(program);if(!at)places.set(program,at={});const u=bindFast(how),L=n=>at[n]??=gl.getUniformLocation(program,n);Object.entries(textures).forEach(([n,t],k)=>{gl.activeTexture(gl.TEXTURE0+unit+k);gl.bindTexture(t.target,t.texture);gl.uniform1i(L(n),unit+k)})
     gl.uniform4uiv(L('uDaylightPaint'),u.uDaylightPaint);gl.uniform3fv(L('uDaylightSky'),u.uDaylightSky);gl.uniform3fv(L('uDaylightCube'),u.uDaylightCube);for(const n of ['uDaylightSun','uDaylightMore','uDaylightBody','uDaylightStand'])gl.uniform4fv(L(n),u[n]);for(const n of ['uDaylightStep','uDaylightSize'])gl.uniform4iv(L(n),u[n]);gl.uniform1i(L('uDaylightFolk'),u.uDaylightFolk)
   }
   return {textures,uniforms,refresh,bind,drop(){gl.deleteTexture(city);gl.deleteTexture(kept);places.clear()}}

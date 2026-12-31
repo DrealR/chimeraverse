@@ -12,6 +12,7 @@
 //       Intact towers pay 0 interior draw calls; a breach reveals its rooms at once.
 //       Shares worldBend curvature (layers.gate.mjs), local fight lamps (uLamp/uLampC),
 //       rain wetness (uRain), and atmospheric distance haze with the rest of the city.
+import {FIELD,NOBODY} from '../gaze/law.mjs'
 import {AXIS,RIGHT,fillTrafficInstances,brokenTowers,signIntact,awningIntact,doorwayIntact} from './law.mjs'
 const {abs,cos,sin,hypot,min,max,floor,PI}=Math
 
@@ -64,6 +65,7 @@ uniform vec3 uLampC[8];
 uniform float uFlip,uTime,uCalm,uRain;
 in vec3 vNorm,vCol,vWorldPos,vEye;
 in float vGlow,vFade;
+${FIELD}
 out vec4 oC;
 void main(){
   if(uFlip>.5&&vWorldPos.y<-.36)discard;
@@ -93,7 +95,7 @@ void main(){
     lit+=uLampC[i]*at*(max(dot(n,l),0.)*al+pow(max(dot(r,l),0.),30.)*gloss*.6+al*.06)*mix(.55,1.,ao);
   }
   float breath=1.+.07*sin(uTime*1.5)*(1.-uCalm);
-  lit+=vCol*vGlow*breath;
+  lit+=vCol*vGlow*breath*(1.+1.3*gazed(vWorldPos));
   // Gentle atmospheric horizon haze for far beacons, signs, and trams
   float haze=clamp((1.-exp(-dist*mix(.00042,.0011,clamp(uRain,0.,1.))))*.65,0.,.72);
   vec3 hazeCol=mix(uHorB,uHorA,max(0.,dot(V,uSun))*.5+.5)*.65+uZen*.22;
@@ -134,6 +136,7 @@ uniform vec3 uLampC[8];
 uniform float uFlip,uTime,uCalm,uRain;
 uniform float uSignOn[32];
 in vec3 vNorm,vGlow,vWorldPos,vEye;
+${FIELD}
 in vec2 vUv;
 flat in int vIdx;
 out vec4 oC;
@@ -150,7 +153,7 @@ void main(){
   vec3 amb=mix(uGnd*.35+vec3(.04),uZen*.55+uHorA*.22,n.y*.5+.5);
   float pulse=1.+.05*sin(uTime*1.3+float(vIdx)*.9)*(1.-uCalm);
   vec3 base=tex.rgb*tex.rgb;
-  vec3 lit=base*(amb+uSunCol*nl*.45)+base*vGlow*(.45+.95*tex.a)*on*pulse;
+  vec3 lit=base*(amb+uSunCol*nl*.45)+base*vGlow*(.45+.95*tex.a)*on*pulse*(1.+.8*gazed(vWorldPos));
   // Local fight beams/lamps reflect off wet acrylic signboard faces
   float gloss=mix(.25,.82,clamp(uRain,0.,1.));
   for(int i=0;i<8;i++){
@@ -850,7 +853,7 @@ export function startAvenue(gl){
 function finish(gl,p){
   if(!gl.getProgramParameter(p,gl.LINK_STATUS))return null
   const u={}
-  for(const k of ['uVP','uOff','uFlip','uSea','uInst','uSun','uSunCol','uZen','uHorA','uHorB','uGnd','uTime','uCalm','uRain','uLamp','uLampC','uAtlas','uSignOn']){
+  for(const k of ['uVP','uOff','uFlip','uSea','uInst','uSun','uSunCol','uZen','uHorA','uHorB','uGnd','uTime','uCalm','uRain','uLamp','uLampC','uAtlas','uSignOn','uGaze']){
     u[k]=gl.getUniformLocation(p,k)
   }
   return {p,u}
@@ -959,6 +962,7 @@ export function makeAvenueDraw(gl,avenue,{calm=false,doc=globalThis.document,pre
     gl.uniform1f(u.uTime,time)
     gl.uniform1f(u.uCalm,calm?1:0)
     if(u.uRain)gl.uniform1f(u.uRain,rain||0)
+  if(u.uGaze)gl.uniform4fv(u.uGaze,sky.uGaze??NOBODY)
     if(u.uLamp)gl.uniform4fv(u.uLamp,lamps??zeroLamps)
     if(u.uLampC)gl.uniform3fv(u.uLampC,lampC??zeroLampC)
   }

@@ -69,10 +69,10 @@ export function footwork(people,step){
 // Never teleport a fighter, grant charge, or break a player's hold.
 export function riseTogether(){
  const since=new Float64Array(30).fill(-1)
- function recover(s,input,player){
+ function recover(s,input,player,walker){
    for(let i=3;i<30;i++){
      const f=s.f[i],u=input[i]
-     if(guided(player,i)||f.out||f.x[1]>=-1||s.phase!=='fight'){
+     if(walker?.(i)||guided(player,i)||f.out||f.x[1]>=-1||s.phase!=='fight'){
        since[i]=-1;continue
      }
      if(since[i]<0)since[i]=s.time

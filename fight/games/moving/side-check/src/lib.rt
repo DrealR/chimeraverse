@@ -1,0 +1,50 @@
+// The second side camera. Kick is drawn in every picture. X and first-person stay
+// beside it while the draw of one of them is small against the time between
+// two pictures. How slow the whole picture is never decides: a slow minute
+// would then cost X and first-person half of what Kick still gets.
+// cost is the usual draw of one side camera in half milliseconds, 0 unread.
+// gap is the usual time between two pictures in milliseconds.
+// 2 there is room, 1 in between, 0 it is tight. Two edges, so it cannot flap:
+// room up to a quarter of the gap, tight from about three tenths of it.
+#[total]
+pub fn beside(cost: u8, gap: u8) -> u8
+    ensures unread { cost ≡ 0 → result ≡ 0 }
+    ensures fast { gap < 20 → result ≡ 0 }
+    ensures small { cost ≠ 0 → 19 < gap → cost ≤ gap / 2 → result ≡ 2 }
+    ensures between { cost ≠ 0 → 19 < gap → gap / 2 < cost → cost ≤ gap / 5 * 3 → result ≡ 1 }
+    ensures large { gap / 5 * 3 < cost → result ≡ 0 }
+{
+    if cost == 0 || gap < 20 { 0 }
+    else if cost <= gap / 2 { 2 }
+    else if cost <= gap / 5 * 3 { 1 }
+    else { 0 }
+}
+
+// How many tight pictures came in a row. At 8 the two side cameras take turns.
+// One picture with room brings the second one back. In between nothing changes.
+#[total]
+pub fn tired(was: u8, room: u8) -> u8
+    ensures more { room ≡ 0 → was < 8 → result ≡ was + 1 }
+    ensures full { room ≡ 0 → 7 < was → result ≡ 8 }
+    ensures keep { room ≡ 1 → result ≡ was }
+    ensures free { 1 < room → result ≡ 0 }
+{
+    if room == 0 {
+        if was < 8 { was + 1 } else { 8 }
+    } else {
+        if room == 1 { was } else { 0 }
+    }
+}
+
+// How many reports in a row one sender was in trouble. One hole is an accident
+// and costs nothing after it. Two reports in a row are a sender in need.
+#[total]
+pub fn strain(was: u8, bad: u8) -> u8
+    ensures calm { bad ≡ 0 → result ≡ 0 }
+    ensures first { bad ≠ 0 → was ≡ 0 → result ≡ 1 }
+    ensures again { bad ≠ 0 → was ≠ 0 → result ≡ 2 }
+{
+    if bad == 0 { 0 } else {
+        if was == 0 { 1 } else { 2 }
+    }
+}

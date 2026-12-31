@@ -1,4 +1,4 @@
-import {shoulder} from '../../games/returning/space.mjs'
+import {shoulder} from '../returning/space.mjs'
 // The Games Keeper. Shorten the final, already smoothed camera arm.
 // An eased camera can pass through a corner even when both endpoints of
 // the ease were previously safe. Never steer the player or the lock target.

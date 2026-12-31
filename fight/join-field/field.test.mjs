@@ -32,12 +32,21 @@ for (const count of [2, 4]) test(`${count} worlds agree every 24 steps for a min
       after(field) {
         if (field.n >= start && field.n <= end && field.n % 24 === 0)
           readings.set(field.n, field.fingerprint())
+        // This minute is about the way back, not about who wins. The visited body is mended
+        // after the reading, on the same step in every world, so any difference still shows.
+        const f = visitor >= 0 && field.n >= start + 240 && field.n % 24 === 0 ? field.match.s.f[visitor] : null
+        if (f && !f.out) whole[visitor].forEach((v, k) => { f.armour.cells[k] = v })
       }}))
   }
   function post() { for (const [to, m] of waiting.splice(0)) listeners[to]?.(m) }
+  const whole = []
   open(0)
   for (; clock < end + 120; clock++) {
     const t = clock - start
+    // Everybody still flying starts the measured minute unhurt, so the watched body lives through it
+    // whatever way today's rules have sent the first forty seconds. The others copy this very state.
+    if (pages[0].match && !whole.length) whole.push(...pages[0].match.s.f.map(f => [...f.armour.cells]))
+    if (t === 0) pages[0].match.s.f.forEach((f, i) => { if (!f.out) whole[i].forEach((v, k) => { f.armour.cells[k] = v }) })
     if (t === 0) for (let i = 1; i < count; i++) open(i)
     phase = t >= 10*120 && t < 12*120 ? 'stall' : t >= 22*120 && t < 27*120 ? 'cut' : ''
     if (!phase && held.length) waiting.push(...held.splice(0))

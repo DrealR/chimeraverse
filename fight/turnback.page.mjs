@@ -5,7 +5,7 @@ export function makeTurning({room,fight,me,say,button,busy=()=>false,placed=()=>
   if(doc?.body?.append){const s=doc.createElement('style');s.textContent='body.turning #backbar{display:none!important}';doc.body.append(s)}
   // The picture draws a body between its last place and this one, so both have to be yours.
   const here=(i,mine)=>{if(stay(fight(),i,mine))placed(i)}
-  const end=()=>{on=null;sky.turn=0;doc?.body?.classList?.remove('turning')}
+  const end=()=>{on=null;sky.turn=sky.base??0;doc?.body?.classList?.remove('turning')}
   const back=room.back;room.back=w=>on?true:law.ready&&!busy()?begin(w):back.call(room,w)
   function begin(w=0){
     const s=fight().s,seconds=law.seconds(s.tick),n=law.laps,mine=keep(s,me());if(!room.stop(w,false))return false
@@ -15,7 +15,7 @@ export function makeTurning({room,fight,me,say,button,busy=()=>false,placed=()=>
     // Before the steps are lived again. dt: s this picture took.
     before(dt){
       if(!on)return;if(!room.still){end();return} // somebody took the time in their own hands
-      on.t+=Math.min(dt,.05);const k=turned(on.t);room.to(on.seconds*k);sky.turn=calm?0:sunAt(k,on.n)
+      on.t+=Math.min(dt,.05);const k=turned(on.t);room.to(on.seconds*k);sky.turn=(sky.base??0)+(calm?0:sunAt(k,on.n))
     },
     // Right before the picture is drawn: the moment is there, and you are where you were.
     after(dt){

@@ -1,3 +1,4 @@
+import {struck} from './games/harbor/wall.mjs'
 import {keep as keep_} from './kept.mjs'
 import {occupied as coversBody} from './games/moving/footing.mjs'
 import {makeBlood} from './blood/bridge.mjs'
@@ -60,6 +61,7 @@ import {throughOf,THROUGH} from './through.mjs'
 import {flungBy} from './games/walls/law.mjs'
 const HOLE=2 // metres: a thrown body pays for the hole it makes, not for the whole slab it hits
 import {makeGlances} from './look-lock/glances.mjs'
+import {give} from './solid/law.mjs'
 import {makeSizes,sizeOf,quick,nimble,tall,wide,target,between,span,felt,meets,pushOut} from './size.mjs'
 import {grown,kindle,sinks} from './grown.mjs' // the same matter, packed tight or spread wide
 export const STEP=1/120,ROOM=6000
@@ -152,7 +154,7 @@ function clean(x,n=2,me=-1){
 }
 // arena({looks:true}): in a crowd everybody means whom they look at, machines too, and nobody through a wall (look-lock). Off unless asked for.
 const LOCKS={over:24,brake:9} // m/s you keep, and how fast the rest goes, once your beam has locked
-export function arena({looks=false,endless=null,pours=false,beamContest=pours,braced=false,walls=false,shade=false,seed=1,minds=[false,true],city:kind='four',fighters,grabs,dives=false,force=false,whole=false,might:strong=false,gentle=false,drops=false,owns=null,turns:inTurn=!!owns,covers=false,things=false,climb=null,seas=false,wakes=false,tempo=false,sizes:sized=false,medium=null,noMend=false,trade=null,drive,blood}={}){
+export function arena({looks=false,endless=null,pours=false,beamContest=pours,takeover=0,braced=false,bed=0,apart:giving=0,walls=false,shade=false,seed=1,minds=[false,true],city:kind='four',fighters,grabs,dives=false,force=false,whole=false,might:strong=false,gentle=false,drops=false,owns=null,turns:inTurn=!!owns,covers=false,things=false,climb=null,seas=false,wakes=false,tempo=false,sizes:sized=false,medium=null,noMend=false,trade=null,drive,blood,manners=null}={}){
   const district=kind?.district===true,CELL=district?kind.cell:2,EDGE=district?535*CELL/6:210,ROOF=district?1540:300
   const pane=m=>m.density*CELL*CELL*.02
   const who=seats(fighters,minds,district),N=who.seats.length,duel=N===2&&who.sides.length===2,handy=grabs??!duel
@@ -182,9 +184,11 @@ export function arena({looks=false,endless=null,pours=false,beamContest=pours,br
   const solid=p=>peek(cx(p[0]),cy(p[1]),cz(p[2]))
   const speech=makeSpeech({s,say,solid,pals,chip,free,REACH,water:()=>sea,pace:x=>clock?clock.place(x):clockAt(s.wells,x,s.time)})
   const touch=i=>s.dirty.add(i)
+  // The street of a wide city lies on rock. A blow leaves its force there, and nobody looks through the ground into the sea. What fell on it can be taken away again.
+  const rock=(y,i)=>bed===1&&district&&y===0&&!home.has(i)
   // Take a block out of the wall and give it to the air. If the air is full, it stays.
   function free(x,y,z,v,mode=0){
-    const i=grid.at(x,y,z),id=grid.cells[i];if(!id||L.n>=ROOM)return false
+    const i=grid.at(x,y,z),id=grid.cells[i];if(!id||L.n>=ROOM||rock(y,i))return false
     const n=L.n++,m=mid(x,y,z),h_=home.get(i)??i;if(!home.has(i))brokeAt.set(h_,++breakSeq);grid.cells[i]=0;touch(i);L.id[n]=id;L.home[n]=h_;home.delete(i);L.age[n]=0;L.mode[n]=mode;L.by[n]=255
     for(let k=0;k<3;k++){L.x[n*3+k]=m[k];L.v[n*3+k]=v[k]};s.total.block++
     s.cracks.push(x,y,z);return true
@@ -326,7 +330,7 @@ export function arena({looks=false,endless=null,pours=false,beamContest=pours,br
   function release(){
     if(!s.falling.length)return
     const list=s.falling,known=s.cracks.length,gone=[];let sent=0,kept=0
-    for(const b of list){if(!cells[grid.at(b.x,b.y,b.z)]){due[grid.at(b.x,b.y,b.z)]=0;continue}
+    for(const b of list){if(!cells[grid.at(b.x,b.y,b.z)]||rock(b.y,grid.at(b.x,b.y,b.z))){due[grid.at(b.x,b.y,b.z)]=0;continue}
       if(b.when>s.time||sent>90||!free(b.x,b.y,b.z,[(r()-.5)*2,-2-r()*3,(r()-.5)*2]))list[kept++]=b;else{due[grid.at(b.x,b.y,b.z)]=0;sent++;gone.push(b)}}
     // A falling block opens a crack only beside something that is not falling too.
     s.cracks.length=known;list.length=kept
@@ -603,6 +607,10 @@ export function arena({looks=false,endless=null,pours=false,beamContest=pours,br
       take(f,o,null)
     }
   }
+  // Whoever goes the same way inside somebody else is eased out to the side (solid/law.mjs).
+  const solidly={pals:(i,j)=>s.f[i].side===s.f[j].side,busy:(a,b)=>!!(a.step||b.step||a.hold||b.hold||a.heldBy.length||b.heldBy.length||a.act?.at===b.i||b.act?.at===a.i),
+    free:(x,f)=>{const R=1.6*wide(f);return !solid(x)&&!solid([x[0]+R,x[1],x[2]])&&!solid([x[0]-R,x[1],x[2]])&&!solid([x[0],x[1],x[2]+R])&&!solid([x[0],x[1],x[2]-R])},
+    meet:(a,b,n)=>{const h=collide(a,b,n,0);if(!(h.closing>0))return;a.p=h.a.p;b.p=h.b.p;a.v=velocity(a);b.v=velocity(b);s.total.heat+=h.loose}}
   // Two bodies cannot be in one place. They push apart, and a thrown one hurts what it meets.
   function bump(){
     if(duel)return
@@ -648,23 +656,23 @@ export function arena({looks=false,endless=null,pours=false,beamContest=pours,br
   function plough(f,dt){
     let lost=0;const R=wide(f),W=max(1,Math.ceil(R/CELL)),speed=len(f.v),n=max(1,Math.ceil(speed*dt/(R<1.45?max(.35,R*.8):1.2))),fast=()=>len(f.v)>95 // R: as wide as you are. Something small goes in smaller steps, or it would be in the wall before it met it
     for(let k=0;k<n;k++){
-      const next=add(f.x,f.v,dt/n),side=[];let hitAny=0
+      const next=add(f.x,f.v,dt/n),side=[];let hitAny=0,address=null
       for(let y=-W;y<=W;y++)for(let z=-W;z<=W;z++)for(let x=-W;x<=W;x++){
         const c=[cx(next[0])+x,cy(next[1])+y,cz(next[2])+z],block=grid.get(...c),id=block&7;if(!id)continue
         const m=mid(...c),q=sub(next,m),gap=q.map(v=>max(0,abs(v)-CELL/2));if(len(gap)>R)continue
         const mat=materialOf(id),cost=6*CELL*CELL*mat.toughness*.35
-        if(ways){const had=energyOf(f),first=!(f.through>s.time),w=ways.meet(f,next,m,c,id);if(w){if(w>0){lost+=had-energyOf(f);hitAny=mat.id;if(!rise&&first&&f.down>0&&speed>70){say('crash',f.x,{by:f.i,mat:id,speed});chip(f,min(2.2e5,had*.01),m,pusher(f))};if(cov){const by=f.knock?pusher(f):-1;cov.through(f,mat.id,pane(mat),by>=0?'dragged':f.hold?.to>=0?'holder':'alone',by,block)}}continue}}
-        if((fast()||squeezed(side,q,R))&&energyOf(f)>cost*1.5&&L.n<ROOM){
+        if(ways){const had=energyOf(f),first=!(f.through>s.time),w=ways.meet(f,next,m,c,id);if(w){if(w>0){lost+=had-energyOf(f);hitAny=mat.id;address=c;if(!rise&&first&&f.down>0&&speed>70){say('crash',f.x,{by:f.i,mat:id,speed});chip(f,min(2.2e5,had*.01),m,pusher(f))};if(cov){const by=f.knock?pusher(f):-1;cov.through(f,mat.id,pane(mat),by>=0?'dragged':f.hold?.to>=0?'holder':'alone',by,block)}}continue}}
+        if((fast()||squeezed(side,q,R))&&energyOf(f)>cost*1.5&&L.n<ROOM&&!rock(c[1],grid.at(...c))){
           const before=[...f.p],had=energyOf(f),keep=laws.breach(f.mass,pane(mat));let p=f.p.map(v=>v*keep);const e=max(0,energyOf({mass:f.mass,p})-cost),w=e+f.mass*C*C,l=sqrt(max(0,w*w/(C*C)-Math.pow((f.mass*C),2)));p=unit(p).map(v=>v*l)
-          const give=sub(before,p).map(v=>v/pane(mat)),lim=min(1,260/max(1,len(give)));f.p=p;f.v=velocity(f);lost+=had-energyOf(f);free(...c,give.map(v=>v*lim+(r()-.5)*16));hitAny=mat.id;if(cov){const by=pusher(f);cov.through(f,mat.id,pane(mat),by>=0?'dragged':f.hold?.to>=0?'holder':'alone',by,block)}
-        }else if(f.pin>2&&free(...c,[0,2,0]))hitAny=mat.id // a steady push wears through, so no room is a prison
+          const give=sub(before,p).map(v=>v/pane(mat)),lim=min(1,260/max(1,len(give)));f.p=p;f.v=velocity(f);lost+=had-energyOf(f);free(...c,give.map(v=>v*lim+(r()-.5)*16));hitAny=mat.id;address=c;if(cov){const by=pusher(f);cov.through(f,mat.id,pane(mat),by>=0?'dragged':f.hold?.to>=0?'holder':'alone',by,block)}
+        }else if(f.pin>2&&free(...c,[0,2,0])){hitAny=mat.id;address=c} // a steady push wears through, so no room is a prison
         else if(sizeOf(f)!==1)aside(f,next,c,q,R,mat,m,id,speed,side) // somebody of another size goes round a corner as something round does
         else{f.rub=s.tick // slide along the nearest face, and never sink in
           const axis=[0,1,2].sort((i,j)=>abs(q[j])-abs(q[i])).find(i=>!grid.get(c[0]+(i===0?Math.sign(q[0]):0),c[1]+(i===1?Math.sign(q[1]):0),c[2]+(i===2?Math.sign(q[2]):0)))??1,sign=Math.sign(q[axis])||1,push=CELL/2+1.46-abs(q[axis])
           next[axis]+=sign*max(0,push);if(f.p[axis]*sign<0){if(f.knock)bounces(f,axis,sign,mat,m);wake?.met(f,axis===1&&sign>0?1:0,abs(f.v[axis]),id,pusher(f));if(f.down>0&&speed>70&&!f.knock){say('crash',f.x,{by:f.i,mat:id,speed});chip(f,min(2.2e5,energyOf(f)*.01),m,pusher(f))};f.p[axis]*=-springs(f,mat);f.v=velocity(f)}
         }
       }
-      if(hitAny&&s.time-(f.lastBreak??-1)>.045){f.lastBreak=s.time;run('breach',f.mass,pane(materialOf(hitAny)));say('break',f.x,{by:f.i,mat:hitAny,speed:len(f.v)})}
+      if(hitAny&&s.time-(f.lastBreak??-1)>.045){f.lastBreak=s.time;run('breach',f.mass,pane(materialOf(hitAny)));say('break',f.x,{by:f.i,mat:hitAny,speed:len(f.v)});struck(s.events.at(-1),address)}
       f.x=next
     }
     // Driven or thrown through a wall, the armour takes a part of what the wall took.
@@ -686,7 +694,7 @@ export function arena({looks=false,endless=null,pours=false,beamContest=pours,br
   }
   // What they can do with each other's light. Everything here is off unless the arena was opened whole.
   if(whole)s.atom={lent:0,home:0} // J the Super Atom gave out, and J that came home to it
-  const kin=whole?clashes({fight:beamContest,shade,CELL,grid,free,mid,room:ROOM,velocity,tough:id=>materialOf(id).toughness,weight:id=>pane(materialOf(id)),helped:f=>pour?.helped(f)??0,person:i=>!s.minds[i]||!!s.flown[i],mild:i=>mild(s,i),wave:(at,energy,by)=>{if(sea?.takes(at,energy,by))return;s.shocks.push({at:[...at],born:s.time,energy,by,list:[],next:0});run('boom',energy,20);if(s.shocks.length>24)s.shocks.shift()},open:pours,least:f=>pour?.least(f)??price.beam,spare:b=>pour?.spare(b),more:f=>pour?.more(f)??0,fed:(f,J)=>pour?.fed(f,J),slide:(q,dt)=>pour?.slide(q,dt),s,price,FULL,cruise:CRUISE,drive,braced,solid,BITE,say,chip:(f,e,from,by)=>chip(f,e,from,by,'light'),shock,dice:r,freeze:t=>{if(duel)s.hold=max(s.hold,t)},bond:(a,b)=>fri?.bond(a,b),work:(a,b,J)=>fri?.work(a,b,J)}):null
+  const kin=whole?clashes({takeover,pals,armourCount:full,gridOffset:[X/2,0,Z/2],grounded:f=>!s.aloft&&f.x[1]<=1.5+tall(f),dropBlade:f=>arms?.open(f),fight:beamContest,shade,CELL,grid,free,mid,room:ROOM,velocity,tough:id=>materialOf(id).toughness,weight:id=>pane(materialOf(id)),helped:f=>pour?.helped(f)??0,person:i=>!s.minds[i]||!!s.flown[i],mild:i=>mild(s,i),wave:(at,energy,by)=>{if(sea?.takes(at,energy,by))return;s.shocks.push({at:[...at],born:s.time,energy,by,list:[],next:0});run('boom',energy,20);if(s.shocks.length>24)s.shocks.shift()},open:pours,least:f=>pour?.least(f)??price.beam,spare:b=>pour?.spare(b),more:f=>pour?.more(f)??0,fed:(f,J)=>pour?.fed(f,J),slide:(q,dt)=>pour?.slide(q,dt),s,price,FULL,cruise:CRUISE,drive,braced,solid,BITE,say,chip:(f,e,from,by)=>chip(f,e,from,by,'light'),shock,dice:r,freeze:t=>{if(duel)s.hold=max(s.hold,t)},bond:(a,b)=>fri?.bond(a,b),work:(a,b,J)=>fri?.work(a,b,J)}):null
   const chi=whole?charges({s,price,FULL,DRAW,say,grid,seed:seed>>>0,dice:r}):null
   const pow=whole&&strong?might({s,grid,say,dice:r,FULL}):null
   // Two on one side: give, trade places, fire as one, join, carry the pieces home, and call on everyone.
@@ -726,7 +734,7 @@ export function arena({looks=false,endless=null,pours=false,beamContest=pours,br
     if(!duel&&f.act&&f.act.at>=0){if(s.f[f.act.at].out&&!f.act.chosen)f.act.at=o.i;else o=s.f[f.act.at]} // what was begun is finished on the one it was begun for
     const held=f.heldBy.length>0,v=len(f.v),own=dt*laws.clock(v)*(star?star.clock(f):1);if(s.tick%40===f.i*20%40&&v>120)run('clock',v)
     if(braced&&f.seam&&!f.seam.it.s.over&&(u.stroke||u.grab||u.power||u.guard))u={...u,stroke:null,grab:null,power:null,guard:false} // both hands are on the light, also in the very tick it locked
-    if(braced&&f.seam&&!f.seam.it.s.over&&f.down<=0&&v>LOCKS.over){const k=(LOCKS.over+(v-LOCKS.over)*exp(-dt*LOCKS.brake))/v;f.p=f.p.map(x=>x*k);f.v=velocity(f)} // two locked beams stop you: what you flew in with goes into the light you push against
+    if(braced&&f.seam&&!f.seam.it.s.over&&f.seam.fight?.run?.phase!=='drive'&&f.down<=0&&v>LOCKS.over){const k=(LOCKS.over+(v-LOCKS.over)*exp(-dt*LOCKS.brake))/v;f.p=f.p.map(x=>x*k);f.v=velocity(f)} // two locked beams stop you: what you flew in with goes into the light you push against
     f.wait=max(0,f.wait-own);f.guardWait=max(0,f.guardWait-own);f.down=max(0,f.down-(pow?own*f.rise:own));f.sore=max(0,f.sore-own*EASE);f.handWait=max(0,f.handWait-own);if(f.out&&!duel)f.down=max(1,f.down)
     if(u.guard&&!f.wantGuard&&f.guardWait<=0&&!f.act&&f.down<.35&&!f.hold&&!held){f.guard=0;f.down=0;say('guard',f.x,{by:f.i})}
     if(f.guard>=0){f.guard+=own;if(!u.guard&&f.guard>.1||f.guard>1.1&&machine(f)){f.guard=-1;f.guardWait=.28}}
@@ -742,11 +750,17 @@ export function arena({looks=false,endless=null,pours=false,beamContest=pours,br
       if(q.live&&q.kind==='grab'&&far<230&&q.age<=q.until){want=add(unit(d).map(x=>x*min(300,30+far*5)),o.v,o.act?.live&&o.act.kind==='grab'?.5:1);pull=2600} // an open hand matches speed, or it cannot close. Two open hands each match half, or they would chase each other faster and faster
       else if(q.live){if(q.age>q.until||far>250){const wasGrab=q.kind==='grab',t=s.f[q.at];f.act=null;f.wait=.42;f.combo=0;say('miss',f.x,{by:f.i});if(wasGrab&&t&&!t.out){const didDodge=!!(t.fist?.dodge||(t.fist?.dodgedAt??-9)>=(q.bornAt??s.time)-.35||swings(t)&&t.act?.at===f.i);const inRock=t.within>=0||solid(t.x);if(didDodge)will?.noGrab(f,t,'dodged');else if(inRock)will?.noGrab(f,t,'inside');else if(hand(f,t)>(q.grabReach??(will?will.reach:90)))will?.noGrab(f,t,'far',hand(f,t),q.grabReach??(will?will.reach:90))}}else if(far<230){const lead=add(d,o.v,min(.3,far/420));want=add(unit(lead).map(x=>x*min(430,90+far*7)),o.v,.65);pull=2600}}
       else want=want.map(x=>x*.35)}
-    if(f.step){const g=sub(f.step.to,f.x),l=len(g);if(l<16||s.time>f.step.until){f.step=null;f.p=o.p.map(x=>x*.6*(f.mass/o.mass));f.v=velocity(f);say('arrive',f.x,{by:f.i})}else{want=unit(g).map(x=>x*C*.86);pull=16000;if(s.tick%6===0)run('speed',len(f.p),MASS)}}
+    if(f.step&&!(manners?.walker(f.i)&&!s.aloft)){const g=sub(f.step.to,f.x),l=len(g);if(l<16||s.time>f.step.until){f.step=null;f.p=o.p.map(x=>x*.6*(f.mass/o.mass));f.v=velocity(f);say('arrive',f.x,{by:f.i})}else{want=unit(g).map(x=>x*C*.86);pull=16000;if(s.tick%6===0)run('speed',len(f.p),MASS)}}
     if(rise){const w=rise.steer(f,o,u,want,pull,dt,pow?push=>pow.gain(f,push):undefined,MASS*(f.crew??1)/f.mass);want=w.want;pull=w.pull;flies=w.flies??0
       const Q_=f.fist,on=knocked(f.knock,{down:f.down,speed:v,held:held||!!f.hold||!!f.step||f.within>=0,free:f.down<=0&&!!(Q_?.move||Q_?.dodge||Q_?.rush||Q_?.spear),since:f.knock?s.time-f.knock.at:0})
       if(!on)f.knock=null;else{f.knock=f.knock?f.down>0?{...f.knock,free:s.time}:f.knock:{at:s.time,by:f.flung?.until>s.time?f.flung.by:f.hurtBy,free:s.time};if(f.onFoot&&f.down<=0){const k=exp(-dt*KNOCK.heels);f.p=[f.p[0]*k,f.p[1],f.p[2]*k];f.v=velocity(f)};if(f.down<=0)pull=min(pull,brakes(v,s.time-(f.knock.free??f.knock.at),len(u.move)>.2))}
       const q_=f.grip?.piece;if(q_){const k=load(f.mass,q_.mass),sway=rise.state.G[f.i].after===null?KNOCK.sway:0;pull*=k;want=want.map((x,i)=>f.v[i]+(x-f.v[i]-(q_.v[i]-f.v[i])*sway)*k)}} // what you hold is heavy: of every change of your speed you get the share it leaves you, and no speed is taken from you (a boost asks for the speed one step from now, so a share of it would be a share less in every step). Where nothing drives you on, you sway against it
+    if(manners){
+      if(f.step&&manners.walker(f.i)&&!s.aloft&&(s.time>f.step.until||len(sub(f.step.to,f.x))<3))f.step=null
+      if(held||f.down>0||s.aloft)manners.release(f)
+      const profile=manners.flight(s,f,want,pull)
+      if(profile){pull=profile.pull;want=profile.want}
+    }
     if(cov)pull*=cov.slows(f);if(ours)pull*=ours.pull(f)
     if(dives&&held)pull*=LOOSE // somebody has you by the arms: less of you is free to push
     // Law: a body flies by pushing air down. High above the towers the air thins, so the climb it can hold fades over the last 40 m and is gone at ROOF.
@@ -754,6 +768,8 @@ export function arena({looks=false,endless=null,pours=false,beamContest=pours,br
     if(!s.aloft&&!rise&&f.x[1]>roofM_-40&&!(medium&&u.boost&&u.move[1]>.35&&f.x[1]>medium.escapeY*.75))want[1]=min(want[1],(roofM_-f.x[1])*3)
     const lit_=pour?.inside(f)?f.p:null // a beam has them
     if(f.down>0){const off=wake?.loose(f);if(!off)f.p=f.p.map(x=>x*exp(-dt*(f.knock?KNOCK.air:.55)));if(f.knock?.ground>=s.tick-2){const l=hypot(f.p[0],f.p[2]),k=max(0,1-KNOCK.slides*f.mass*dt/max(l,1e-6));f.p=[f.p[0]*k,f.p[1],f.p[2]*k]}if(!s.aloft&&!rise?.outer(f))f.p[1]-=f.mass*(off?FALL:14)*dt} // out of it: no brake, only the planet
+    else if(f.seam?.fight?.run?.phase==='drive'){} // hands still on the beam, no flight controller cancelling the recoil
+    else if(!rise&&manners?.feet(s,f,o,u,dt,say)){}
     else if(!held&&rise?.feet(f,f.grip?.piece?{...u,move:[u.move[0]*load(f.mass,f.grip.piece.mass),u.move[1],u.move[2]*load(f.mass,f.grip.piece.mass)]}:u,dt)){}
     else if(!held||len(u.move)>.05||f.step){const w=laws.weight(min(C*.99,len(want))),goal=want.map(x=>x*w*f.mass),g=sub(goal,f.p),l=len(g),room=pull*MASS*(f.crew??1)*dt,most=pow?pow.fly(f,g,room,flies||pull,dt):room,p_=f.p;f.p=l<=most?goal:add(f.p,g,most/l);if(rise&&u.boost&&f.hold?.to>=0)shares(f,s.f[f.hold.to],sub(f.p,p_),dt)}
     if(medium&&!s.aloft&&!rise?.outer(f)){if(f.down>0){const offM=wake?.loose(f);f.p[1]-=f.mass*(offM?FALL:14)*(medium.gravity-1)*dt}else{f.p[1]-=f.mass*medium.awakeG*dt;const dk=exp(-dt*medium.dragAt(f.x[1]));f.p=[f.p[0]*dk,f.p[1]*dk,f.p[2]*dk]}}
@@ -957,6 +973,7 @@ export function arena({looks=false,endless=null,pours=false,beamContest=pours,br
     warn();meet()
     catches()
     bump()
+    if(giving===1&&!duel)give(s.f,dt,solidly)
     lights(dt)
     for(const q of s.shocks)ringOut(q);s.shocks=s.shocks.filter(q=>s.time-q.born<1.4)
     if(s.aloft&&s.aloft.reach>BOUND)s.aloft.reach=max(BOUND,s.aloft.reach-NEARER*dt)

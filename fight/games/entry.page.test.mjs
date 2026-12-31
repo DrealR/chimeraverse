@@ -28,15 +28,15 @@ test('a reserved seat flies, guards and strikes after city autopilot, then stays
    assert.equal(t.take('join'),false)
    assert.equal(t.take('field'),true)
    assert.equal(t.match,first)
-   first.s.time=1000
-   t.run(.025);go(1)
+   first.live.s.time=1000
+   t.run(.25);go(1)
    assert.ok(first.result)
    assert.equal(saved().play,true)
    assert.equal(saved().round,2)
    page.down('KeyS');go(2);page.up('KeyS')
    assert.ok(t.active&&t.queued,'moving backward on results must not abandon the field')
    t.frame(17)
-   const g=t.match,i=g.own,f=g.s.f[i]
+   const g=t.match,i=g.own,f=g.live.s.f[i]
    assert.notEqual(g,first)
    assert.equal(t.round,2);assert.equal(t.seat,i);assert.equal(t.follow,i)
    assert.equal(saved()?.play,true)
@@ -46,7 +46,7 @@ test('a reserved seat flies, guards and strikes after city autopilot, then stays
    // Place them in clear air. First check a right-stick look with no command,
    // then drive from rest and measure only the commanded horizontal component.
    const fresh=()=>{
-     for(const o of g.s.f)if(o!==f)Object.assign(o,{x:[Math.cos(o.i)*165,15,Math.sin(o.i)*165],v:[0,0,0],act:null,charge:0})
+     for(const o of g.live.s.f)if(o!==f)Object.assign(o,{x:[Math.cos(o.i)*165,15,Math.sin(o.i)*165],v:[0,0,0],act:null,charge:0})
      Object.assign(f,{x:[0,125,0],v:[0,0,0],down:0,pause:0,act:null,charge:3e7,step:null,handWait:0,guardWait:0,wait:0})
      if(f.downed)f.downed.part=0
    }
@@ -71,7 +71,7 @@ test('a reserved seat flies, guards and strikes after city autopilot, then stays
    assert.equal(t.take('watch'),true);go(2)
    assert.equal(saved()?.play,undefined)
    assert.equal(t.take('join'),true);go(2);assert.equal(t.seat,i)
-   g.s.time=1000;t.run(.025);go(1)
+   g.live.s.time=1000;t.run(.25);go(1)
    assert.ok(g.result);assert.equal(t.seat,-1)
    assert.equal(saved()?.round,3)
    assert.equal(saved()?.play,undefined)

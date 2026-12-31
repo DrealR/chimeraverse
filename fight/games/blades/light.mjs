@@ -66,7 +66,7 @@ export function kindle(m,want,time,k=0){
 /** A pale colour in its deep form, for the light round the heart. */
 export const deep=c=>{const p=pure(c),l=min(...p);return p.map(v=>max(.02,(v-l*.8)/(1-l*.8)))}
 /** One blade. `pen` is the stage's own: glow, and lamp when there is one. n = how many blades this body holds, so ten do not burn a hole in the picture. */
-export function drawLight(pen,{base,tip,body,hue,eye,time,size=1,hot=false,n=1,d=0,wet=0,calm=false,phone=false,hero=false,lamp=false,memory,open=1}){
+export function drawLight(pen,{base,tip,body,hue,eye,time,size=1,hot=false,n=1,d=0,wet=0,calm=false,phone=false,hero=false,lamp=false,memory,open=1,bare=false}){
  // A different camera can be right beside a subject 200 m from the main one.
  // Keep the compact colour strokes there. No long-distance trails or lamp.
  const remote=d>FAR
@@ -78,6 +78,7 @@ export function drawLight(pen,{base,tip,body,hue,eye,time,size=1,hot=false,n=1,d
  const spare=remote||!hero&&!lamp&&d>42*max(1,size)
  const c=pure(hue),to=sub(eye,base),far=len(to)||1,near=tint(to,remote?0:min(.09*size,far*.1)/far),a=add(base,near),z=add(tip,near)
  const crowd=1/sqrt(n),wide=(.082+(hot?.014:0))*size*(1+.5*wet)*(remote?1:max(1,min(2.4,d/60))),air=(1+wet*1.6)*crowd // far off a blade keeps the width of a line you can see
+ if(bare){if(hot)pen.glow(a,z,wide*2.2,0,...tint(c,.34*air))}else{ // steel, wood and bronze are drawn as things; only the stroke leaves light
  if(!spare&&d<NEAR*1.6)pen.glow(a,z,wide*10,0,...tint(c,(hot?.20:.11)*air))
  // The colour lives round the heart. Ten blades in one body share the wide haze, never this: without it a blade is a white stick.
  const shell=deep(hue),n4=1/Math.sqrt(n),heart=n>3?c.map((v,k)=>v*.22+shell[k]*.85):c,end=add(a,sub(z,a),1-min(.3,wide*1.6/l))
@@ -85,7 +86,8 @@ export function drawLight(pen,{base,tip,body,hue,eye,time,size=1,hot=false,n=1,d
  pen.glow(a,z,wide*1.9,0,...tint(shell,(hot?1.5:1.15)*n4))
  pen.glow(a,end,wide*.62,9,...tint(heart,hot?2.7:2.15),1)
  if(!spare){pen.glow(end,z,wide*.36,9,...tint(heart,hot?2.5:1.9),1);pen.glow(a,add(a,sub(z,a),min(.12,.16*size/l)),wide*2.6,0,...tint(shell,.8*n4))} // it ends in a point, and burns where it leaves the hand
- if(lamp&&!remote)pen.lamp?.(add(a,sub(z,a),.55),(hot?58:30)*size*crowd*(1+wet),c)
+ }
+ if(lamp&&!remote&&!bare)pen.lamp?.(add(a,sub(z,a),.55),(hot?58:30)*size*crowd*(1+wet),c)
  if(!memory)return
  if(spare){memory.length=0;return}
  remember(memory,time,body,base,tip)
@@ -105,7 +107,7 @@ const pairs=new WeakMap()
 export function crossings(pen,s,list,time,{calm=false}={}){
  let m=pairs.get(s);if(!m)pairs.set(s,m=new Map())
  const now=new Map()
- for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){const p=list[i],q=list[j];if(p.i===q.i)continue
+ for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){const p=list[i],q=list[j];if(p.i===q.i||p.dull&&q.dull)continue
   const dx=p.base[0]-q.base[0],dy=p.base[1]-q.base[1],dz=p.base[2]-q.base[2],span=9*max(p.size,q.size)
   if(dx*dx+dy*dy+dz*dz>span*span)continue
   const x=meet(p.base,p.tip,q.base,q.tip),size=max(p.size,q.size),t=smooth(clamp((.62*size-x.gap)/(.5*size)));if(!(t>0))continue

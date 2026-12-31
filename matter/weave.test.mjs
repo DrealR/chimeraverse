@@ -98,3 +98,12 @@ test('a piece that is drawn smaller is the whole piece, smaller: never a slice, 
   assert.equal(brokeVS.split('turnS(q,r)*small(at)').length,2);assert.ok(brokeVS.indexOf('float small(')<brokeVS.indexOf('void shard('));assert.equal(brokeVS.split('uniform float uFlip').length,2)
   assert.ok(!/discard/.test(brokeFS.slice(brokeFS.lastIndexOf('void main(){'))));const own=read('./weave.mjs');assert.ok(/use\(S\.broke,[^;]*uSmall:1/.test(own)&&!/S\.brokeD,[^;]*uSmall/.test(own))
 })
+test('the closer picture paints the avenue too: in the main view and in the water',()=>{
+  for(const look of [0,1]){
+    const {canvas}=card(),v=makeView(canvas,{phone:false}),g=city({}).grid??city({}),told=[]
+    v.avenue=(gl,kind,o)=>{assert.ok(o.lamps.length===32&&o.grid===g);told.push('avenue '+kind+' '+o.VP.length)};assert.equal(typeof v.old.avenue,'function','the word goes through to the first picture')
+    v.settle(g);v.setLook(look);if(look){v.finish?.();v.setDial(TOP)}
+    for(let k=0;k<3;k++)v.draw({...frame(g),time:1+k/60})
+    for(const who of ['avenue'])for(const kind of ['main','mirror'])assert.ok(told.includes(`${who} ${kind} 16`),`look ${look}: ${who} ${kind}, told ${[...new Set(told)]}`)
+  }
+})

@@ -1,3 +1,4 @@
+import {lines as frontLines} from './clash/takeover.light.mjs'
 import {keep as keep_} from './kept.mjs'
 // The beam clash. A beam is a body: a stream of light with power, momentum and a
 // note. Where beams meet they make a seam, a real place with a weight and a speed.
@@ -343,8 +344,14 @@ export function seam({at=[0,60,0],sides=2}={}){
   // All of it at once, with the light that was still on its way.
   // Somebody stands in the ball itself: what they take is gone from it.
   function soak(J){J=min(max(0,J),s.energy);s.energy-=J;book.warm+=J;weigh();return J}
+  // A winning front takes the packets in flight into the same account as close().
+  function gather(){
+    for(const l of s.lean){for(const q of l.flight){s.energy+=q.e;gone=add(gone,q.d,q.e/C)}l.flight.length=0}
+    return s.energy
+  }
+  function spend(J){const paid=min(s.energy,max(0,J));book.burst+=paid;s.energy-=paid;return paid}
   function close(how,side){
-    let all=s.energy;for(const l of s.lean){for(const q of l.flight){all+=q.e;gone=add(gone,q.d,q.e/C)}l.flight.length=0}
+    const all=gather()
     s.over={how,at:[...s.at],energy:all,side,shares:[],city:0,sky:0,reach:0,harm:0,time:s.time};book.burst+=all;gone=add(gone,s.p);s.energy=0;s.p=[0,0,0];s.v=[0,0,0];return s
   }
   // Every joule and every push, added up. `off` is what is missing, and should be nothing.
@@ -359,9 +366,9 @@ export function seam({at=[0,60,0],sides=2}={}){
     return {at:[...s.at],speed:[...s.v],width:2*s.size,glow:1-exp(-s.shine/2e7),heat:1-exp(-s.energy/2e7),kelvin:round(sqrt(sqrt(core/5.670374e-8))),
       warp:1-exp(-s.energy/3e7),hum:s.hum,pitch:4*s.hum,beat:s.beat,breath:.5+.5*cos(s.phase),swell:s.swell,warning:s.strain,sparks:s.sparks,weight:L.heavy(s.air,s.energy,C),
       share:push.map(x=>sum>0?x/sum:1/sides),tune:s.side.map(a=>a.r),together:s.led>0,vent:s.vent,way:[...s.way],over:s.over,
-      lines:s.lean.filter(l=>l.flight.length).map(l=>{const n=l.flight.length,every=max(1,ceil(n/30)),points=[[...l.from]];for(let i=n-1;i>=0;i-=every)points.push([...l.flight[i].x]);points.push([...s.at])
+      lines:s.contest?frontLines(s):s.lean.filter(l=>l.flight.length).map(l=>{const n=l.flight.length,every=max(1,ceil(n/30)),points=[[...l.from]];for(let i=n-1;i>=0;i-=every)points.push([...l.flight[i].x]);points.push([...s.at])
         return {id:l.id,side:l.side,points,width:l.body.width,power:l.push*RATED+(l.fed??0)*120,heat:l.heat/HANDS,burnt:l.burnt,tilt:l.tilt,cue:l.cue}})}
   }
   function print(){let h=2166136261;const put=v=>{h=Math.imul(h^(round(v*1e4)|0),16777619)>>>0};for(const v of [...s.at,...s.p,s.energy/1e3,s.phase,s.strain])put(v);for(const l of s.lean){put(l.heat/1e3);put(l.phase);put(l.lit/1e3)}return h}
-  return  keep_({s,lean,leave,turn,carry,hold,close,soak,step,look,ledger,print},()=>({set:[at,sides,gave,gone,glint],held:[s,book,news]}),v_=>{[at,sides,gave,gone,glint]=v_})
+  return  keep_({s,lean,leave,turn,carry,hold,close,gather,spend,soak,step,look,ledger,print},()=>({set:[at,sides,gave,gone,glint],held:[s,book,news]}),v_=>{[at,sides,gave,gone,glint]=v_})
 }

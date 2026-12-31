@@ -7,6 +7,7 @@ import {focus} from '../../fight/smooth-city/district.mjs'
 import {height} from '../../fight/smooth-city/height.mjs'
 import {glsl as DAY} from '../../fight/daylight.glsl.mjs'
 import {WALL,NEAR} from '../../fight/clearing.mjs'
+import {FIELD,GLOW} from '../../fight/gaze/law.mjs'
 import {walls,bent} from '../skin/light.mjs'
 import {COPE,DRUM,IRON,WOOD,LAMP} from './bench.mjs'
 const swap=(text,from,to)=>{if(!text.includes(from))throw new Error('the light changed under us: '+from.slice(0,60));return text.replace(from,()=>to)}
@@ -28,7 +29,7 @@ export function forward(s){let o='',i=0;for(const m of s.matchAll(/\bsmoothstep\
 // uFirst is the city as it was built: a wall that fell keeps its colours. The live city is in the daylight's own map.
 // The town across the water has no blocks to ask. There a window keeps the skin's own guess, and its paint is the quieter one the skin keeps for it (../skin/light.mjs farWalls).
 const across=(far,here)=>`(uGlobe.z>0.?${far}:${here})`,round=bent.replaceAll('uSpin','uTurn')
-const asks=`uniform highp usampler3D uFirst;uniform float uLoose,uBlown;uniform sampler3D uGone;uniform vec4 uPush,uPull;
+const asks=`${FIELD}uniform highp usampler3D uFirst;uniform float uLoose,uBlown;uniform sampler3D uGone;uniform vec4 uPush,uPull;
 vec3 gAt,gIn,gAlong;
 uint askAt(vec2 off,bool live){ivec3 c=ivec3(floor((gAt-gIn-gAlong*(off.x-.17)-vec3(0.,off.y+.35,0.))*.5));if(any(lessThan(c,ivec3(0)))||c.x>143||c.y>79||c.z>143)return 0u;return live&&uLoose<.5?texelFetch(uDaylightCity,c.xzy,0).r&255u:texelFetch(uFirst,c.xzy,0).r;}
 float dying(){return uLoose<.5?1.:.45;} // the lights of a tower that falls
@@ -37,14 +38,16 @@ float bowed(){vec3 d=gAt-vec3(144.,0.,144.)-uPush.xyz;return uLoose<.5?clamp(uPu
 float pulled(vec3 at){float d=length(at-vec3(144.,0.,144.)-uPush.xyz);return 1.-uPull.x/(1.+d*d/900.)*(1.-smoothstep(0.,1.,(uPull.y-2.4*max(0.,1.-d/90.))/.9));}
 vec3 clash(vec3 at,vec3 r){vec3 d=uPush.xyz+vec3(144.,0.,144.)-at;float t=max(0.,dot(d,r)),m=length(d-r*t);return vec3(1.,.95,.85)*uPull.z*(3.2*exp(-m*m/9.)+.45/(1.+m*m*.06))*step(.01,t);}
 float chip(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);} // the skin's own hash stands further down
+// Somebody looks here: the window asks at its own middle, like for its colour, so a whole pane wakes and never half of one.
+float awake(vec2 off){if(uLoose>.5)return 0.;vec3 c=floor((gAt-gIn-gAlong*(off.x-.17)-vec3(0.,off.y+.35,0.))*.5);return ${GLOW}*paneOf(gazed(c*2.+1.-vec3(144.,0.,144.)),chip(c+.5));}
 float shy(float k,float r){return .7*chip(vec3(mod(k,10.),r*91.,3.))-.35;}
 vec2 corner(float k,float r){k=mod(k,10.);float a=(k+shy(k,r))*.62831853,h=chip(vec3(k,r*57.,8.));vec2 d=vec2(cos(a),sin(a));d/=max(abs(d.x),abs(d.y));return d*(mod(k,2.)<.5?(h<.25?1.2:.34+.66*h):1.08+.25*h);}
 // A pane that two beams blew out, asked at its own middle, so it goes as one. far: too small to count, there it is how many of them went.
 float panesOut(vec2 off,float r,float far){vec3 m=gAt-gAlong*off.x-vec3(0.,off.y,0.)-gIn*1.05;float b=min(1.,textureLod(uGone,m/vec3(288.,160.,288.),0.).b*1.35)*uBlown*.9;return mix(step(r+.02,b),b,far);}
-float litGlass(vec2 off){return askAt(off,true)==17u?dying():0.;}
+float litGlass(vec2 off){return max(awake(off),askAt(off,true)==17u?dying():0.);}
 float tealGlass(vec2 off){return askAt(off,false)==9u?1.:0.;}
-float litPaper(vec2 off,float r){uint a=askAt(off,true);return a==11u?dying():a==3u?0.:step(r,.10)*dying();}
-float litSlot(vec2 off,float r){uint a=askAt(off+vec2(.9,0.),true),b=askAt(off-vec2(.9,0.),true);return a==22u||b==22u?dying():step(r,.05)*dying();}
+float litPaper(vec2 off,float r){uint a=askAt(off,true);return max(awake(off),a==11u?dying():a==3u?0.:step(r,.10)*dying());}
+float litSlot(vec2 off,float r){uint a=askAt(off+vec2(.9,0.),true),b=askAt(off-vec2(.9,0.),true);return max(awake(off),a==22u||b==22u?dying():step(r,.05)*dying());}
 `
 // Bronze, patina and bell metal in sheets: a standing seam every hand's breadth, a lap with nails, and green that runs down from the laps.
 const sheets=`{ float a,b,wa,wb;vec3 t;bool flat_=n.y>.35||n.y<-.35;if(wall&&!flat_){a=u;b=at.y;wa=fu;wb=fv;t=T;}else{bool sx=abs(n.x)>abs(n.z);a=sx?at.z:at.x;b=sx?at.x:at.z;wa=sx?px.z:px.x;wb=sx?px.x:px.z;t=sx?vec3(0,0,1):vec3(1,0,0);}

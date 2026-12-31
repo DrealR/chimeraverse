@@ -1,5 +1,9 @@
 # Chimeraverse
 
+**Harbor 63.38 · Heard Ashore**
+
+Run this copy below. Choose World Circuit for thirty fighters. Watch a round or take a seat. Watch the wide beams meet, follow the front of the clash and see how light reaches the streets. The two players, five worlds and six tracks remain available.
+
 A sky fight over a city that really breaks: walls crack where they are hit, and what nothing holds up any more comes down. It runs in your browser from plain files, with no build step and nothing to install but Node.
 
 > **Bright, moving light.** Beams, sparks and breaking glass fill the screen, and the hit that decides a round turns the picture to black and white for a moment. The games limit how often the picture flashes, but that is not a promise that they are safe for you. If your computer is set to show less motion, the fight is calmer. If flashing light can make you unwell, please take care, or leave this one out.

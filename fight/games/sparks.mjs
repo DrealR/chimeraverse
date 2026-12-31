@@ -10,7 +10,7 @@ const plus=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k]
 export const MOST=26,BRIGHT=3 // bursts alive at once, and bright ones in a second
 // m: a tap is a metre, the hardest ram about eleven. The size grows with the third root, like a burst in air does.
 export const reach=J=>min(11,.8+cbrt(max(0,J)/1e6)*1.15)
-const HEAVY=new Set(['hit','spring','burn','clash','dive','slam','bump','splash','collapse','blast']),SOFT=new Set(['soak','grab','will-push','pelt','arrive','sonic'])
+const HEAVY=new Set(['hit','spring','burn','clash','dive','slam','bump','collapse','blast']),SOFT=new Set(['soak','grab','will-push','pelt','arrive','sonic'])
 export function makeSparks({calm=false,phone=false,seed=1}={}){
   const lot=lots(seed^0xf1a5),list=[],bright=[]
   return {get live(){return list.length},

@@ -1,0 +1,20 @@
+// A frame, a plate, a hilt and a short-lived projection.
+// A tool that left a hand already is never produced a second time.
+#[total]
+pub fn salvage(part: u8, held: u8) -> u8
+    ensures cap { result ≤ 3 }
+    ensures invalid { 1 < held → result ≡ 0 }
+    ensures empty { part ≡ 0 → result ≡ 0 }
+    ensures core { held ≤ 1 → part ≡ 1 → result ≡ 1 }
+    ensures coat { held ≤ 1 → part ≡ 2 → result ≡ 2 }
+    ensures hilt { held ≡ 1 → part ≡ 3 → result ≡ 3 }
+    ensures lost { held ≡ 0 → part ≡ 3 → result ≡ 0 }
+    ensures light { 3 < part → result ≡ 0 }
+{
+    if held > 1 { 0 } else {
+        if part > 3 { 0 } else {
+            if part == 3 { if held == 1 { 3 } else { 0 } }
+            else { part }
+        }
+    }
+}

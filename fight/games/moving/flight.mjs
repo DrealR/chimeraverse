@@ -4,10 +4,10 @@
 import {here,bodyOf} from '../../say/crossing.mjs'
 import {passage,drift,dressCoast} from './passage.mjs'
 import {flight_board} from './flight-rattle/laws.mjs'
-import {createCrossing,ROUTE} from '../../games/tour.law.mjs'
+import {createCrossing,ROUTE} from '../tour.law.mjs'
 import {FULL,STEP} from '../../arena.mjs'
-import {crewOf} from '../../games/harbor/coast.mjs'
-import {tour,venue} from '../../games/harbor/circuit.mjs'
+import {crewOf} from '../harbor/coast.mjs'
+import {tour,venue} from '../harbor/circuit.mjs'
 
 export const LAUNCH=12.25,DURATION=20
 const {max,min,hypot}=Math
@@ -25,7 +25,7 @@ export function manifest(g){
  // Bonds can dissolve at the finish. Keep the champions together and
  // bring back their district wing if a surviving pilot was the last one.
  const draft=(captain,initial,blocked)=>{
-   const same=f=>crewOf(f.i)===crewOf(captain.i)
+   const same=f=>crewOf(f.i,g.ground)===crewOf(captain.i,g.ground)
    const i=ranked.filter(f=>!blocked.includes(f.i))
    return [...new Set([...initial,captain.i,
     ...i.filter(f=>f.side===captain.side).map(f=>f.i),
@@ -33,7 +33,7 @@ export function manifest(g){
  }
  const hosts=draft(first,g.final.winners,[])
  const challengers=ranked.filter(f=>!hosts.includes(f.i))
- const opponent=challengers.find(f=>f.side!==first.side&&crewOf(f.i)!==crewOf(first.i))??challengers[0]
+ const opponent=challengers.find(f=>f.side!==first.side&&crewOf(f.i,g.ground)!==crewOf(first.i,g.ground))??challengers[0]
  if(!opponent||hosts.length!==3)return []
  const rivals=draft(opponent,[],hosts)
  if(rivals.length!==3)return []
@@ -46,7 +46,7 @@ const target=(s,f)=>{
 }
 const gap=(a,b)=>b?hypot(...a.x.map((v,k)=>v-b.x[k])):Infinity
 const label={hit:'Strike',burn:'Burn',clash:'Blade clash',grab:'Grab',fling:'Throw','seam-open':'Beam clash','seam-burst':'Burst',slam:'Slam'}
-function desk(s,lead,locked=false){
+function desk(s,lead,old,locked=false){
  const live=s.f.filter(here)
  if(!live.length)return null
  const range=f=>gap(f,target(s,f))
@@ -54,7 +54,10 @@ function desk(s,lead,locked=false){
  const best=sorted[0]
  const same=bodyOf(s,lead)
  const k=!same||same.out||range(same)>max(locked?160:29,range(best)*(locked?7:1.7))?best:same
- return {lead:k.i}
+ const available=(i,except)=>{const b=bodyOf(s,i);return here(b)&&!except.includes(b)?b:null}
+ const x=locked&&available(old?.x,[k])||target(s,k)||live.find(f=>f!==k)||k
+ const y=locked&&available(old?.['first-person'],[k,x])||sorted.find(f=>f!==x&&f!==k)||k
+ return {kick:k.i,x:x.i,'first-person':y.i}
 }
 
 export function depart(g,no){
@@ -100,7 +103,7 @@ export function depart(g,no){
           hot={name:label[e.type],i,j,t:c.elapsed,who:people[i].name}
        }
        stage.after()
-       hear(s,flight.picks.lead)
+       hear(s,flight.picks.kick)
      }
      if(s.phase!=='fight'){
         if(!flight.coasting){
@@ -112,7 +115,7 @@ export function depart(g,no){
         stage.after()
      }
    }
-   const next=desk(s,flight.picks.lead,c.elapsed-cutAt<3.15)
+   const next=desk(s,flight.picks.kick,flight.picks,c.elapsed-cutAt<3.15)
    if(!next)return true
    if(Object.keys(next).some(role=>next[role]!==flight.picks[role]))cutAt=c.elapsed
    flight.picks=next

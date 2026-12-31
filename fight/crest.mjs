@@ -20,7 +20,7 @@ vec3 column(float a,float b,out vec4 s){
  r*=smoothstep(0.,.05,b)*.94+.06;float bend=sin(y*3.1+uGo.w)*.35*y*R;vec2 d=vec2(cos(a),sin(a));s=vec4(a,y*H*.16-uGo.y*.9,uGo.y,b);return vec3(d.x*r+bend+uLean.x*y*uGo.y,y*H,d.y*r+uLean.y*y*uGo.y);}
 vec3 tunnel(float a,float b,out vec4 s){
  float x=b*float(uWays-1);int i=int(min(floor(x),float(uWays-2)));vec4 p=mix(uWay[i],uWay[i+1],x-float(i));vec3 z=normalize(uWay[min(i+1,uWays-1)].xyz-uWay[max(i,0)].xyz+vec3(1e-5)),e=normalize(cross(z,abs(z.y)<.9?vec3(0,1,0):vec3(1,0,0))),f=cross(z,e);
- float r=p.w*(1.+.30*lump(a,6.,float(i)*3.+uGo.w)+.16*lump(a,14.,float(i)*7.+uGo.w));s=vec4(a,b*float(uWays)*.33+uGo.w,uGo.z,b);return p.xyz-uAt.xyz+(e*cos(a)+f*sin(a))*r;}
+ float r=p.w*(1.+.25*lump(a,6.,x*1.27+uGo.w)+.12*lump(a,14.,x*2.3+uGo.w));s=vec4(a,b*float(uWays)*.33+uGo.w,uGo.z,b);return p.xyz-uAt.xyz+(e*cos(a)+f*sin(a))*r;}
 vec3 ball(float a,float b,out vec4 s){float t=b*P,k=1.+uGo.x*(.05*sin(a*3.+uGo.w*9.+b*5.)+.045*sin(b*11.+uGo.z*17.+a*2.)+.02*sin(a*7.-b*9.-uGo.z*23.));s=vec4(a,b*2.,uGo.z,b);return vec3(sin(t)*cos(a),cos(t),sin(t)*sin(a))*uAt.w*k;}
 vec3 shiver(float a,float b,out vec4 s){float r=b*b*uAt.w;s=vec4(a,r,uGo.z,b);return vec3(cos(a)*r,.12-uGo.x*exp(-r*r*.12),sin(a)*r);}
 vec3 froth(float a,float b,out vec4 s){float r=b*uAt.w*(1.+.13*lump(a,7.,uGo.w)+.09*lump(a,19.,uGo.w+3.)*b);s=vec4(a,r,uGo.z,b);return vec3(cos(a)*r,.05,sin(a)*r);}
@@ -54,7 +54,14 @@ void main(){float far=length(vP),y=vP.y-uOff.y,turn=vS.x/6.2831853;vec3 v=vP/far
   float skin=smoothstep(.46,.72,b.g*.5+c.b*.5)*(.25+.75*rim);vec3 lit=(vec3(dot(uZen,vec3(.5))*1.7)*vec3(.72,1.,1.05)+uSunCol*.35)*exp(-LOSES*max(0.,-y)*.30);vec3 s=bent*vec3(.30,.44,.46)*(1.-rim)+lit*(rim*1.35+skin*(.03+.80*rim)+pow(max(0.,bump.y),6.)*(.10+.5*rim));oC=vec4(s,1.)*uShow*clamp(.74+rim*.4+skin*.2,0.,.96)*thru*near;return;}
  if(uKind==2){ // the way they came: air dragged down, closing again behind them
   float hole=smoothstep(.30+.35*vS.z,.62+.25*vS.z,body+.10*fine),deep=max(0.,-y);vec3 s=mix(uZen*1.25+uSunCol*.20,vec3(dot(uZen,vec3(.5))*1.6)+uSunCol*.45,.55*(1.-vS.z))*exp(-LOSES*(deep*.30+far*.38))*(.50+.85*fine)*(.75+.35*n.y);
-  float edge=.45+.55*abs(face);oC=vec4(s,1.)*hole*edge*uShow*exp(-.035*far)*near;return;}
+  // A trail of entrained air breaks into short bunches, with gaps
+  // behind the shoulder. Both ends dissolve before the mesh boundary.
+  float knots=smoothstep(.37,.76,body+.22*(b.r-c.r)+.08*fine);
+  float run=smoothstep(0.,.15,vS.w)*(1.-smoothstep(.67,1.,vS.w));
+  float rim=1.-smoothstep(.13,.98,abs(face));
+  vec3 silver=mix(s,vec3(.56,.83,.93)*max(.11,dot(s,vec3(.333))),.58);
+  float frost=(.19+.38*rim+.32*smoothstep(.58,.8,fine))*knots;
+  oC=vec4(silver,1.)*hole*frost*run*uShow*exp(-.042*far)*near;return;}
  float age=vS.z,lip=1.-vS.w,up_=uKind==0?1.:0.;
  // water that was thrown is strings along the way it flies, and the strings part first at the lip
  float ropes=texture(uNoise,vec2(turn*11.+uGo.w,vS.y*.42)).g*.55+texture(uNoise,vec2(turn*29.+.4,vS.y*.9+uGo.w)).r*.45,lace=texture(uNoise,vec2(turn*23.,vS.y*5.+uGo.w)).b;

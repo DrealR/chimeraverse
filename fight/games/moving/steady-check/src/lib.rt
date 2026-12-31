@@ -1,0 +1,16 @@
+/* One report covers one second at sixty encoded frames a second.
+ * During recovery look for a complete interval and no gap above two ticks.
+ * Silence, counter discontinuity and coalesced reports do not count. */
+#[total]
+pub fn steady_sample(sent: u8, gap: u8) -> u8
+    ensures binary { result ≤ 1 }
+    ensures thin { sent < 54 → result ≡ 0 }
+    ensures joined { sent ≥ 67 → result ≡ 0 }
+    ensures empty { gap < 1 → result ≡ 0 }
+    ensures late { gap ≥ 35 → result ≡ 0 }
+    ensures online { sent ≥ 54 ∧ sent < 67 ∧ gap ≥ 1 ∧ gap < 35 → result ≡ 1 }
+{
+    if sent < 54 || sent >= 67 { 0 } else {
+       if gap < 1 || gap >= 35 { 0 } else { 1 }
+    }
+}

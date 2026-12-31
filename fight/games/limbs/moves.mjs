@@ -2,6 +2,7 @@
 // A body goes from one pose to the next along its own path: the drawing can only blend two poses, so a new wish
 // waits until the last one has arrived (at most a few hundredths of a second). That is why nothing ever jumps.
 import {at,BAKED} from './poses.mjs'
+import {will} from '../../own-bodies/first.mjs'
 const {min,max,hypot,sin,cos,PI}=Math,ease=k=>k*k*(3-2*k)
 // wind up, land, and what the whole body does with it: flip is a somersault, spin a full turn on the spot.
 export const MOVES=[
@@ -26,7 +27,7 @@ export function wish(f,b,m,time,s){
  if(f.hold)return at('grab')
  if(f.guard>=0)return at('guard')
  if(time-s.flip<.5)return at('tuck')
- if(b.flight>.08){const v=hypot(...f.v);if(v>34)return at('dash');return at(sin(time*1.7+f.i*2.3)>0?'glide':'sail')}
+ if(b.flight>.08){const own=will(f,time);if(own.load>.3)return at(f.i%2?'bent':'tuck');if(own.go>.35)return at('dash');const v=hypot(...f.v);if(v>34)return at('dash');return at(sin(time*1.7+f.i*2.3)>0?'glide':'sail')}
  return -1
 }
 const PACE={strike:16,hit:19,calm:5}
@@ -37,7 +38,7 @@ export function limbs(f,b,m,time){
  const v=hypot(...f.v);if(v>62&&s.fast<30&&time-s.flip>2.6&&(f.i+Math.floor(time))%2===0){s.flip=time;s.way=(f.i+Math.floor(time))%4<2?1:-1}s.fast+=(v-s.fast)*min(1,dt*6)
  let want=wish(f,b,m,time,s);if(m.wing+m.car>.0001||want<0)want=0
  if(want!==s.b){if(s.k>=1){s.a=s.b;s.b=want;s.k=0}else if(want===s.a){[s.a,s.b]=[s.b,s.a];s.k=1-s.k}}
- const struck=f.struck&&time-f.struck.time<.1,hurry=want!==s.b||struck||f.act?.live||f.swung&&time-f.swung.time<.1
+ const own=will(f,time),struck=f.struck&&time-f.struck.time<.1,hurry=want!==s.b||struck||own.load>.3||own.go>.35||f.act?.live||f.swung&&time-f.swung.time<.1
  s.k=min(1,s.k+dt*(hurry?PACE.hit:f.act?PACE.strike:PACE.calm))
  if(s.a===0&&s.b===0||s.b===0&&s.k>=1)return null
  return [s.a,s.b,ease(s.k)]

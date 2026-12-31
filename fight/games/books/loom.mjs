@@ -94,13 +94,17 @@ export function bill(g,c,t=0,calm=false){
    g.fillStyle='#061321ee';g.fillRect(0,0,491,130)
    g.fillStyle=c.tint;g.fillRect(0,0,4,130)
    for(let j=0;j<34;j++)point(g,12+((j*179)%469),8+((j*j*41)%113),j%5===0?1.3:.7,'#83cbd643')
-   face(g,c.hero,8,16,94)
+   const timed=!calm&&!!c.cue&&c.joke
+   const hit=timed?Math.max(0,Math.min(1,(t-.3)*6)):1
+   const snap=Math.sin(Math.PI*hit)*(1-hit)*1.6,dir=c.silhouette?.dir??1
+   const drop=c.type==="slam"||c.type==="dive"
+   face(g,c.hero,8+dir*snap*5,16+(drop?8:-4)*snap,94)
    g.textAlign='left';g.textBaseline='middle'
    const write=(s,y,k,color,wide)=>{g.fillStyle=color;g.font='800 '+k+'px system-ui, sans-serif';g.fillText(s,110,y,wide)}
    write(c.name.toUpperCase()+'  /  '+c.action.toUpperCase()+'  /  '+c.seconds+' s',23,14,c.tint,350)
-   write(c.lines[0],56,22,paper,267);write(c.lines[1],85,22,gold,267)
-   write('CHAI’S MEME FACTORY',112,13,'#b8cddc',242)
-   g.translate(431,71);g.scale(.67,.67)
+   write(c.lines[0],56,22,paper,267);if(!timed||t>=.3)write(c.lines[1],85-6*snap,22,gold,267)
+   write(c.joke===false?'CHAI   /   THE CALL':'CHAI’S MEME FACTORY',112,13,'#b8cddc',242)
+   g.translate(431+dir*12*snap,71+(drop?18:-9)*snap);g.scale(.67+.12*snap,.67-.13*snap)
    moon(g,0,0,c.feathers,t,undefined,calm)
  }finally{g.restore()}
 }

@@ -8,6 +8,17 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const rules=[
+  ['fight/games/first-light/seams',()=>import('../fight/games/first-light/seams/laws.mjs'),()=>import('../fight/games/first-light/seams/cases.mjs'),new URL('../fight/games/first-light/seams/src/lib.rt',import.meta.url)],
+  ['fight/games/harbor/arches',()=>import('../fight/games/harbor/arches/laws.mjs'),()=>import('../fight/games/harbor/arches/cases.mjs'),new URL('../fight/games/harbor/arches/src/lib.rt',import.meta.url)],
+  ['fight/games/harbor/bearing',()=>import('../fight/games/harbor/bearing/laws.mjs'),()=>import('../fight/games/harbor/bearing/cases.mjs'),new URL('../fight/games/harbor/bearing/src/lib.rt',import.meta.url)],
+  ['fight/games/moving/flight-room-check',()=>import('../fight/games/moving/flight-room-check/laws.mjs'),()=>import('../fight/games/moving/flight-room-check/cases.mjs'),new URL('../fight/games/moving/flight-room-check/src/lib.rt',import.meta.url)],
+  ['fight/games/moving/hold-check',()=>import('../fight/games/moving/hold-check/laws.mjs'),()=>import('../fight/games/moving/hold-check/cases.mjs'),new URL('../fight/games/moving/hold-check/src/lib.rt',import.meta.url)],
+  ['fight/games/moving/pair-check',()=>import('../fight/games/moving/pair-check/laws.mjs'),()=>import('../fight/games/moving/pair-check/cases.mjs'),new URL('../fight/games/moving/pair-check/src/lib.rt',import.meta.url)],
+  ['fight/games/moving/room-check',()=>import('../fight/games/moving/room-check/laws.mjs'),()=>import('../fight/games/moving/room-check/cases.mjs'),new URL('../fight/games/moving/room-check/src/lib.rt',import.meta.url)],
+  ['fight/games/moving/side-check',()=>import('../fight/games/moving/side-check/laws.mjs'),()=>import('../fight/games/moving/side-check/cases.mjs'),new URL('../fight/games/moving/side-check/src/lib.rt',import.meta.url)],
+  ['fight/games/moving/steady-check',()=>import('../fight/games/moving/steady-check/laws.mjs'),()=>import('../fight/games/moving/steady-check/cases.mjs'),new URL('../fight/games/moving/steady-check/src/lib.rt',import.meta.url)],
+  ['fight/own-bodies/pace',()=>import('../fight/own-bodies/pace/laws.mjs'),()=>import('../fight/own-bodies/pace/cases.mjs'),new URL('../fight/own-bodies/pace/src/lib.rt',import.meta.url)],
+  ['fight/own-bodies/rule',()=>import('../fight/own-bodies/rule/laws.mjs'),()=>import('../fight/own-bodies/rule/cases.mjs'),new URL('../fight/own-bodies/rule/src/lib.rt',import.meta.url)],
   ['fight/games/books/moon-rule',()=>import('../fight/games/books/moon-rule/laws.mjs'),()=>import('../fight/games/books/moon-rule/cases.mjs'),new URL('../fight/games/books/moon-rule/src/lib.rt',import.meta.url)],
   ['fight/black-hole-rattle',()=>import('../fight/black-hole-rattle/laws.mjs'),()=>import('../fight/black-hole-rattle/cases.mjs'),new URL('../fight/black-hole-rattle/src/lib.rt',import.meta.url)],
   ['fight/clearview-rattle',()=>import('../fight/clearview-rattle/laws.mjs'),()=>import('../fight/clearview-rattle/cases.mjs'),new URL('../fight/clearview-rattle/src/lib.rt',import.meta.url)],
@@ -160,4 +171,13 @@ pub fn pick(x: u8, y: u8) -> u8
     source.replace('a note','/* nested */'),
     source.replace('rule */','rule')
   ])assert.throws(()=>contracts(bad))
+})
+
+test('a side draw counts whole intervals before multiplying',()=>{
+  const read=part=>contracts('#[total]\npub fn side(x: u8, y: u8) -> u8\n    ensures space { x ≤ '+part+' → result ≡ 1 }\n{\n    if x <= y / 5 * 3 { 1 } else { 0 }\n}').side
+  const gate=read('y / 5 * 3')[0]
+  assert.equal(gate.check(13,24,1),null)
+  assert.equal(gate.check(12,24,1),true)
+  assert.equal(gate.check(12,24,0),false)
+  for(const bad of ['y / 0','y / 256','y / 1 * 2','y / 2 * 0','result / 5','z / 5','y / 5.0','y / 5 + 3'])assert.throws(()=>read(bad))
 })

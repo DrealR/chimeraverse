@@ -42,12 +42,33 @@ export function grain(v,x,y,frame,gain){const h=mixed(imul(x,0x1f1f1f1f)^imul(y,
 // A line that starts in a wall says nothing, so a camera that brushes one does not flash.
 // A camera with an eye that needs a moment. `look` sends 144 lines through the lens and asks each person how much light they stand in.
 export function makeCamera(day,start=0){ // `start`: the gain it had before, when a camera is handed a better light
-  let gain=start;const c=[0,0,0]
+  let gain=start;const c=[0,0,0],all=new Float64Array(144),back=[0,0,0],paper=Object.freeze({color:Object.freeze([1,1,1]),rough:1,metal:0,clear:0}),hasFast=typeof day.mirrorFast==='function'&&typeof day.insideFast==='function'
   return {get gain(){return gain},
     look({eye,f,r,fov,wide,folk=[],cut=false},dt=0){
-      if(!(fov>.05&&fov<3&&wide>.1&&wide<10&&dt>=0&&dt<1e4&&folk.length<=8))throw new RangeError('lens');const u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]],b=Math.tan(fov/2),all=[];let sum=0,weigh=0
-      for(let j=0;j<9;j++)for(let i=0;i<16;i++){const x=(i+.5)/8-1,y=(j+.5)/4.5-1,d=f.map((v,k)=>v+r[k]*x*b*wide+u[k]*y*b),l=hypot(...d),q=day.inside(eye.map((v,k)=>v+d[k]/l*.35))?-1:min(60,bright(day.mirror(eye,d.map(v=>v/l),c))),w=1.4-x*x*.6-y*y*.6;if(q<0)continue;sum+=sqrt(sqrt(q))*w;weigh+=w;all.push(q)}
-      if(!all.length)return gain||=KEY/.4;const back=f.map(v=>-v),paper={color:[1,1,1],rough:1,metal:0,clear:0},want=expose({mid:Math.pow((sum/weigh),2)*Math.pow((sum/weigh),2),high:all.sort((a,b)=>a-b)[floor(all.length*.95)],folk:folk.map(p=>bright(day.light(p,back,f,paper)))})
+      if(!(fov>.05&&fov<3&&wide>.1&&wide<10&&dt>=0&&dt<1e4&&folk.length<=8))throw new RangeError('lens')
+      const ux=r[1]*f[2]-r[2]*f[1],uy=r[2]*f[0]-r[0]*f[2],uz=r[0]*f[1]-r[1]*f[0],b=Math.tan(fov/2),bw=b*wide
+      const ex=eye[0],ey=eye[1],ez=eye[2],fx=f[0],fy=f[1],fz=f[2],rx=r[0],ry=r[1],rz=r[2]
+      let sum=0,weigh=0,count=0
+      for(let j=0;j<9;j++){
+        const y=(j+.5)/4.5-1,yb=y*b,y2=y*y*.6
+        for(let i=0;i<16;i++){
+          const x=(i+.5)/8-1,xb=x*bw
+          const dx=fx+rx*xb+ux*yb,dy=fy+ry*xb+uy*yb,dz=fz+rz*xb+uz*yb,inv=1/hypot(dx,dy,dz),nx=dx*inv,ny=dy*inv,nz=dz*inv
+          let q
+          if(hasFast){
+            q=day.insideFast(ex+nx*.35,ey+ny*.35,ez+nz*.35)?-1:min(60,bright(day.mirrorFast(ex,ey,ez,nx,ny,nz,40,c)))
+          }else{
+            q=day.inside([ex+nx*.35,ey+ny*.35,ez+nz*.35])?-1:min(60,bright(day.mirror(eye,[nx,ny,nz])))
+          }
+          if(q<0)continue
+          const w=1.4-x*x*.6-y2;sum+=sqrt(sqrt(q))*w;weigh+=w;all[count++]=q
+        }
+      }
+      if(!count)return gain||=KEY/.4
+      const slice=all.subarray(0,count);slice.sort()
+      back[0]=-fx;back[1]=-fy;back[2]=-fz
+      const fLit=folk.length?folk.map(p=>bright(day.light(p,back,f,paper))):[]
+      const m2=Math.pow(sum/weigh,2),want=expose({mid:m2*m2,high:slice[floor(count*.95)],folk:fLit})
       if(!gain||cut)gain=want;else gain*=exp(Math.log(want/gain)*(1-exp(-dt*(want<gain?4:1.2))));return gain
     }}
 }

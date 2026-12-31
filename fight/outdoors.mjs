@@ -12,8 +12,11 @@ import {makeAir} from './air.mjs'
 import {matterWay} from './clearview.law.mjs'
 import {growPass} from './air/pass.mjs'
 import {whole} from './little.mjs'
+import {softFor} from './soft-wall.mjs'
+import {wearsCity,CLEAR} from './games/harbor/city-wear.mjs'
 import {look} from './view.mjs'
 import {worlds,heart} from './voyage.mjs'
+import {sunForWorld} from './world-hours/law.mjs'
 import {sameLight,waitingLight,underGlass} from './join-field/light.mjs'
 const {min,max,exp,log,hypot}=Math
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],step3=(a,b,x)=>{const t=min(1,max(0,(x-a)/(b-a)));return t*t*(3-2*t)},clock=()=>performance.now()
@@ -25,7 +28,7 @@ const HAND=48 // blocks told to the light in one go
 
 // ---------------------------------------------------------------- cities. Kept by grid, so a lost graphics card loses no light.
 const cities=new WeakMap(),asked=new Map();let thread=null,barred=false,count=0
-const of=(grid,world)=>{let c=cities.get(grid);if(!c){const w=worlds[world],sun=sub(heart.at,w.top);cities.set(grid,c={grid,w,sun,home:sun,sky:skyFor(w,sun,3),day:null,cam:null,air:null,shade:null,sent:null,done:false,out:false,idle:false,queue:new Set(),rows:null,wait:[]})}return c}
+const of=(grid,world)=>{let c=cities.get(grid);if(!c){const w=worlds[world],sun=sunForWorld(w,grid?.town??w.key);cities.set(grid,c={grid,w,sun,home:sun,sky:skyFor(w,sun,3),day:null,cam:null,air:null,shade:null,sent:null,done:false,out:false,idle:false,queue:new Set(),rows:null,wait:[]})}return c}
 const wake=c=>{for(const f of c.wait.splice(0))f()}
 const bar=()=>{barred=true;try{thread?.terminate()}catch{}thread=null;for(const c of asked.values()){c.out=false;wake(c)}asked.clear()} // this page may not start a thread, or it died: everything is worked out here instead
 function send(c){
@@ -69,36 +72,38 @@ export function* growOutdoors(gl,{phone=false,busy=()=>false}={}){
   let pass=null;if(gl.getExtension('EXT_color_buffer_float')){const job=growPass(gl,{step,mirror:true,busy});for(;;){let o;try{o=job.next()}catch(e){if(gl.isContextLost?.())throw e;console.error('The picture goes without its air:',e.message);break}if(o.done){pass=o.value;break}yield o.value===true?'pending':'air'}}
   const nowhere=skyOf({sun:[0,1,0],sunColor:[1,1,1],zenith:[.1,.1,.1],toward:[.1,.1,.1],away:[.1,.1,.1],ground:[.1,.1,.1]})
   yield 'daylight';const open=makeDaylight({X:1,Y:1,Z:1,cells:new Uint8Array(1)},{sky:nowhere}),plain=makeCard(gl,open) // light with nothing in its way, for people between worlds and for a city whose light is on its way
-  let card=null,cardOf=null,c=null,gain=1,out=null,mapOf=null
+  let card=null,cardOf=null,c=null,gain=1,soft_=false,clear_=1,out=null,mapOf=null,plainKey=''
   const near=()=>!!c?.day,lit=grid=>{const c=cities.get(grid);return !!c&&(!!(c.day||c.sent)||barred)} // is there light for this city, now or as soon as it is asked for
   return {
-    step,get ready(){return near()},get airy(){return !!pass&&near()}, // airy: the space between things can be drawn
+    step,get ready(){return near()},get sunAt(){return near()?c.sun.join():''},get sunLow(){return near()&&c.sun[1]<=0}, // where the star stands, and whether it is under the edge of the world
+get airy(){return !!pass&&near()}, // airy: the space between things can be drawn
     // Everything that has to be known before the first wall is drawn. Gives the camera's gain.
-    begin({grid,world,show,apart,eye,f,r,fov,aspect,folk,cut,time,sky,from=null,viewer=0}){
+    begin({grid,world,show,apart,eye,f,r,fov,aspect,folk,cut,time,sky,from=null,viewer=0}){soft_=softFor(viewer);clear_=wearsCity(grid)?CLEAR:1
       c=show?of(grid,world):null
       if(c&&!c.day&&!c.sent&&!c.out){send(c);if(underGlass(grid)||barred&&waitingLight(c,ROUNDS,DISC))c=null}
       if(c&&!(c.sent&&sameLight(grid)?c.day:take(c,step)))c=null
-      const at=from??c?.home;if(c&&at.some((v,k)=>v!==c.sun[k])){c.sun=[...at];c.sky=skyFor(c.w,c.sun,3);c.day.aim(c.sky);c.idle=false} // the same city at another hour, for a still
+      const home=c?sunForWorld(c.w,c.grid?.town??c.w.key):null;if(c)c.home=home;const at=from??home;if(c&&at.some((v,k)=>v!==c.sun[k])){c.sun=[...at];c.sky=skyFor(c.w,c.sun,3);c.day.aim(c.sky);c.idle=false} // the same city at another hour, for a still
       const s=skyOf({...sky,ground:sky.ground.map(v=>max(0,v))}),wild=min(.8,expose({mid:.15*bright(s.toward)+.55*bright(s.away)+.3*bright(s.zenith)+.04,high:bright(s.toward),folk:[]}))
-      if(!c||apart){open.aim(s.up?s:{...s,up:s.sunColor.some(v=>v>0)});open.work(1e4);plain.refresh()}
+      if(!c||apart){const pk=[...s.sun,...s.sunColor,...s.zenith,...s.toward,...s.away,...s.ground].map(v=>v.toFixed(3)).join(',');if(pk!==plainKey){plainKey=pk;open.aim(s.up?s:{...s,up:s.sunColor.some(v=>v>0)});open.work(1e4);plain.refresh()}}
       if(!c)return gain=wild
-      work(c,slice);const day=c.day,people=apart?[]:folk.slice(0,8),far=hypot(...eye.map((v,k)=>v-(k===1?60:0))),away=step3(...NEAR,far)
+      if(!viewer||c.workTime!==time){c.workTime=time;work(c,slice)}
+      const day=c.day,people=apart?[]:folk.slice(0,8),far=hypot(...eye.map((v,k)=>v-(k===1?60:0))),away=step3(...NEAR,far)
       if(cardOf!==day){card?.drop();card=makeCard(gl,day);cardOf=day}
-      day.bodies(people.map(x=>{const k=x.size??1;return {a:[x[0],x[1]-1.6*k,x[2]],b:[x[0],x[1]+1.2*k,x[2]],r:.62*k}}));people.slice(0,3).forEach((x,i)=>day.stand(i,x));card.refresh()
+      day.bodies(people.map(x=>{const k=x.size??1;return {a:[x[0],x[1]-1.6*k,x[2]],b:[x[0],x[1]+1.2*k,x[2]],r:.62*k}}));for(let i=0;i<min(3,people.length);i++)day.stand(i,people[i],time);card.refresh()
       if(apart&&!f&&away===1)return gain=wild // A sky-only daylight pass has no camera direction to remember.
       const e=eyeOf(c,viewer),new_=viewer?moved(e,eye,f,time):cut,past=e.last===null?0:min(.25,max(0,time-e.last));e.last=time;e.at=[...eye];e.f=[...f];e.wait=(e.wait??0)+past
       if(away<1&&(new_||!e.cam.gain||e.turn++%3===0)){e.cam.look({eye,f,r,fov:min(2.9,max(.06,fov)),wide:min(9.9,max(.11,aspect)),folk:people,cut:new_},new_?0:e.wait);e.wait=0}
       return gain=away<1?exp(log(e.cam.gain)*(1-away)+log(wild)*away):wild
     },
-    bind(program,{apart=false,flip=false}={}){(near()&&!apart?card:plain).bind(program,{step:flip?glassy:STEP,unit:UNIT,gain})},
+    bind(program,{apart=false,flip=false}={}){(near()&&!apart?card:plain).bind(program,{step:flip?glassy:STEP,unit:UNIT,gain,soft:soft_})},
     // For another picture of the same place (../matter/weave.mjs): the light, the camera's gain and the two pictures the light is kept in. So a wall is lit once, and by one law. Null until there is light.
     lit,get light(){return near()?{gain,uniforms:card.uniforms({step:STEP}),city:card.textures.uDaylightCity.texture,kept:card.textures.uDaylightKept.texture}:null},
     // The space between things, over the finished picture. Gives the picture to go on with.
-    breathe({T,W,H,near:N,cam,eye,pix,city,light,field=false,rain=0,moving=[0,0,0],now,mid,folk=[]}){
+    breathe({tide=null,ridge=null,T,W,H,near:N,cam,eye,pix,city,light,field=false,rain=0,moving=[0,0,0],now,mid,folk=[]}){
       if(!pass||!near())return T.flat
-      c.air.relight({...light,sun:c.sun});const shade=c.air.shade(),thin=folk?.length?matterWay(eye,folk):null,world=c.air.frame({now,eye,moving,rain,pix,mid,thin});c.lastClouds=world.clouds;if(mapOf!==shade)pass.sunMap(shade);else if(c.rows)pass.sunMap(shade,c.rows);mapOf=shade;c.rows=null
+      c.air.relight({...light,sun:c.sun});const shade=c.air.shade(),thin=folk?.length?matterWay(eye,folk):null,world=c.air.frame({now,eye,moving,rain,pix,mid,thin});world.clear=clear_;c.lastClouds=world.clouds;if(mapOf!==shade)pass.sunMap(shade);else if(c.rows)pass.sunMap(shade,c.rows);mapOf=shade;c.rows=null
       if(out?.w!==W||out.h!==H){if(out){gl.deleteTexture(out.t);gl.deleteFramebuffer(out.f)}const t=gl.createTexture(),f=gl.createFramebuffer();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,W,H,0,gl.RGBA,gl.HALF_FLOAT,null);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);out={t,f,w:W,h:H}}
-      pass.draw({world,cam,near:N,color:T.flat,depth:T.deep,city,field,glass:gain,w:W,h:H,into:out.f});return out.t
+      pass.draw({tide,ridge,world,cam,near:N,color:T.flat,depth:T.deep,city,field,glass:gain,w:W,h:H,into:out.f});return out.t
     }
   }
 }
