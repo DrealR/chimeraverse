@@ -2,6 +2,8 @@
 
 **Harbor 63.38 · Heard Ashore**
 
+Reemy's ideas and words, built with AI helpers
+
 Run this copy below. Choose World Circuit for thirty fighters. Watch a round or take a seat. Watch the wide beams meet, follow the front of the clash and see how light reaches the streets. The two players, five worlds and six tracks remain available.
 
 A sky fight over a city that really breaks: walls crack where they are hit, and what nothing holds up any more comes down. It runs in your browser from plain files, with no build step and nothing to install but Node.
